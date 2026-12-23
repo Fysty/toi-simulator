@@ -11,6 +11,15 @@ import { contestAction, autoPlayPendingContest, finishPendingContest } from '../
  */
 export const roundLabel = (def, i, L) => (roundGap(def ?? {}) > 0 ? L(`第 ${i + 1} 場`, `Round ${i + 1}`) : `Day ${i + 1}`);
 
+/**
+ * Every topic of a problem, highest weight first: 「動態規劃・圖論」 / "DP · Graphs".
+ * Works on full and compact problems (and old saves that only have `primary`).
+ */
+export function topicNames(pr, L, tr) {
+  const ids = pr.topics?.length ? pr.topics.map((t) => t.id) : [pr.primary];
+  return ids.map((id) => tr(TOPIC_BY_ID[id] ?? { zh: id, en: id })).join(L('・', ' · '));
+}
+
 export const fmtClock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 /**
@@ -94,7 +103,7 @@ function renderLive(state, { L, tr, esc, langButton }) {
     const hack = btn(`c:hack:${i}`, L('唬爛', 'Hack it'), canAct(run, { type: 'hack', problem: i }));
     return `<tr>
       <td><strong>${pr.label}</strong></td>
-      <td>${esc(tr(pr.name))}<div class="muted small">${tr(TOPIC_BY_ID[pr.primary])}</div></td>
+      <td>${esc(tr(pr.name))}<div class="muted small topics">${esc(topicNames(pr, L, tr))}</div></td>
       <td class="num">≈${est}${run.readAll ? '' : '<span class="muted">?</span>'}</td>
       <td>${subs}${st.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</td>
       <td class="${scls}">${status}</td>
@@ -190,7 +199,7 @@ function renderFinal(state, h) {
 function problemTable(d, { L, tr, esc }) {
   return `<table>
     <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th><th class="num">${L('難度', 'Difficulty')}</th><th class="num">${L('得分', 'Score')}</th></tr>
-    ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${esc(tr(pr.name))}</td><td>${tr(TOPIC_BY_ID[pr.primary])}</td><td class="num">${pr.difficulty}</td><td class="num">${d.run.perProblem[i]}</td></tr>`).join('')}
+    ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${esc(tr(pr.name))}</td><td class="topics">${esc(topicNames(pr, L, tr))}</td><td class="num">${pr.difficulty}</td><td class="num">${d.run.perProblem[i]}</td></tr>`).join('')}
   </table>`;
 }
 

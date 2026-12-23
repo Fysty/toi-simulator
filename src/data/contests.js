@@ -13,7 +13,11 @@
 //             last round.
 // field:      simulated NPC opponents { size, mean, sd } on the skill scale
 // difficulty: [easiest, hardest] problem difficulty
-// subtasks:   [min, max] subtasks per problem (IOI-style partial scoring)
+// subtasks:   [min, max] subtasks per problem (IOI-style partial scoring).
+//             Minimum is 2 everywhere: no single 100-point all-or-nothing
+//             problem (user's notes: 「題目不該有只有 100 分一個子題」). TOI
+//             (初選, 一階, 二階) uses [4, 7], more than any other contest
+//             (「TOI 的題目子題應該要相對多」).
 // awards:     best first; `top` is the cumulative fraction of the field
 // qualifies:  { id, topK } — top-K with a non-zero score, or
 //             { id, awardTiers } — anyone winning one of those award tiers
@@ -22,8 +26,9 @@
 // structure (NHSPC 9–11, 初選 5, camps 2 × 4 a week apart) come from the
 // user's first-hand notes, which outrank the web sources (2026 TOI notices as
 // summarized by contestant write-ups and guides).
-// Field means for nhspc (49) and toiPrelim (48) were raised when those
-// problem counts went up, to keep DESIGN.md §3.3 balance targets.
+// Field means are tuned with `npm run simulate` to the DESIGN.md §3.3 targets.
+// They are strengths on the game's scoring curve (subtask time scales with
+// point share, see pointsFactor in contest.js), not literal skill levels.
 
 import { hasQual } from '../core/player.js';
 
@@ -36,8 +41,8 @@ const defs = {
     problemsPerDay: 5,
     duration: 180,
     difficulty: [10, 55],
-    subtasks: [1, 3],
-    field: { size: 80, mean: 26, sd: 12 },
+    subtasks: [2, 3],
+    field: { size: 80, mean: 32, sd: 12 },
     awards: [
       { tier: 'first', zh: '區賽一等獎', en: 'Regional 1st Prize', top: 0.05 },
       { tier: 'second', zh: '區賽二等獎', en: 'Regional 2nd Prize', top: 0.15 },
@@ -56,7 +61,7 @@ const defs = {
     duration: 300,
     difficulty: [15, 85],
     subtasks: [2, 4],
-    field: { size: 100, mean: 49, sd: 12 },
+    field: { size: 100, mean: 60, sd: 12 },
     awards: [
       { tier: 'first', zh: '全國一等獎', en: 'National 1st Prize', top: 0.06 },
       { tier: 'second', zh: '全國二等獎', en: 'National 2nd Prize', top: 0.16 },
@@ -97,8 +102,8 @@ const defs = {
     problemsPerDay: 5, // 5 problems, 3 hours (user's first-hand notes)
     duration: 180,
     difficulty: [28, 70],
-    subtasks: [2, 4],
-    field: { size: 200, mean: 48, sd: 13 },
+    subtasks: [4, 7],
+    field: { size: 200, mean: 60, sd: 13 },
     awards: [],
     qualifies: { id: 'toi1', topK: 24 },
   },
@@ -115,8 +120,8 @@ const defs = {
     problemsPerDay: 4,
     duration: 240,
     difficulty: [40, 90],
-    subtasks: [3, 5],
-    field: { size: 33, mean: 58, sd: 8 },
+    subtasks: [4, 7],
+    field: { size: 33, mean: 62, sd: 8 },
     awards: [],
     qualifies: { id: 'toi2', topK: 12 },
   },
@@ -132,8 +137,8 @@ const defs = {
     problemsPerDay: 4,
     duration: 240,
     difficulty: [50, 98],
-    subtasks: [3, 5],
-    field: { size: 11, mean: 67, sd: 6 },
+    subtasks: [4, 7],
+    field: { size: 11, mean: 72, sd: 6 },
     awards: [],
     qualifies: { id: 'ioi', topK: 4 },
   },

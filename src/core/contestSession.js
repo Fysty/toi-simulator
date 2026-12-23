@@ -25,6 +25,7 @@ import {
   playerEntity,
   compactProblem,
   rankContest,
+  problemTopics,
 } from './contest.js';
 
 // ---------- tuning ----------
@@ -345,8 +346,11 @@ export function startContest(def, player, rng, meta = {}) {
   const npcTotals = new Array(npcs.length).fill(0);
   const npcByDay = []; // per-round NPC scores, kept only for staged contests (interim standings)
   const problemsByDay = [];
+  // Titles are unique across all days/rounds of one contest (a camp's 一模 and
+  // 二模 included: every round's problems are generated here, up front).
+  const used = new Set(meta.usedNames ?? []);
   for (let d = 0; d < nDays; d++) {
-    const problems = generateProblems(def, rng, d);
+    const problems = generateProblems(def, rng, d, { used });
     problemsByDay.push(problems);
     const day = [];
     npcs.forEach((npc, k) => {
@@ -367,6 +371,7 @@ export function startContest(def, player, rng, meta = {}) {
     durations,
     problemsByDay,
     noise,
+    usedNames: [...used], // zh titles taken in this contest (plain JSON)
     npcTotals,
     dayEvent,
     baseStress: clamp(player.stress, 0, 100),
@@ -483,32 +488,48 @@ export const currentScore = (s) =>
   s.days.reduce((a, d) => a + d.run.score, 0) + (s.finished || !s.run ? 0 : runSummary(s.run).score);
 
 // The topic that cost the most "gettable" points: unsolved subtasks whose
-// requirement was within reach of your skill, attributed to the problem topic.
+// requirement was within reach of your skill, split across the problem's
+// topics by weight. Names two topics when the runner-up is close.
 export function contestReview(s) {
   const lost = {};
   const all = {};
+  const add = (table, pr, pts) => {
+    for (const t of problemTopics(pr)) table[t.id] = (table[t.id] ?? 0) + pts * t.w;
+  };
   s.days.forEach((d, di) => {
     s.problemsByDay[di].forEach((pr, i) => {
       const st = d.detail[i];
       pr.subtasks.forEach((sub, j) => {
         if (j < st.next) return;
         const share = st.hack && j === st.next ? Math.max(0, sub.points - st.hack) : sub.points;
-        all[pr.primary] = (all[pr.primary] ?? 0) + share;
-        if (effectiveSkill({ ...s.entity, form: 0, stress: s.baseStress }, pr, sub) + 8 >= sub.req) {
-          lost[pr.primary] = (lost[pr.primary] ?? 0) + share;
-        }
+        add(all, pr, share);
+        if (effectiveSkill({ ...s.entity, form: 0, stress: s.baseStress }, pr, sub) + 8 >= sub.req) add(lost, pr, share);
       });
     });
   });
   const table = Object.keys(lost).length ? lost : all;
-  const top = Object.entries(table).sort((a, b) => b[1] - a[1])[0];
+  const [top, second] = Object.entries(table).sort((a, b) => b[1] - a[1]);
   if (!top || top[1] <= 0) return null;
-  const t = TOPIC_BY_ID[top[0]] ?? { zh: top[0], en: top[0] };
+  const name = (id) => TOPIC_BY_ID[id] ?? { zh: id, en: id };
+  const t = name(top[0]);
+  if (second && second[1] >= 0.8 * top[1] && Math.round(second[1]) > 0) {
+    const u = name(second[0]);
+    const pts = Math.round(top[1] + second[1]);
+    return {
+      topic: top[0],
+      topics: [top[0], second[0]],
+      points: pts,
+      zh: `輸在${t.zh}和${u.zh}沒有想好（少了 ${pts} 分）`,
+      en: `${t.en} and ${u.en} cost you the most (${pts} points)`,
+    };
+  }
+  const pts = Math.round(top[1]);
   return {
     topic: top[0],
-    points: Math.round(top[1]),
-    zh: `輸在${t.zh}沒有想好（少了 ${Math.round(top[1])} 分）`,
-    en: `${t.en} cost you the most (${Math.round(top[1])} points)`,
+    topics: [top[0]],
+    points: pts,
+    zh: `輸在${t.zh}沒有想好（少了 ${pts} 分）`,
+    en: `${t.en} cost you the most (${pts} points)`,
   };
 }
 
