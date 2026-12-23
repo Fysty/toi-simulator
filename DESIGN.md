@@ -1,0 +1,263 @@
+# TOI 模擬器 — Design Doc & Brainstorm
+
+A life-sim about becoming a competitive programmer in Taiwan: three years of
+high school, juggling 段考, 學測, parents, friends and sleep against the
+contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI).
+
+---
+
+## 1. Pillars
+
+1. **Authentically Taiwanese.** The real contest calendar, real school-life
+   pressures (段考, 補習班, 學測, 「寫程式能當飯吃嗎？」), real flavor (颱風假,
+   珍奶, 夜市, 過年 relatives). Players from the TW CP community should laugh in
+   recognition.
+2. **Trade-offs, not grinding.** Every week is 4 slots (6 on break). There is
+   never enough time to max everything. Grades, stress, and burnout are real
+   costs. The interesting decision is *what to give up*.
+3. **Contests are the payoff.** Weeks of preparation resolve in a contest you
+   can watch unfold: subtask by subtask, WA by WA, with a ranking and a cutoff
+   line at the end.
+4. **Many good endings.** IOI gold is the rarest. A 學測 star, an APCS-based
+   admission, or "learned to code and made friends" are also valid endings.
+
+## 2. Core loop
+
+```
+ ┌──────── plan week (slots + focus topic) ◄────────────┐
+ │                                                       │
+ ▼                                                       │
+ activities → stat changes → weekly drift → random event │
+ │                                                       │
+ ▼                                                       │
+ scheduled event?  ── 段考 / APCS / 學測 / contest ───────┘
+                          │
+                          ▼
+              contest sim → rank → awards / qualification
+```
+
+* **Time unit:** 1 week. 52 weeks × 3 years = 156 turns (Aug of 高一 → Jul of 高三).
+* **Slots:** 4 per school week, 6 per vacation week.
+* **Focus topic:** learning activities train the chosen topic.
+
+## 3. Systems (what exists in code today)
+
+| System | File | Notes |
+|---|---|---|
+| Calendar | `src/core/calendar.js`, `src/data/schedule.js` | Week 0 = August; vacations; yearly schedule |
+| Player | `src/core/player.js` | 9 topic skills + speed, debug, energy, stress, motivation, grades, hidden talent |
+| Learning | `src/core/learning.js` | Diminishing returns, prerequisite gating, motivation/fatigue multipliers |
+| Activities | `src/core/activities.js` | 刷題, 讀書, 線上賽, 補題, 社課, 培訓班, 讀書, 補習, 休息, 電動, 打球 |
+| Contest sim | `src/core/contest.js` | Procedural problems with subtasks, NPC field, greedy contestant AI |
+| Events | `src/data/events.js` | 颱風假, 珍奶, epiphany, parents, hacked on CF, 培訓班 invite… |
+| Endings | `src/core/ending.js` | Priority-ordered ending table |
+| Balance | `scripts/simulate.js` | Plays N games with `autoplay.js`, prints ending distribution |
+
+### 3.1 Skill model
+
+* Topics: 實作, 數學, 貪心, 思維構造, 資料結構, 動態規劃, 圖論, 字串, 計算幾何.
+* Scale: ~20 APCS level 3 · ~45 NHSPC regular · ~65 TOI 2nd stage · ~80+ IOI medal.
+* `gain = base × LEARN_RATE × talent × 1/(1+skill/20) × mood × fatigue × prereq`
+* If a skill is >10 above its weakest prerequisite, learning it is at 40% speed
+  (you can't really learn 圖論 without 資料結構).
+
+### 3.2 Contest simulation
+
+* Each problem has a difficulty, a primary/secondary topic, and 1–6 subtasks
+  whose requirements step up toward the full difficulty. The first subtask is
+  "brute force" and leans on 實作.
+* Every contestant (player and NPCs) runs the same greedy AI. It picks the next
+  subtask with the best `P(solve) × points / minutes`.
+  * `P(solve) = sigmoid((effSkill − req) / 5)`, where `effSkill` includes
+    contest-day form and stress.
+  * A failed idea locks that problem ("stuck").
+  * A correct idea can still be WA (`bugChance`, driven by debug and stress),
+    which costs debugging time and may end in giving up.
+* NPC fields are sampled from `{size, mean, sd}` per contest; rank and cutoff
+  are real outcomes of the simulation, not dice rolls.
+* The player sees a per-problem table and a timeline (`01:23 ✅ AC B 子任務 2 (+30)`).
+
+### 3.3 Balance (`npm run simulate`, 100 games × 5 backgrounds per persona)
+
+| persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
+|---|---|---|---|---|---|---|---|
+| grinder | 21/35/49 | 89% | 81% | 31% | 6.0% | ~0.6% | 0 |
+| balanced | 19/32/44 | 79% | 56% | 13% | 2.4% | ~0.4% | 0 |
+| casual | 16/26/33 | 27% | 2% | 0 | 0 | 0 | 0 |
+| gradesFirst | 13/21/27 | 12% | 1% | 0 | 0 | 0 | 0 |
+| reckless | 16/24/31 | 38% | 8% | 0 | 0 | 0 | 13.3 |
+
+Talent is log-normal (median ≈ 0.97, clamped 0.6–1.6), so prodigies are rare.
+Open issue: reckless players burn out about every 10 weeks. That's probably too
+often; soften the stress gains in `activities.js` or `weeklyDrift`.
+
+## 4. The Taiwanese pipeline (as modeled)
+
+Updated after the research in §8. The values match the **2026** rules as reported by those sources.
+
+| When (approx.) | Event | Entry | Outcome in game |
+|---|---|---|---|
+| Oct / Jan / Jun | **APCS** 大學程式設計先修檢測 | open | Concept 1–5, implementation 1–5 (0–400 pts). Implementation ≥3 lets you enter TOI 初選; ≥4 unlocks the training program. |
+| Oct | **區賽** 分區複賽 | open (real: 校內初賽 first) | Top 12 → 全國賽 |
+| Dec | **全國賽** NHSPC final | via 區賽 | ~9 problems, 5 h. 一/二/三等獎, 佳作. **一、二等獎 → straight to TOI 一階 (免初選)** |
+| early Mar | **TOI 初選** | APCS 實作 ≥3, or NHSPC finalist | 3 h, online, C++ only. Top 24 → 一階 |
+| mid–late Mar | **TOI 一階選訓營** | 24 from 初選 + 10 from NHSPC = 34 | ~2-week camp, 2 mock exams (4 h × 4 problems). Top 12 → 二階. Misses school. |
+| mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, mock exams. Top 4 → IOI. Finishing 二階 → 推薦入大學 |
+| May | **APIO** | 二階 members | Medals (role in selection unconfirmed) |
+| Jan (高三) | **學測** | — | Score /60 from grades |
+| Jul–Aug | **IOI** | 4 國手 | 2 days × 5 h × 3 problems. Medal → 保送 / 推薦 |
+
+### Facts still to verify
+
+* 區賽 quotas per region; NHSPC award ratios
+* whether the NHSPC final also has a practice day (模擬賽) before the real contest, as write-ups suggest
+* APIO's role in selection, which none of the sources mentioned
+* the exact number of mock exams in 二階
+* whether 高三 students can still be selected for that summer's IOI (a 2026 IOI silver medalist made the team in 高三, so probably yes)
+
+We should keep the real *structure* and contest names, but keep every person
+fictional. Real training programs and schools are generic in-game for now
+(「大學演算法培訓班」, 「資訊社」). Decide whether to name real ones
+(資訊之芽, 建中/北一女/附中/竹中/台中一中/南一中/雄中 clubs, TIOJ, ZeroJudge).
+
+## 5. Brainstorm — ideas not yet built
+
+### Gameplay depth
+* **Interactive contest mode.** Instead of auto-resolving, the player makes
+  calls during the contest: read all problems first? Go for the subtask or the
+  full solution? Stress-test or submit? Switch problems when stuck? Spend 20
+  minutes on a hunch? Turn the greedy AI's decisions into choices at key moments.
+* **Contest personalities.** Some archetypes: the speed demon, the "full
+  solution or nothing" perfectionist, the subtask farmer. Each is good in
+  different formats (IOI-style partial scoring vs ICPC all-or-nothing).
+* **Knowledge cards / technique tree.** Below each topic, concrete techniques
+  (前綴和, 二分搜, 線段樹, 樹DP, 單調隊列, LCA, KMP, 凸包…) unlocked by study.
+  Problems require specific techniques: "you didn't know 斜率優化" is a far
+  better story than "skill too low".
+* **Wrong-answer flavor.** Each bug is a real CP sin: 忘記開 long long,
+  陣列開太小, 多筆測資沒清空, 輸出格式多一個空白, 遞迴深度 stack overflow, `#define int long long` TLE.
+* **Rating & online ladder.** Codeforces-like rating with color tiers. Rivals
+  appear on the same leaderboard.
+
+### People
+* **Rivals and friends.** A handful of named, fictional NPCs with their own
+  growth curves, who appear in the same contests: the 建中 prodigy, the quiet
+  南部 student who self-taught on ZeroJudge, your club 學長. Relationships give
+  study buffs, team practice, and drama (a friend qualifies, you don't).
+* **資訊社.** Become 社長 in 高二: teach juniors (lowers your own study time,
+  raises motivation), organize 社內賽, write problems.
+* **Parents and teachers.** A parental "trust" meter. Good grades buy freedom.
+  A supportive 資訊老師 can nominate you and unlock resources.
+* **Romance / crushes.** Optional and light, the 青春 sim flavor.
+
+### Taiwan flavor
+* 颱風假 (done), 過年紅包 & relatives (done), 地震 (done)
+* 補習班 schedule conflicts, 晚自習, 校慶 / 運動會, 畢業旅行
+* 7-11 補給, 手搖飲 as consumable buffs (sugar level = energy vs crash)
+* 選訓營 life at the camp: dorms, late-night Discord, 學長姐 coaches
+* Exam-week moral dilemma: TOI 一階 lands right on 段考
+
+### Progression & meta
+* **Prologue (國中):** start in 國二/國三 with APCS and middle-school contests.
+* **University act (大學):** NCPC 全國大專電腦軟體設計競賽, CPE, TOPC,
+  ICPC Asia regionals (Taipei / Taoyuan / Taichung), ICPC World Finals.
+  Three-person team composition becomes the new core mechanic.
+* **Admissions endgame:** 繁星 / 申請入學 (學測 + APCS + 學習歷程) / 特殊選才
+  / 保送, with outcomes based on your whole record.
+* **New Game+ / legacy:** your past character becomes an NPC 學長姐 who
+  coaches the next one.
+* **Achievements:** "AC on the last minute", "Survived 3 typhoon days",
+  "Never went to 補習班", "IOI without 培訓班".
+
+### Presentation
+* Bilingual 繁中 / English (scaffolded).
+* Pixel-art or visual-novel portraits, plus a calendar wall view.
+* Fake judge UI for the contest view: verdict stream, scoreboard freeze, the
+  "last-hour scoreboard unfreeze" moment at award ceremonies.
+
+## 6. Roadmap
+
+1. **Foundations (this commit):** data-driven core, contest sim, full three-year
+   loop, endings, save/load, bilingual UI, tests, balance script.
+2. ✅ **Interactive contest mode** (`contestSession.js`, `contestView.js`), the research content from §8, and balance personas
+3. **Make choices matter:**
+   * stress/burnout tuning (reckless players now burn out, maybe too often)
+   * a registration step for optional contests
+   * grade-based parental restrictions
+4. **Technique tree** replacing pure topic numbers in problem requirements.
+5. **Rivals & social layer.**
+6. **Art pass and writing pass** (event text library, more endings).
+7. **大學 / ICPC expansion.**
+
+## 7. Open questions
+
+* Real school names, or fictional stand-ins?
+* How punishing should grades be? Is 學測 a real alternative win condition?
+* Tone: wholesome slice-of-life, or satirical about Taiwanese education pressure?
+* Web (current) only, or also desktop/mobile wrappers later?
+
+## 8. Research notes: contestants' write-ups (心得文)
+
+Read on 2026-12-23. Write-ups are from real people: **use them for texture
+and patterns only; every in-game character stays fictional.**
+
+### Recurring themes → game mechanics
+
+| What contestants write about | Mechanic idea |
+|---|---|
+| "先拿部份分再去想滿分解", "不要在一題燒太久" | Subtask-first is *the* strategy. The interactive contest mode should make "chase the full solution" tempting and usually wrong. |
+| Picking the problem you think is easier, then going back to the harder one anyway; starting from pD/pE instead of pA | A "read all problems" action in contest mode; misjudging difficulty as a stress effect |
+| Left debug output in; submitted the wrong file; forgot `greater<>()`; n = 1 edge case; reused the subtask-2 idea on subtask 3 and blew the query limit; MLE on a segment tree; the brute force itself was wrong (caught by 對拍) | Implemented as `src/data/bugs.js` WA reasons. Future work: a "stress-test" (對拍) action that costs time and lowers the bug chance |
+| An upload-interval limit blocking a last-minute fix | Last-15-minutes tension event |
+| Missing the cutoff by a few points ("就差這麼一點點", 8 points short of 二階) | The ranking screen should show the gap to the cutoff prominently. That moment *is* the drama. |
+| Spending the first days alone in the hotel room before finding the camp lounge (交誼廳); 桌遊, 狼人殺, 日麻 at night, anime on the big screen; "這兩個禮拜，絕對是我高中三年最難忘的回憶" | Camp as a social mini-arc: friendships formed at camp give motivation and stress relief |
+| Camp routine: 聽課/寫題/virtual OI → 午餐 → 聽課 → 晚餐 → 耍廢. Hotel near 台北車站 / 師大, shuttle bus | Camp weeks could be a special scene with their own activity set |
+| Crying alone on the shuttle bus after being cut; "高中就好像少了一半" | A post-elimination event chain: motivation crash, with a chance to resolve and come back next year |
+| NHSPC in December collides with 段考 and 模擬考: "不然我大概會沒有大學可以讀" | The school-vs-contest trade-off is the core tension (already modeled) |
+| Being chosen for the national team only in 高三 after years of camps; a medalist sick at the IOI one year who came back the next | The multi-year comeback arc is a common real story and should be a visible path |
+| Starting points vary: Scratch in 6th grade → LeetCode in 8th grade → TOI in 高一; or almost nothing in 高一 until a teacher pushed them into a contest | Supports the background system, plus a "teacher invites you to the regional contest" event |
+| A 2016 gold medalist: "you can't keep up with schoolwork and also make the team"; the guaranteed admission (保送) is what justified going all in | 保送 / 推薦 should be shown up front as the payoff that justifies sacrificing grades |
+| 特殊選才: the CS programs at top universities effectively require NHSPC finals or better; APCS 實作 4–5 alone is "不夠看"; many applicants end up waitlisted (備取) | An admissions endgame with portfolio (學習歷程), interviews and waitlists |
+| A note that "高職生別碰競程", since vocational students can't enter NHSPC | Possible vocational-school background as a hard mode |
+| Little comic moments: opening 9 problem tabs froze the contest system; an alarm that only rang on weekdays; coffee spilled on the high-speed rail; a contest starting late because staff never showed up; a TIOJ April Fools contest | Random events for contest day |
+
+### One contestant's full arc: 蛋餅的競程隨筆 (read 2026-12-23)
+
+A single blog that covers a whole career: NPSC in 國中 → 科學班 → TOI 2020 →
+IOI 2020 and IOI 2021 (gold) → judging and ICPC in university. It is the best
+reference we have for a **long-arc story**.
+
+| Observation | Game idea |
+|---|---|
+| Path from 國中: NPSC (a team contest) → 板中 camp → TOI 初選. The 2018 初選 was unusually easy and needed 400+/500 to make 一階 | 國中 prologue: a team contest plus a camp invitation route into 初選. Cutoffs that swing year to year with problem difficulty |
+| **IOICamp**: 5 days in winter, lectures in the morning and contests in the afternoon, a fun contest, individual contests and 3-person team contests | New winter-break event: a team contest, with team-up choices among NPCs |
+| 一階 lasted 14 days in a hotel; nights of 拿破崙 and 狼人殺; "晚上看到好多人在刷題，我超怕" | Peer pressure at camp: seeing others grind raises stress unless you have friends |
+| 2020–21 under Covid: 二階 mostly online, 防疫公假, the national training camp cancelled ("國培燒雞"), practice over Google Meet | Era setting or random year modifier: online camps get fewer social buffs |
+| **國培**: about three weeks of training before IOI across 台南, 新竹 and 台北, including virtual IOI2017 (a heavy loss) | A summer phase between 二階 and IOI |
+| IOI gold came from constant-factor optimization: memory blew up at n = 400000 and a rewritten layout fixed it. Partial points came from heuristic hacks ("唬爛就是爽") | Contest-mode actions: **壓常 (optimize the constant)** and **唬爛 (heuristic hack for partial points)** |
+| "找不到不存在的bug是理所當然": 50 minutes debugging when the test data itself was wrong | Rare contest event: bad test data, rejudge, extra time |
+| "輸在DP沒有想好" | The post-contest review screen should name the topic that cost you |
+| 科學班: being an IOI representative exempts you from the 資格考, but failing 國文, 歷史 and 體育 credits is a real risk; 專題 is a heavy obligation | Background "科學班": mandatory 專題 slots, a credit-failure risk, and 國手 perks |
+| NPSC no longer exists (its last edition was 2024) | Era-dependent contests: the calendar can change by year |
+| "奧林匹亞回歸症候群": the hollow feeling of returning to normal school life after camp | A post-camp event: a motivation dip, and grades take time to recover |
+
+Note: this blog mostly confirms camp texture. It does not confirm the
+2026 numbers (34 / 12 / APCS ≥ 3), which come from the guide above.
+
+### Sources
+
+* [2021 TOI 心得 (HackMD)](https://hackmd.io/@LittlePants/SyYgZ5aVO)
+* [2022 TOI 2 模 心得 (LittleCube)](https://littlecube8152.github.io/posts/toi-2022-2nd-mock/)
+* [2022 NHSPC 全國賽 + 模擬賽 (LittleCube)](https://littlecube8152.github.io/posts/nhspc-2022-final/)
+* [2019 NHSPC 全國模擬賽心得 (HackMD)](https://hackmd.io/@SorahISA/rJsdmBsTB)
+* [資奧完整指南: 選訓流程、資格與升學 (2026)](https://aacpschool.com/guide/toi-guide/). A commercial site; it cites the official notices, so treat its numbers as secondary.
+* [蛋餅的競程隨筆](https://omeletwithoutegg.github.io/): [TOI-1!](https://omeletwithoutegg.github.io/2020/04/30/TOI-1/), [TOI-2!](https://omeletwithoutegg.github.io/2020/05/07/TOI-2/), [IOICamp 2020](https://omeletwithoutegg.github.io/2020/01/25/IOICamp-2020/), [IOICamp 2021](https://omeletwithoutegg.github.io/2021/02/06/IOICamp-2021/), [IOI2021](https://omeletwithoutegg.github.io/2021/07/01/IOI2021/), [after IOI 2020](https://omeletwithoutegg.github.io/2020/10/06/after-IOI/), [科學班三年](https://omeletwithoutegg.github.io/2021/08/13/ckcos-10th/), [Farewell NPSC](https://omeletwithoutegg.github.io/2025/07/14/farewell-npsc/). Not yet read, for the 大學 act: [ICPC WF Luxor](https://omeletwithoutegg.github.io/2024/04/25/icpc-wf-luxor/), [ICPC Korea Regional 2024](https://omeletwithoutegg.github.io/2024/11/22/icpc-korea-regional-2024/)
+* [114 特選心得總彙整](https://youtong0826.github.io/%E7%89%B9%E6%AE%8A%E9%81%B8%E6%89%8D-exp/index.html)
+* News: [IOI 2026 1金2銀1榮譽獎 (自由)](https://news.ltn.com.tw/news/life/breakingnews/5541501), [IOI 2026 (教育人傳媒)](https://www.educatorfocus.com.tw/News/Detail/0E8913938AF06A4B), [IOI 2022 2金2銀 (TBO)](https://tbotaiwan.com/ioi-2022/)
+* Not readable (server down, blocked, or DNS failure), worth retrying later:
+  * [TOI2019 選訓營心得](https://blog.tommydong.live/2019/03/31/TOI2019-選訓營心得/)
+  * [TOI 2019 入營考](http://blog.tommydong.live/2019/03/09/TOI-2019-PRE/)
+  * [2016 TOI 第二週心得](https://chino.taipei/diary-2016-0330TOI選訓營第二個禮拜心得/)
+  * [iThome 『資奧』IOI](https://ithelp.ithome.com.tw/articles/10290239)
+  * [中時 2016 金牌專訪](https://magazine.chinatimes.com/gfamily/20180213002635-300404)
+* Not found: any APIO write-ups or 區賽 write-ups. PTT, Dcard and Discord are worth a manual look.

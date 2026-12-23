@@ -1,0 +1,12 @@
+{
+  "name": "toi-sim",
+  "version": "0.1.0",
+  "description": "A life-sim about becoming a Taiwanese competitive programmer: APCS, NHSPC, TOI, and the road to IOI.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test test/",
+    "simulate": "node scripts/simulate.js"
+  }
+}

@@ -1,0 +1,227 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRng } from '../src/core/rng.js';
+import { createPlayer } from '../src/core/player.js';
+import { generateProblems, makeNpc, simulateRunLegacy, rankContest } from '../src/core/contest.js';
+import {
+  startContest,
+  act,
+  autoFinish,
+  autoAction,
+  finalizeContest,
+  simulateRun,
+  canAct,
+  estimatedDifficulty,
+  cutoffGap,
+  newRun,
+  actRun,
+  FINAL_GAP,
+} from '../src/core/contestSession.js';
+import { newGame, advanceWeek, contestAction, autoPlayPendingContest, finishPendingContest } from '../src/core/game.js';
+import { autoPlan } from '../src/core/autoplay.js';
+import { CONTESTS } from '../src/data/contests.js';
+import { HOOKS } from '../src/data/hooks.js';
+
+const strongPlayer = (seed = 1) => {
+  const p = createPlayer({ rng: createRng(seed) });
+  for (const k of Object.keys(p.skills)) p.skills[k] = 50;
+  p.speed = 50;
+  p.debug = 50;
+  return p;
+};
+
+// A scripted "human": read everything, stress-test before each attempt, fix
+// what breaks, hack stuck problems, rest when nervous.
+function scriptedAction(s) {
+  const run = s.run;
+  if (canAct(run, { type: 'read' })) return { type: 'read' };
+  if (run.me.stress > 70) return { type: 'rest' };
+  for (let i = 0; i < run.problems.length; i++) {
+    if (canAct(run, { type: 'optimize', problem: i })) return { type: 'optimize', problem: i };
+    if (canAct(run, { type: 'hack', problem: i })) return { type: 'hack', problem: i };
+    if (canAct(run, { type: 'test', problem: i }) && run.progress[i].next > 0) return { type: 'test', problem: i };
+  }
+  return autoAction(run) ?? { type: 'end' };
+}
+
+test('a session is deterministic per seed for the same actions', () => {
+  const play = () => {
+    const rng = createRng(99);
+    const s = startContest(CONTESTS.toi1, strongPlayer(), rng);
+    while (!s.finished) act(s, scriptedAction(s), rng);
+    return finalizeContest(s);
+  };
+  assert.deepEqual(play(), play());
+});
+
+test('a session survives a JSON round-trip mid-contest', () => {
+  const play = (roundTrip) => {
+    let rng = createRng(4242);
+    let s = startContest(CONTESTS.nhspc, strongPlayer(), rng);
+    let n = 0;
+    while (!s.finished) {
+      act(s, scriptedAction(s), rng);
+      if (roundTrip && ++n % 3 === 0) ({ s, rng } = JSON.parse(JSON.stringify({ s, rng })));
+    }
+    return finalizeContest(s);
+  };
+  assert.deepEqual(play(false), play(true));
+});
+
+test('the session result has the runContest shape plus a review', () => {
+  const rng = createRng(5);
+  const r = finalizeContest(autoFinish(startContest(CONTESTS.toi1, strongPlayer(), rng), rng));
+  for (const k of ['score', 'maxScore', 'rank', 'fieldSize', 'topScore', 'median', 'cutoff', 'award', 'qualified', 'days', 'review']) {
+    assert.ok(k in r, k);
+  }
+  assert.equal(r.days.length, 2);
+  assert.equal(r.fieldSize, CONTESTS.toi1.field.size + 1);
+  for (const d of r.days) {
+    assert.equal(d.run.perProblem.length, d.problems.length);
+    assert.equal(d.run.score, d.run.perProblem.reduce((a, b) => a + b, 0));
+  }
+  assert.equal(r.score, r.days.reduce((a, d) => a + d.run.score, 0));
+  if (r.score < r.maxScore) assert.ok(r.review && r.review.topic && r.review.zh.includes('輸在'));
+});
+
+test('the auto policy is about as strong as the old simulateRun', () => {
+  for (const id of ['regional', 'nhspc', 'toi1', 'ioi']) {
+    const def = CONTESTS[id];
+    const rng = createRng(11);
+    let legacy = 0;
+    let session = 0;
+    for (let i = 0; i < 300; i++) {
+      const problems = generateProblems(def, rng);
+      const npc = makeNpc(rng, def.field);
+      legacy += simulateRunLegacy(npc, problems, def.duration, rng).score;
+      session += simulateRun(npc, problems, def.duration, rng).score;
+    }
+    const ratio = session / legacy;
+    assert.ok(ratio > 0.9 && ratio < 1.1, `${id}: session=${session} legacy=${legacy}`);
+  }
+});
+
+test('the cutoff gap is computed correctly', () => {
+  const def = { id: 'x', problemsPerDay: 1, awards: [], qualifies: { id: 'y', topK: 2 } };
+  const r = rankContest(def, 50, [100, 58, 40]);
+  assert.equal(r.cutoff, 58);
+  assert.equal(r.qualified, null);
+  assert.equal(cutoffGap(r), 8);
+  const tie = rankContest(def, 58, [100, 58, 40]);
+  assert.equal(tie.qualified, 'y');
+  assert.equal(cutoffGap(tie), 0);
+  assert.equal(cutoffGap(rankContest({ ...def, qualifies: undefined }, 10, [20])), null);
+});
+
+test('reading all problems narrows the difficulty estimate', () => {
+  const rng = createRng(8);
+  const s = startContest(CONTESTS.nhspc, strongPlayer(), rng);
+  s.run.me.stress = 20;
+  const err = () => s.run.problems.reduce((a, pr, i) => a + Math.abs(estimatedDifficulty(s, i) - pr.difficulty), 0);
+  const before = err();
+  const t = s.run.t;
+  act(s, { type: 'read' }, rng);
+  assert.ok(s.run.t > t);
+  assert.ok(err() < before);
+  assert.equal(canAct(s.run, { type: 'read' }), false);
+});
+
+test('stress-testing lowers the WA rate; TLE is fixed by optimizing', () => {
+  const def = CONTESTS.toi1;
+  const p = createPlayer({ rng: createRng(1) });
+  for (const k of Object.keys(p.skills)) p.skills[k] = 120;
+  p.debug = 0;
+  p.stress = 60;
+  const rng = createRng(3);
+  let wa = { plain: 0, tested: 0 };
+  let tle = 0;
+  let fixed = 0;
+  for (let i = 0; i < 300; i++) {
+    for (const mode of ['plain', 'tested']) {
+      const run = newRun({ ...p, form: 0 }, generateProblems(def, rng), 1000);
+      run.progress[0].next = run.problems[0].subtasks.length - 1; // a non-brute-force subtask
+      if (mode === 'tested') actRun(run, { type: 'test', problem: 0 }, rng);
+      actRun(run, { type: 'attempt', problem: 0 }, rng);
+      const st = run.progress[0];
+      if (st.status === 'wa') wa[mode]++;
+      if (st.status === 'tle') {
+        tle++;
+        assert.equal(canAct(run, { type: 'attempt', problem: 0 }), false);
+        for (let k = 0; k < 5 && st.status === 'tle'; k++) actRun(run, { type: 'optimize', problem: 0 }, rng);
+        if (st.status === 'idle' && st.next === run.problems[0].subtasks.length) fixed++;
+      }
+    }
+  }
+  assert.ok(wa.tested < wa.plain * 0.5, JSON.stringify(wa));
+  assert.ok(tle > 0 && fixed > tle * 0.8, `tle=${tle} fixed=${fixed}`);
+});
+
+test('a rushed submission in the last minutes can be blocked', () => {
+  const rng = createRng(2);
+  const p = strongPlayer();
+  const run = newRun({ ...p, form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
+  run.t = 95;
+  run.lastSubmit = 94;
+  run.progress[0].status = 'wa';
+  run.me.debug = 120; // fix takes 8 minutes → overtime anyway
+  actRun(run, { type: 'attempt', problem: 0 }, rng);
+  assert.ok(run.over);
+  // A short action right after a submission in the final window has to wait or is blocked.
+  const run2 = newRun({ ...p, form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
+  run2.t = 90;
+  run2.lastSubmit = 89;
+  run2.progress[0].stuck = true;
+  actRun(run2, { type: 'hack', problem: 0 }, rng); // 10 minutes of hacking, then submit at t=100
+  assert.ok(run2.events.some((e) => e.kind === 'hack' || e.kind === 'blocked' || e.kind === 'wait'));
+  assert.ok(FINAL_GAP > 3);
+});
+
+test('hacking a stuck problem gives a few partial points at most', () => {
+  const rng = createRng(6);
+  let total = 0;
+  for (let i = 0; i < 100; i++) {
+    const run = newRun({ ...strongPlayer(), form: 0 }, generateProblems(CONTESTS.nhspc, rng), 300);
+    run.progress[3].stuck = true;
+    assert.ok(actRun(run, { type: 'hack', problem: 3 }, rng));
+    assert.ok(run.progress[3].score <= 30);
+    total += run.progress[3].score;
+    assert.equal(canAct(run, { type: 'hack', problem: 3 }), false);
+  }
+  assert.ok(total > 0);
+});
+
+test('interactive contests wait for the player and apply results + hooks', () => {
+  const calls = [];
+  const hook = (state, r, def) => calls.push([def.id, r.score]);
+  HOOKS.afterContest.push(hook);
+  try {
+    const play = (interactive) => {
+      const s = newGame({ seed: 77, backgroundId: 'ordinary' });
+      let contests = 0;
+      while (!s.ending) {
+        advanceWeek(s, autoPlan(s), { interactiveContests: interactive });
+        if (s.pendingContest) {
+          contests++;
+          assert.throws(() => advanceWeek(s, autoPlan(s), { interactiveContests: true }));
+          const week = s.pendingContest.week;
+          contestAction(s, { type: 'read' });
+          const copy = JSON.parse(JSON.stringify(s));
+          autoPlayPendingContest(copy);
+          const r = finishPendingContest(copy);
+          assert.equal(r.week, week);
+          assert.ok(copy.log.find((w) => w.week === week).messages.some((m) => m.tone === 'contest' && m.zh.includes('分')));
+          Object.assign(s, copy);
+          assert.equal(s.pendingContest, null);
+        }
+      }
+      return { s, contests };
+    };
+    const before = calls.length;
+    const { s, contests } = play(true);
+    assert.ok(contests > 0);
+    assert.equal(calls.length - before, s.results.length);
+    assert.ok(s.ending);
+  } finally {
+    HOOKS.afterContest.splice(HOOKS.afterContest.indexOf(hook), 1);
+  }
+});
