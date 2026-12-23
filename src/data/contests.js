@@ -5,6 +5,12 @@
 //             or a function (player, year) => boolean
 // skipIf:     qualification that makes this contest unnecessary (e.g. 免初選)
 // missSchool: multi-week camps cost class time
+// problemsPerDay: number, or inclusive [min, max] rolled per round
+// days:       number of rounds; the result is ranked on the SUM over rounds
+// dayGap:     weeks between consecutive rounds (default 0 = all rounds in the
+//             contest's scheduled week). Round k is held in week (scheduled week
+//             + k × dayGap); ranking, awards and qualification happen after the
+//             last round.
 // field:      simulated NPC opponents { size, mean, sd } on the skill scale
 // difficulty: [easiest, hardest] problem difficulty
 // subtasks:   [min, max] subtasks per problem (IOI-style partial scoring)
@@ -12,8 +18,12 @@
 // qualifies:  { id, topK } — top-K with a non-zero score, or
 //             { id, awardTiers } — anyone winning one of those award tiers
 //
-// Sources for the numbers: see DESIGN.md §8 (2026 TOI notices as summarized
-// by contestant write-ups and guides).
+// Sources for the numbers: see DESIGN.md §8. Problem counts and the camp
+// structure (NHSPC 9–11, 初選 5, camps 2 × 4 a week apart) come from the
+// user's first-hand notes, which outrank the web sources (2026 TOI notices as
+// summarized by contestant write-ups and guides).
+// Field means for nhspc (49) and toiPrelim (48) were raised when those
+// problem counts went up, to keep DESIGN.md §3.3 balance targets.
 
 import { hasQual } from '../core/player.js';
 
@@ -41,11 +51,12 @@ const defs = {
     entry: 'nhspc',
     announceMissed: true,
     days: 1,
-    problemsPerDay: 9,
+    // 9–11 problems in 5 hours, varying by year (user's first-hand notes).
+    problemsPerDay: [9, 11],
     duration: 300,
     difficulty: [15, 85],
     subtasks: [2, 4],
-    field: { size: 100, mean: 45, sd: 12 },
+    field: { size: 100, mean: 49, sd: 12 },
     awards: [
       { tier: 'first', zh: '全國一等獎', en: 'National 1st Prize', top: 0.06 },
       { tier: 'second', zh: '全國二等獎', en: 'National 2nd Prize', top: 0.16 },
@@ -83,11 +94,11 @@ const defs = {
     skipIf: 'toi1',
     announceMissed: true,
     days: 1,
-    problemsPerDay: 4,
+    problemsPerDay: 5, // 5 problems, 3 hours (user's first-hand notes)
     duration: 180,
     difficulty: [28, 70],
     subtasks: [2, 4],
-    field: { size: 200, mean: 42, sd: 13 },
+    field: { size: 200, mean: 48, sd: 13 },
     awards: [],
     qualifies: { id: 'toi1', topK: 24 },
   },
@@ -97,7 +108,10 @@ const defs = {
     entry: 'toi1',
     announceMissed: true,
     missSchool: true,
+    // Two mock exams (一模, 二模) a week apart, 4 problems × 4 hours each;
+    // ranked on the sum after 二模 (user's first-hand notes).
     days: 2,
+    dayGap: 1,
     problemsPerDay: 4,
     duration: 240,
     difficulty: [40, 90],
@@ -111,7 +125,10 @@ const defs = {
     en: 'TOI Stage-2 Selection Camp',
     entry: 'toi2',
     missSchool: true,
+    // Two mock exams (一模, 二模) a week apart, 4 problems × 4 hours each;
+    // ranked on the sum after 二模 (user's first-hand notes).
     days: 2,
+    dayGap: 1,
     problemsPerDay: 4,
     duration: 240,
     difficulty: [50, 98],

@@ -323,12 +323,19 @@ export function simulateRun(e, problems, duration, rng) {
 }
 
 // ---------- whole contests ----------
+/** Weeks between rounds for a contest def (0 = all rounds in one week). */
+export const roundGap = (def) => ((def.days ?? 1) > 1 ? Math.max(0, Math.floor(Number(def.dayGap) || 0)) : 0);
+
 /**
  * Start a contest session for the player. NPC scores are simulated up front.
  * meta (optional) is copied onto the session, e.g. { week, year, focus }.
+ * meta.staged: when the def has a dayGap, pause between rounds (s.awaitingRound)
+ *   so each round can be played in its own week; resume with startNextRound().
+ *   Without it, all rounds are played back to back (headless runContest).
  */
 export function startContest(def, player, rng, meta = {}) {
   const nDays = def.days ?? 1;
+  const dayGap = meta.staged ? roundGap(def) : 0;
   const dayEvent = chance(rng, DAY_EVENT_CHANCE) && CONTEST_DAY_EVENTS.length
     ? { ...weightedPick(rng, CONTEST_DAY_EVENTS.map((e) => [e, e.weight ?? 1])) }
     : null;
@@ -336,20 +343,25 @@ export function startContest(def, player, rng, meta = {}) {
   const durations = Array.from({ length: nDays }, (_, d) => def.duration + (d === 0 ? extra : 0));
   const npcs = Array.from({ length: def.field.size }, () => makeNpc(rng, def.field));
   const npcTotals = new Array(npcs.length).fill(0);
+  const npcByDay = []; // per-round NPC scores, kept only for staged contests (interim standings)
   const problemsByDay = [];
   for (let d = 0; d < nDays; d++) {
     const problems = generateProblems(def, rng, d);
     problemsByDay.push(problems);
+    const day = [];
     npcs.forEach((npc, k) => {
       npc.form = normal(rng, 0, 4);
-      npcTotals[k] += simulateRun(npc, problems, durations[d], rng).score;
+      const sc = simulateRun(npc, problems, durations[d], rng).score;
+      npcTotals[k] += sc;
+      day.push(sc);
     });
+    npcByDay.push(day);
   }
   const noise = problemsByDay.map((ps) => ps.map(() => normal(rng, 0, 1)));
   const s = {
     ...meta,
     contestId: def.id,
-    maxScore: 100 * def.problemsPerDay * nDays,
+    maxScore: 100 * problemsByDay.reduce((a, ps) => a + ps.length, 0),
     nDays,
     day: 0,
     durations,
@@ -362,6 +374,7 @@ export function startContest(def, player, rng, meta = {}) {
     days: [],
     run: null,
     finished: false,
+    ...(dayGap > 0 ? { dayGap, npcByDay, awaitingRound: false, nextWeek: null } : {}),
   };
   beginDay(s, rng);
   return s;
@@ -384,6 +397,12 @@ function beginDay(s, rng) {
 function endDay(s, rng) {
   s.days.push({ problems: s.run.problems.map(compactProblem), run: runSummary(s.run), detail: s.run.progress });
   if (s.day + 1 < s.nDays) {
+    if (s.dayGap > 0) {
+      // Staged contest: the next round is held dayGap weeks later.
+      s.awaitingRound = true;
+      s.run = null;
+      return;
+    }
     s.day++;
     beginDay(s, rng);
   } else {
@@ -391,9 +410,52 @@ function endDay(s, rng) {
   }
 }
 
+/**
+ * Resume a staged session (s.awaitingRound) with its next round. player (optional)
+ * refreshes the contestant from the player's current stats (a week has passed);
+ * meta is copied onto the session (e.g. { week }).
+ */
+export function startNextRound(s, player, rng, meta = {}) {
+  if (!s.awaitingRound) throw new Error('No round to start');
+  Object.assign(s, meta);
+  s.awaitingRound = false;
+  s.nextWeek = null;
+  if (player) {
+    s.entity = playerEntity(player);
+    s.baseStress = clamp(player.stress, 0, 100);
+  }
+  s.day++;
+  beginDay(s, rng);
+  return s;
+}
+
+/**
+ * Standing after the rounds played so far of a staged session: the last round's
+ * score, the running total, and an estimated rank against the field's running
+ * totals (and the running top-K cutoff, if the contest has one).
+ */
+export function roundStanding(s, def = CONTESTS[s.contestId]) {
+  const k = s.days.length;
+  const total = s.days.reduce((a, d) => a + d.run.score, 0);
+  const field = (s.npcByDay ?? []).slice(0, k);
+  const running = s.npcTotals.map((_, j) => field.reduce((a, day) => a + day[j], 0));
+  const sorted = [...running, total].sort((a, b) => b - a);
+  const topK = def?.qualifies?.topK;
+  return {
+    round: k,
+    rounds: s.nDays,
+    roundScore: k ? s.days[k - 1].run.score : 0,
+    total,
+    maxSoFar: 100 * s.problemsByDay.slice(0, k).reduce((a, ps) => a + ps.length, 0),
+    rank: 1 + running.filter((x) => x > total).length,
+    fieldSize: running.length + 1,
+    cutoff: topK ? sorted[Math.min(topK, sorted.length) - 1] : null,
+  };
+}
+
 /** Player action on a session. Days roll over automatically when the clock runs out. */
 export function act(s, action, rng) {
-  if (s.finished) return false;
+  if (s.finished || s.awaitingRound) return false;
   const ok = actRun(s.run, action, rng);
   if (s.run.over) endDay(s, rng);
   return ok;
@@ -401,7 +463,7 @@ export function act(s, action, rng) {
 
 /** Let the greedy policy play the rest of the contest. */
 export function autoFinish(s, rng) {
-  while (!s.finished) act(s, autoAction(s.run), rng);
+  while (!s.finished && !s.awaitingRound) act(s, autoAction(s.run), rng);
   return s;
 }
 
@@ -418,7 +480,7 @@ export function perceivedInfo(s, i) {
 }
 
 export const currentScore = (s) =>
-  s.days.reduce((a, d) => a + d.run.score, 0) + (s.finished ? 0 : runSummary(s.run).score);
+  s.days.reduce((a, d) => a + d.run.score, 0) + (s.finished || !s.run ? 0 : runSummary(s.run).score);
 
 // The topic that cost the most "gettable" points: unsolved subtasks whose
 // requirement was within reach of your skill, attributed to the problem topic.
@@ -461,7 +523,7 @@ export function cutoffGap(r) {
 export function finalizeContest(s, def = CONTESTS[s.contestId]) {
   if (!s.finished) throw new Error('Contest is not finished');
   const score = s.days.reduce((a, d) => a + d.run.score, 0);
-  const r = rankContest(def, score, s.npcTotals);
+  const r = rankContest(def, score, s.npcTotals, s.maxScore);
   r.days = s.days.map((d) => ({ problems: d.problems, run: d.run }));
   r.review = contestReview(s);
   r.dayEvent = s.dayEvent ? { id: s.dayEvent.id, zh: s.dayEvent.zh, en: s.dayEvent.en } : null;

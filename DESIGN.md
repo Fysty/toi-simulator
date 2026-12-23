@@ -81,11 +81,16 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 21/35/49 | 89% | 81% | 31% | 6.0% | ~0.6% | 0 |
-| balanced | 19/32/44 | 79% | 56% | 13% | 2.4% | ~0.4% | 0 |
-| casual | 16/26/33 | 27% | 2% | 0 | 0 | 0 | 0 |
-| gradesFirst | 13/21/27 | 12% | 1% | 0 | 0 | 0 | 0 |
-| reckless | 16/24/31 | 38% | 8% | 0 | 0 | 0 | 13.3 |
+| grinder | 21/35/49 | 88% | 83% | 28% | 6.4% | ~1% | 0 |
+| balanced | 19/32/44 | 81% | 53% | 11% | 1.2% | <0.5% | 0 |
+| casual | 16/26/33 | 26% | 0.2% | 0 | 0 | 0 | 0 |
+| gradesFirst | 13/21/27 | 14% | 0 | 0 | 0 | 0 | 0 |
+| reckless | 16/24/31 | 36% | 13% | 0 | 0 | 0 | 13.3 |
+
+Measured after the problem-count change (NHSPC 9–11, 初選 5) and two-week
+camps (`dayGap`). More problems gave the player relatively more points than
+the NPC field, so the field means were raised to compensate: NHSPC 45 → 49,
+TOI 初選 42 → 48.
 
 Talent is log-normal (median ≈ 0.97, clamped 0.6–1.6), so prodigies are rare.
 Open issue: reckless players burn out about every 10 weeks. That's probably too
@@ -93,16 +98,19 @@ often; soften the stress gains in `activities.js` or `weeklyDrift`.
 
 ## 4. The Taiwanese pipeline (as modeled)
 
-Updated after the research in §8. The values match the **2026** rules as reported by those sources.
+Updated after the research in §8. The values match the **2026** rules as reported by those sources,
+except where the user's own notes (a first-hand account of the contests,
+2026-12) say otherwise: problem counts, the 初選 format and the camp
+structure come from those notes, which outrank the web sources.
 
 | When (approx.) | Event | Entry | Outcome in game |
 |---|---|---|---|
 | Oct / Jan / Jun | **APCS** 大學程式設計先修檢測 | open | Concept 1–5, implementation 1–5 (0–400 pts). Implementation ≥3 lets you enter TOI 初選; ≥4 unlocks the training program. |
 | Oct | **區賽** 分區複賽 | open (real: 校內初賽 first) | Top 12 → 全國賽 |
-| Dec | **全國賽** NHSPC final | via 區賽 | ~9 problems, 5 h. 一/二/三等獎, 佳作. **一、二等獎 → straight to TOI 一階 (免初選)** |
-| early Mar | **TOI 初選** | APCS 實作 ≥3, or NHSPC finalist | 3 h, online, C++ only. Top 24 → 一階 |
-| mid–late Mar | **TOI 一階選訓營** | 24 from 初選 + 10 from NHSPC = 34 | ~2-week camp, 2 mock exams (4 h × 4 problems). Top 12 → 二階. Misses school. |
-| mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, mock exams. Top 4 → IOI. Finishing 二階 → 推薦入大學 |
+| Dec | **全國賽** NHSPC final | via 區賽 | 9–11 problems (varies by year), 5 h. 一/二/三等獎, 佳作. **一、二等獎 → straight to TOI 一階 (免初選)** |
+| early Mar | **TOI 初選** | APCS 實作 ≥3, or NHSPC finalist | 5 problems, 3 h, online, C++ only. Top 24 → 一階 |
+| mid–late Mar | **TOI 一階選訓營** | 24 from 初選 + 10 from NHSPC = 34 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each, ranked on the sum. Top 12 → 二階. Misses school; 二模 lands on 段考 week. |
+| mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each, ranked on the sum. Top 4 → IOI. Finishing 二階 → 推薦入大學 |
 | May | **APIO** | 二階 members | Medals (role in selection unconfirmed) |
 | Jan (高三) | **學測** | — | Score /60 from grades |
 | Jul–Aug | **IOI** | 4 國手 | 2 days × 5 h × 3 problems. Medal → 保送 / 推薦 |
@@ -112,7 +120,6 @@ Updated after the research in §8. The values match the **2026** rules as report
 * 區賽 quotas per region; NHSPC award ratios
 * whether the NHSPC final also has a practice day (模擬賽) before the real contest, as write-ups suggest
 * APIO's role in selection, which none of the sources mentioned
-* the exact number of mock exams in 二階
 * whether 高三 students can still be selected for that summer's IOI (a 2026 IOI silver medalist made the team in 高三, so probably yes)
 
 We should keep the real *structure* and contest names, but keep every person
@@ -246,6 +253,9 @@ Note: this blog mostly confirms camp texture. It does not confirm the
 
 ### Sources
 
+* **The user's own notes (first-hand account, 2026-12)**, the top source:
+  全國賽 has 9–11 problems; TOI 初選 has 5; 一階 and 二階 each have two
+  contests a week apart, 4 problems each. These override the web sources below.
 * [2021 TOI 心得 (HackMD)](https://hackmd.io/@LittlePants/SyYgZ5aVO)
 * [2022 TOI 2 模 心得 (LittleCube)](https://littlecube8152.github.io/posts/toi-2022-2nd-mock/)
 * [2022 NHSPC 全國賽 + 模擬賽 (LittleCube)](https://littlecube8152.github.io/posts/nhspc-2022-final/)

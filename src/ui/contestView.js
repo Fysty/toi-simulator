@@ -2,8 +2,14 @@
 // and are reached through the game.js wrappers.
 import { TOPIC_BY_ID } from '../data/topics.js';
 import { CONTESTS } from '../data/contests.js';
-import { canAct, perceivedInfo, estimatedDifficulty, currentScore, finalizeContest, FINAL_WINDOW } from '../core/contestSession.js';
+import { canAct, perceivedInfo, estimatedDifficulty, currentScore, finalizeContest, roundStanding, roundGap, FINAL_WINDOW } from '../core/contestSession.js';
 import { contestAction, autoPlayPendingContest, finishPendingContest } from '../core/game.js';
+
+/**
+ * Label of round/day i (0-based): 第 N 場 / Round N for contests whose rounds are
+ * weeks apart (dayGap > 0), Day N for same-week multi-day contests (IOI, APIO…).
+ */
+export const roundLabel = (def, i, L) => (roundGap(def ?? {}) > 0 ? L(`第 ${i + 1} 場`, `Round ${i + 1}`) : `Day ${i + 1}`);
 
 export const fmtClock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
@@ -56,6 +62,7 @@ const btn = (action, label, enabled, cls = '') =>
 
 export function renderContestView(state, h) {
   const s = state.pendingContest;
+  if (s.awaitingRound) return renderInterim(state, h);
   return s.finished ? renderFinal(state, h) : renderLive(state, h);
 }
 
@@ -66,7 +73,7 @@ function renderLive(state, { L, tr, esc, langButton }) {
   const left = run.duration - run.t;
   const final = left <= FINAL_WINDOW;
   const score = currentScore(s);
-  const prev = s.days.map((d, i) => `Day ${i + 1}: ${d.run.score}`).join(' · ');
+  const prev = s.days.map((d, i) => `${roundLabel(def, i, L)}: ${d.run.score}`).join(' · ');
   const rows = run.problems.map((pr, i) => {
     const st = run.progress[i];
     const [status, scls] = statusOf(st, pr, L);
@@ -108,7 +115,7 @@ function renderLive(state, { L, tr, esc, langButton }) {
     <header class="top">
       <div>
         <h1>🏁 ${tr(def)}</h1>
-        <span class="muted">${s.nDays > 1 ? `Day ${s.day + 1} / ${s.nDays}` : ''}${prev ? ` · ${prev}` : ''}</span>
+        <span class="muted">${s.nDays > 1 ? `${roundLabel(def, s.day, L)} / ${s.nDays}` : ''}${prev ? ` · ${prev}` : ''}</span>
       </div>
       <div class="row">${langButton()}</div>
     </header>
@@ -130,7 +137,7 @@ function renderLive(state, { L, tr, esc, langButton }) {
       <div class="row">
         ${btn('c:read', `📖 ${L('先把所有題目讀完', 'Read all problems')} <small>~${4 + 2 * run.problems.length}′</small>`, canAct(run, { type: 'read' }))}
         ${btn('c:rest', `🧋 ${L('休息、喝飲料', 'Break & a drink')} <small>~8′</small>`, canAct(run, { type: 'rest' }))}
-        ${btn('c:end', `🏳️ ${moreDays ? L('結束今天', 'End this day') : L('提早交卷', 'End contest early')}`, true)}
+        ${btn('c:end', `🏳️ ${moreDays ? (roundGap(def) > 0 ? L('結束這一場', 'End this round') : L('結束今天', 'End this day')) : L('提早交卷', 'End contest early')}`, true)}
         ${btn('c:auto', `🤖 ${L('自動打完這場', 'Auto-play this contest')}`, true)}
       </div>
     </div>
@@ -173,11 +180,41 @@ function renderFinal(state, h) {
       <p>${L('最高分', 'Top')} ${r.topScore} · ${L('中位數', 'Median')} ${r.median}${r.cutoff !== null ? ` · ${L('晉級線', 'Cutoff')} ${r.cutoff}` : ''}</p>
       ${r.review ? `<p class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</p>` : ''}
       ${r.days.map((d, di) => `
-        ${r.days.length > 1 ? `<h3>Day ${di + 1}</h3>` : ''}
-        <table>
-          <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th><th class="num">${L('難度', 'Difficulty')}</th><th class="num">${L('得分', 'Score')}</th></tr>
-          ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${esc(tr(pr.name))}</td><td>${tr(TOPIC_BY_ID[pr.primary])}</td><td class="num">${pr.difficulty}</td><td class="num">${d.run.perProblem[i]}</td></tr>`).join('')}
-        </table>`).join('')}
+        ${r.days.length > 1 ? `<h3>${roundLabel(def, di, L)}</h3>` : ''}
+        ${problemTable(d, h)}`).join('')}
+      <button class="primary" data-action="c:finish">${L('繼續', 'Continue')} →</button>
+    </div>`;
+}
+
+/** Shared per-round problem table (final and interim screens). */
+function problemTable(d, { L, tr, esc }) {
+  return `<table>
+    <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th><th class="num">${L('難度', 'Difficulty')}</th><th class="num">${L('得分', 'Score')}</th></tr>
+    ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${esc(tr(pr.name))}</td><td>${tr(TOPIC_BY_ID[pr.primary])}</td><td class="num">${pr.difficulty}</td><td class="num">${d.run.perProblem[i]}</td></tr>`).join('')}
+  </table>`;
+}
+
+// Between rounds of a staged contest: this round, the running total and an
+// estimated standing against the field's running totals.
+function renderInterim(state, h) {
+  const { L, tr, langButton } = h;
+  const s = state.pendingContest;
+  const def = CONTESTS[s.contestId];
+  const st = roundStanding(s, def);
+  const d = s.days[s.days.length - 1];
+  const n = s.dayGap;
+  return `
+    <header class="top"><h1>🏁 ${tr(def)} · ${L(`第 ${st.round} 場結束`, `Round ${st.round} done`)}</h1><div class="row">${langButton()}</div></header>
+    <div class="panel final interim">
+      <div class="final-score">${L('這一場', 'This round')} <strong>${st.roundScore}</strong> · ${L('累計', 'Total')} <strong>${st.total}</strong> / ${st.maxSoFar}</div>
+      <div class="gap">${L(`暫列第 ${st.rank} / ${st.fieldSize} 名左右`, `Roughly rank ${st.rank} / ${st.fieldSize} so far`)}</div>
+      ${st.cutoff !== null ? `<p>${L(`目前晉級線約 ${st.cutoff} 分`, `Current cutoff about ${st.cutoff}`)}${st.total >= st.cutoff ? ` · <span class="good">${L('暫時在線上', 'above the line for now')}</span>` : ` · <span class="bad">${L(`還差約 ${st.cutoff - st.total} 分`, `about ${st.cutoff - st.total} short`)}</span>`}</p>` : ''}
+      <p class="muted">${L(
+        `排名只是估計：最後依 ${st.rounds} 場的總分排名。第 ${st.round + 1} 場在 ${n} 週後，這段期間照常過日子。`,
+        `The standing is an estimate: the final ranking is on the total over ${st.rounds} rounds. Round ${st.round + 1} is in ${n} week${n === 1 ? '' : 's'}; life goes on until then.`,
+      )}</p>
+      <h3>${roundLabel(def, st.round - 1, L)}</h3>
+      ${problemTable(d, h)}
       <button class="primary" data-action="c:finish">${L('繼續', 'Continue')} →</button>
     </div>`;
 }

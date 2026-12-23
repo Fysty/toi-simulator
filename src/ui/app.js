@@ -6,7 +6,7 @@ import { weekInfo } from '../core/calendar.js';
 import { TOPICS, TOPIC_BY_ID } from '../data/topics.js';
 import { BACKGROUNDS } from '../data/backgrounds.js';
 import { CONTESTS } from '../data/contests.js';
-import { renderContestView, handleContestClick, formatEvent, gapLine } from './contestView.js';
+import { renderContestView, handleContestClick, formatEvent, gapLine, roundLabel } from './contestView.js';
 
 const SAVE_KEY = 'toi-sim-save';
 const LANG_KEY = 'toi-sim-lang';
@@ -194,7 +194,7 @@ function renderLastContest() {
     ${gapLine(r, { L, tr })}
     ${r.review ? `<p class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</p>` : ''}
     ${r.days.map((d, di) => `
-      ${r.days.length > 1 ? `<h3>Day ${di + 1}</h3>` : ''}
+      ${r.days.length > 1 ? `<h3>${roundLabel(def, di, L)}</h3>` : ''}
       <table>
         <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th><th>${L('子任務', 'Subtasks')}</th><th class="num">${L('得分', 'Score')}</th></tr>
         ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${tr(pr.name)}</td><td>${tr(TOPIC_BY_ID[pr.primary])}</td>

@@ -13,9 +13,16 @@ export { simulateRun, runContest } from './contestSession.js';
 const SUBTASK_SPREAD = 24;
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
+// problemsPerDay is a number or an inclusive [min, max] range rolled per day.
+// A plain number consumes no randomness (keeps old seeds replaying the same).
+export function problemCount(def, rng) {
+  const p = def.problemsPerDay;
+  return Array.isArray(p) ? randInt(rng, p[0], p[1]) : p;
+}
+
 export function generateProblems(def, rng, day = 0) {
   const [lo, hi] = def.difficulty;
-  const n = def.problemsPerDay;
+  const n = problemCount(def, rng);
   const names = shuffle(rng, PROBLEM_NAMES.slice());
   const topicWeights = TOPICS.map((t) => [t.id, t.freq]);
   const [smin, smax] = def.subtasks ?? [1, 1];
@@ -149,7 +156,8 @@ export const compactProblem = (pr) => ({
 });
 
 // Rank a final score against the NPC field and resolve awards/qualification.
-export function rankContest(def, score, npcTotals) {
+// maxScore: pass it when problem counts vary (problemsPerDay range).
+export function rankContest(def, score, npcTotals, maxScore = 100 * def.problemsPerDay * (def.days ?? 1)) {
   const fieldSize = npcTotals.length + 1;
   const rank = 1 + npcTotals.filter((s) => s > score).length;
   const sorted = [...npcTotals, score].sort((a, b) => b - a);
@@ -167,7 +175,7 @@ export function rankContest(def, score, npcTotals) {
   return {
     contestId: def.id,
     score,
-    maxScore: 100 * def.problemsPerDay * (def.days ?? 1),
+    maxScore,
     rank,
     fieldSize,
     topScore: sorted[0],

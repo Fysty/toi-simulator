@@ -24,9 +24,16 @@ export const SCHEDULE = [
   { week: 26, type: 'contest', id: 'ioicamp' },
   { week: 27, type: 'flavor', id: 'lunar_new_year', zh: '過年', en: 'Lunar New Year' },
   { week: 31, type: 'contest', id: 'toiPrelim' }, // early March
-  { week: 33, type: 'contest', id: 'toi1' }, // mid–late March, ~2-week camp
+  // TOI camps: two mock exams a week apart (dayGap 1 in contests.js), so 一模
+  // is in the scheduled week and 二模 in the next. Month weeks follow
+  // calendar.js: March = weeks 31–34, April = weeks 35–38.
+  // 一階: week 33–34 = 3rd–4th week of March (2026 camp ≈ 3/16–3/28).
+  // 二模 shares week 34 with 第一次段考 on purpose: camp vs 段考 is real.
+  { week: 33, type: 'contest', id: 'toi1' },
   { week: 34, type: 'exam', zh: '第一次段考', en: '1st midterm' },
-  { week: 37, type: 'contest', id: 'toi2' }, // mid–late April, ~2-week camp
+  // 二階: week 37–38 = 3rd–4th week of April (2026 camp ≈ 4/13–4/25),
+  // ending before 第二次段考 (week 40) and APIO (week 41).
+  { week: 37, type: 'contest', id: 'toi2' },
   { week: 40, type: 'exam', zh: '第二次段考', en: '2nd midterm' },
   { week: 41, type: 'contest', id: 'apio' },
   { week: 45, type: 'apcs', zh: 'APCS 檢測（6月）', en: 'APCS exam (Jun)' },

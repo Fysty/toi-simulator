@@ -100,6 +100,7 @@ button small { opacity: 0.8; font-weight: 400; }
 .timeline > div { padding: 1px 0; }
 .final .final-score { font-size: 1.4rem; margin-bottom: 6px; }
 .gap { font-size: 2rem; font-weight: 800; line-height: 1.2; margin: 6px 0; }
+.interim .gap { font-size: 1.4rem; }
 .review { font-weight: 600; }
 @media (max-width: 800px) {
   table.problems th:nth-child(4), table.problems td:nth-child(4) { display: none; }
