@@ -105,6 +105,38 @@
     "ending": "toi_camp",
     "trace": "3cfe8cb09abc4731"
   },
+  "save:61f9a49-mid-contest-wa:grinder:14": {
+    "state": "e47ca402f8422772",
+    "results": "279d5c738ef36211",
+    "log": "6de5983baa6c26a0",
+    "rng": "ffedcf193909d7f7",
+    "ending": "nhspc_top",
+    "trace": "718270a80916757f"
+  },
+  "save:61f9a49-between-camp-rounds:grinder:6": {
+    "state": "65fbe08bdc17ac97",
+    "results": "7ba786f6fa2904fc",
+    "log": "3de31cf705029c1a",
+    "rng": "5a074a623d1fc262",
+    "ending": "nhspc_top",
+    "trace": "a5d57374b6930574"
+  },
+  "save:e06b001-mid-contest-wa:grinder:14": {
+    "state": "458d033269bd9f3e",
+    "results": "7318490bf9eb2ef4",
+    "log": "382acda525e99299",
+    "rng": "271ef7487a17abde",
+    "ending": "camp_friends",
+    "trace": "63bc33b4aaf7866f"
+  },
+  "save:e06b001-between-camp-rounds:grinder:6": {
+    "state": "9a909fc62169f03f",
+    "results": "b1bef3408f8ee93b",
+    "log": "0f0faddcc8a249f5",
+    "rng": "9d9b23f38a523afa",
+    "ending": "camp_friends",
+    "trace": "9fa22d3271ba947c"
+  },
   "engine:5000:400": {
     "runs": "fb752128760b38bb"
   }

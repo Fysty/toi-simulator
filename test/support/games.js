@@ -3,6 +3,7 @@
 // Seeded full-game drivers shared by the golden replay test (and handy for
 // poking at a game from a script).
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import {
   newGame,
   advanceWeek,
@@ -17,6 +18,12 @@ import { canAct, problemView, autoAction, newRun, actRun } from '../../src/core/
 import { generateProblems, makeNpc } from '../../src/core/contest.js';
 import { CONTESTS } from '../../src/data/contests.js';
 import { createRng } from '../../src/core/rng.js';
+
+// A stored save from an older version of the game (test/fixtures/saves/),
+// loaded the way the game loads a save.
+export function loadFixture(name) {
+  return JSON.parse(readFileSync(new URL(`../fixtures/saves/${name}.json`, import.meta.url), 'utf8'));
+}
 
 export const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
 
@@ -129,8 +136,16 @@ const reload = (s) => JSON.parse(JSON.stringify(s));
  *   action (run: the day run it acted on).
  */
 export function interactive(persona, backgroundId, seed, scripted = 14, opts = {}) {
+  return play(newGame({ seed, backgroundId, name: 'G' }), persona, scripted, opts);
+}
+
+/**
+ * Play a game state on to the end with the interactive driver (see
+ * interactive()). Used for fresh games and for loaded saves.
+ */
+export function play(state, persona, scripted = 14, opts = {}) {
   const plan = makeAutoPlanner(persona);
-  let s = newGame({ seed, backgroundId, name: 'G' });
+  let s = state;
   let k = 0;
   let perDay = 0;
   let dayKey = null;

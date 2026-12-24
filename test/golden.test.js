@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { hash, headless, interactive, engineDays } from './support/games.js';
+import { hash, headless, interactive, engineDays, play, loadFixture } from './support/games.js';
 
 const FILE = new URL('./golden.json', import.meta.url);
 const UPDATE = process.env.GOLDEN_UPDATE === '1';
@@ -31,13 +31,20 @@ const CASES = [
   ['interactive', 'grinder', 'gifted_math', 4307, 4, { oldSave: { shape: 'v1', at: 20 } }],
   ['interactive', 'grinder', 'gifted_math', 4307, 4, { oldSave: { shape: 'v2', at: 30 } }],
   ['interactive', 'grinder', 'gifted_math', 4307, 4, { reload: true }],
+  // Real saves written by older versions (test/fixtures/saves/<commit>-…):
+  // 61f9a49 is from before reading / subtask sets / retries, e06b001 from
+  // before retries. Each is loaded and played to the end.
+  ['save', 'grinder', '61f9a49-mid-contest-wa', 0, 14],
+  ['save', 'grinder', '61f9a49-between-camp-rounds', 0, 6],
+  ['save', 'grinder', 'e06b001-mid-contest-wa', 0, 14],
+  ['save', 'grinder', 'e06b001-between-camp-rounds', 0, 6],
   // 400 contest days straight on the engine, every run hashed whole: the rare
   // branches (a bug slipping past 對拍, rest relief, …) happen hundreds of times.
   ['engine', 'days', 'mixed', 5000, 400],
 ];
 
 const keyOf = ([mode, persona, bg, seed, scripted, opts]) =>
-  mode === 'engine' ? `engine:${seed}:${scripted}` : `${mode}:${persona}:${bg}:${seed}${scripted === undefined ? '' : `:${scripted}`}` +
+  mode === 'save' ? `save:${bg}:${persona}:${scripted}` : mode === 'engine' ? `engine:${seed}:${scripted}` : `${mode}:${persona}:${bg}:${seed}${scripted === undefined ? '' : `:${scripted}`}` +
   (opts?.oldSave ? `:old-${opts.oldSave.shape}@${opts.oldSave.at}` : '') +
   (opts?.reload ? ':reload' : '');
 
@@ -51,9 +58,12 @@ for (const c of CASES) {
     // evidence), so small changes in the contest rules show up even when they
     // don't change a final score.
     const trace = createHash('sha256');
+    const traced = { ...opts, trace: (a, evs, _, run) => trace.update(JSON.stringify([a, evs, run.t, run.me.stress, run.progress])) };
     const s = mode === 'headless'
       ? headless(persona, bg, seed)
-      : interactive(persona, bg, seed, scripted, { ...opts, trace: (a, evs, _, run) => trace.update(JSON.stringify([a, evs, run.t, run.me.stress, run.progress])) });
+      : mode === 'save'
+        ? play(loadFixture(bg), persona, scripted, traced)
+        : interactive(persona, bg, seed, scripted, traced);
     const got = { state: hash(s), results: hash(s.results), log: hash(s.log), rng: hash(s.rng), ending: s.ending?.id };
     if (mode !== 'headless') got.trace = trace.digest('hex').slice(0, 16);
     check(key, got);
