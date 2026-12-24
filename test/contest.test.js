@@ -18,6 +18,7 @@ import {
 } from '../src/core/contestSession.js';
 import { newGame, advanceWeek, contestAction, autoPlayPendingContest, finishPendingContest } from '../src/core/game.js';
 import { autoPlan } from '../src/core/autoplay.js';
+import { formatEvent } from '../src/core/history.js';
 import { CONTESTS } from '../src/data/contests.js';
 import { HOOKS } from '../src/data/hooks.js';
 
@@ -176,6 +177,24 @@ test('submissions need a gap, except in the last minutes', () => {
   assert.deepEqual(resubmit(69, 83.5), { wait: 1, at: 85 }); // the limit is lifted at 85
   assert.deepEqual(resubmit(75, 89), { wait: 0, at: 90 });
   assert.deepEqual(resubmit(90, 99), { wait: 0, at: 100 }); // even in the very last minute
+});
+
+test('running out of time on a break is not unfinished work', () => {
+  const rng = createRng(2);
+  const last = (solved, action) => {
+    const run = newRun({ ...strongPlayer(), form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
+    run.t = 99;
+    for (const st of run.progress) {
+      st.read = true;
+      st.solved = st.solved.map(() => solved);
+    }
+    actRun(run, action, rng);
+    assert.ok(run.over);
+    return formatEvent(run.events.at(-1), run.problems, (zh) => zh, (o) => o.zh).text;
+  };
+  assert.equal(last(true, { type: 'rest' }), '01:40 🎉 時間到，全部寫完了！');
+  assert.equal(last(false, { type: 'rest' }), '01:40 ⌛ 時間到了');
+  assert.match(last(false, { type: 'test', problem: 0 }), /⌛ A 時間到了，沒寫完/);
 });
 
 test('hacking a stuck problem gives a few partial points at most', () => {

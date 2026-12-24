@@ -73,7 +73,7 @@ function spend(run, minutes, what) {
   minutes += fireDue(run, run.t + minutes);
   if (run.t + minutes > run.duration) {
     run.t = run.duration;
-    log(run, 'timeout', what);
+    log(run, 'timeout', run.progress.every(isDone) ? { full: true } : what);
     run.over = true;
     return false;
   }

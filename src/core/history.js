@@ -136,7 +136,10 @@ export function formatEvent(e, problems, L, tr) {
     wait: [`⏳${where} ${L(`上傳間隔限制，等了 ${e.minutes} 分鐘`, `submission interval: waited ${e.minutes} min`)}`, 'muted'],
     // Only in saves from when the last minutes had a longer interval.
     blocked: [`⌛${where} ${L('時間到了，來不及交', "time's up before you could submit")}`, 'bad'],
-    timeout: [`⌛${where} ${L('時間到了，沒寫完', "time's up before you finished")}`, 'bad'],
+    // Only work on a problem can be left unfinished; a break just runs out.
+    timeout: e.full ? [`🎉 ${L('時間到，全部寫完了！', "time's up, and everything is solved!")}`, 'good']
+      : pr ? [`⌛${where} ${L('時間到了，沒寫完', "time's up before you finished")}`, 'bad']
+      : [`⌛ ${L('時間到了', "time's up")}`, 'muted'],
     end: [`🏁 ${L('提早結束', 'ended early')}`, 'muted'],
     event: [`📢 ${tr(e)}`, 'contest'],
   };
