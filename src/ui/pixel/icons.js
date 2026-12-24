@@ -1,0 +1,52 @@
+// 12×12 icons, one letter per colour.
+import { PixelCanvas } from './canvas.js';
+
+export const PALETTE = {
+  k: '#26343b', w: '#fdfbf2', g: '#3f8f68', G: '#2a6249', b: '#3d78b8', B: '#27507f', r: '#cf4b42', y: '#f0be4a',
+  o: '#df8a3c', n: '#8a5a3c', N: '#5f3c2a', s: '#f0c39d', p: '#a779c4', l: '#a9d4e8', e: '#aeb9b8', E: '#6f7e80',
+};
+
+export const ICONS = {
+  judge: ['kkkkkkkkkkkk', 'kGGGGGGGGGGk', 'kGwGGGGGGGGk', 'kGGwGGGGGGGk', 'kGwGGwwwGGGk', 'kGGGGGGGGGGk', 'kGyyyyGGGGGk', 'kGGGGGGGGGGk', 'kkkkkkkkkkkk', '....kEEk....', '...kEEEEk...', '..kkkkkkkk..'],
+  book: ['............', '.kkkkk.kkkkk', 'kwwwwwkwwwwk', 'kwEEEwkwEEwk', 'kwwwwwkwwwwk', 'kwEEEwkwEEwk', 'kwwwwwkwwwwk', 'kwEEwwkwEEwk', 'kwwwwwkwwwwk', 'kbbbbbkbbbbk', '.kkkkkkkkkkk', '............'],
+  virtual: ['............', '.........kkk', '.........kbk', '.........kbk', '.....kkk.kbk', '.....kyk.kbk', '.....kyk.kbk', '.kkk.kyk.kbk', '.krk.kyk.kbk', '.krk.kyk.kbk', 'kkkkkkkkkkkk', '............'],
+  upsolve: ['.kkkkkkkk...', '.kwwwwwwk...', '.kwrwrwwk...', '.kwwrwwwk...', '.kwrwrwwkkk.', '.kwwwwwkyyk.', '.kwwwwkyyk..', '.kwwwkyyk...', '.kwwkyyk....', '.kwwkkkk....', '.kwwwwwwk...', '.kkkkkkkk...'],
+  stresstest: ['............', '...kk..kk...', '....kkkk....', '.k.krrrrk.k.', '..krrkkrrk..', '..krrkkrrk..', 'kkkrrkkrrkkk', '..krrkkrrk..', '.kkrrkkrrkk.', '.k.krrrrk.k.', '....kkkk....', '............'],
+  project: ['....kkkk....', '.....kk.....', '....klwk....', '....klwk....', '....klwk....', '...klllwk...', '..kggggggk..', '..kgwggggk..', '.kggggwgggk.', '.kggggggggk.', '..kkkkkkkk..', '............'],
+  club: ['............', '..kkk..kkk..', '.kkkkkkkkkk.', '.kssskkssskk', '.kssskkssskk', '..kkk..kkk..', '.kgggkkbbbk.', 'kggggkkbbbbk', 'kggggkkbbbbk', 'kggggkkbbbbk', 'kkkkkkkkkkkk', '............'],
+  training: ['............', '.....kk.....', '...kkGGkk...', '.kkGGGGGGkk.', 'kGGGGGGGGGGk', '.kkGGGGGGkk.', '...kkGGkkyk.', '..kGkkkkGyk.', '..kGGGGGGyk.', '...kGGGGkyk.', '....kkkk.k..', '............'],
+  study: ['.........kk.', '........kook', '.......kyyok', '......kyyk..', '.....kyyk...', '....kyyk....', '...kyyk.....', '..kyyk......', '.kssk.......', '.kkk........', '.EEEEEEEEE..', '............'],
+  cram: ['kkkkkkkkkkkk', 'kGGGGGGGGGGk', 'kGwwGGGwGGGk', 'kGGwGwwwwGGk', 'kGwwGGGwGGGk', 'kGGGGGGGGGGk', 'knnnnnnnnnnk', 'kkkkkkkkkkkk', '....kkkk....', '....kssk....', '...krrrrk...', '...kkkkkk...'],
+  rest: ['............', '......kkkk..', '........k...', '..kkk..k....', '....k.kkkk..', '...k........', '..kkk.......', 'k...........', 'kwwkbbbbbbk.', 'kwwkbbbbbbbk', 'kkkkkkkkkkkk', 'k..........k'],
+  games: ['............', '............', '..kkkkkkkk..', '.kppppppppk.', 'kppkpppprppk', 'kpkkkppyppbk', 'kppkppppgppk', 'kppppppppppk', 'kpppkkkkpppk', 'kppk....kppk', '.kk......kk.', '............'],
+  sports: ['....kkkk....', '..kkookokk..', '.koookooook.', '.kookkkoook.', 'kookookoookk', 'kkkkkkkkkkkk', 'kookookoookk', 'koookkooookk', '.kookokkook.', '.koookookok.', '..kkokokkk..', '....kkkk....'],
+  exam: ['.kkkkkkkkk..', '.kwwwwwwwk..', '.kwEEEEwrk..', '.kwwwwwrwk..', '.kwEEwrwwk..', '.kwrwrwwwk..', '.kwwrwwwwk..', '.kwwwwwwwk..', '.kwEEEEEwk..', '.kwwwwwwwk..', '.kkkkkkkkk..', '............'],
+  contest: ['.kk.........', '.kNkkkkkk...', '.kNkwkwkkkk.', '.kNwkwkwkwk.', '.kNkwkwkwkk.', '.kNwkwkwkwk.', '.kNkkkwkwkk.', '.kNk..kkkkk.', '.kNk........', '.kNk........', '.kNk........', '.kkk........'],
+  medal: ['.kkk....kkk.', '.krrk..kbbk.', '..krrkkbbk..', '...krrbbk...', '....kkkk....', '...kyyyyk...', '..kywyyyyk..', '..kyyyyyok..', '..kyyyyyok..', '..kyyyyook..', '...kyyook...', '....kkkk....'],
+  flag: ['.kkkkkkkkkk.', '.kbbbbrrrrk.', '.kbwwbrrrrk.', '.kbwwbrrrrk.', '.kbbbbrrrrk.', '.krrrrrrrrk.', '.krrrrrrrrk.', '.kkkkkkkkkk.', '.kNk........', '.kNk........', '.kNk........', '.kkk........'],
+  weather: ['............', '...kkkk.....', '..keeeekkk..', '.keeeeeeeek.', 'keeeeeeeeeek', 'keeeeeeeeeek', '.kkkkkkkkkk.', '..b..b..b...', '.b..b..b....', '....y...b...', '...yy..b....', '....y.......'],
+  tea: ['.......kk...', '......kk....', '..kkkkkkkk..', '..kwwwwwwk..', '..knnnnnnk..', '..knnnnnnk..', '...knnnnk...', '...knnnnk...', '...kNnNnk...', '...knNnNk...', '....kkkk....', '............'],
+  bulb: ['....kkkk....', '...kyyyyk...', '..kyywyyyk..', '..kywyyyyk..', '..kyyyyyyk..', '...kyyyyk...', '....kyyk....', '....kEEk....', '....kEEk....', '.....kk.....', '............', '............'],
+  sad: ['............', '.kkk...kkk..', 'krrrk.krrrk.', 'krrrrkkrrrrk', 'krrrkrrrrrrk', '.krrrkrrrrk.', '..krkrrrrk..', '...krkrrk...', '....kkrk....', '.....kk.....', '............', '............'],
+  chat: ['............', '.kkkkkkkkkk.', 'kwwwwwwwwwwk', 'kwEEEEEEwwwk', 'kwwwwwwwwwwk', 'kwEEEEwwwwwk', 'kwwwwwwwwwwk', '.kkkwwkkkkk.', '...kwk......', '...kk.......', '............', '............'],
+  envelope: ['..kkkkkkkk..', '..krrrrrrk..', '..krryyrrk..', '..krykkyrk..', '..krryyrrk..', '..krrrrrrk..', '..krryyrrk..', '..krryyrrk..', '..krryyrrk..', '..krrrrrrk..', '..kkkkkkkk..', '............'],
+  calendar: ['..k......k..', 'kkkkkkkkkkkk', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwEwEwEwEwwk', 'kwwwwwwwwwwk', 'kwEwrwEwEwwk', 'kwwwwwwwwwwk', 'kwEwEwEwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk'],
+};
+
+/** Which icon goes with a message's `art` id (see say() in core/game.js). */
+const ART_ICON = {
+  exam: 'exam', mock_exam_clash: 'exam', science_credit: 'exam', apcs: 'judge', gsat: 'exam', vim: 'judge', april_fools: 'judge',
+  award: 'medal', qualify: 'contest', national_team: 'flag', cut: 'sad', comeback: 'bulb', burnout: 'rest', tired: 'rest',
+  typhoon: 'weather', earthquake: 'weather', bubble_tea: 'tea', night_market: 'tea', epiphany: 'bulb', stresstest_epiphany: 'bulb',
+  parents: 'chat', hacked: 'stresstest', senpai_notes: 'book', senpai_admission: 'chat', discord_night: 'chat', pc_broken: 'stresstest',
+  training_invite: 'training', teacher_regional: 'chat', lunar_new_year: 'envelope', lounge: 'club',
+};
+export const artIcon = (art) => ART_ICON[art] ?? null;
+
+const cache = new Map();
+export function icon(id, cls = '') {
+  if (!ICONS[id]) return '';
+  const key = `${id}|${cls}`;
+  if (!cache.has(key)) cache.set(key, new PixelCanvas(12, 12).grid(0, 0, ICONS[id], PALETTE).svg(`icon ${cls}`));
+  return cache.get(key);
+}

@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame, advanceWeek, slotsFor } from '../src/core/game.js';
+import { TOTAL_WEEKS } from '../src/core/calendar.js';
+import { autoPlan } from '../src/core/autoplay.js';
+import { ACTIVITIES } from '../src/core/activities.js';
+import { RANDOM_EVENTS } from '../src/data/events.js';
+import { BACKGROUNDS } from '../src/data/backgrounds.js';
+import { CONTESTS } from '../src/data/contests.js';
+import {
+  dateOf, weekRange, slotTimes, calendarEvents, routineBlocks, decorBlocks, monthWeeks, monthOffset, MONTHS,
+} from '../src/ui/calendarModel.js';
+import { ICONS, PALETTE, artIcon, icon } from '../src/ui/pixel/icons.js';
+import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.js';
+import { titleOf, titleIndex, ratingChart, sparkline } from '../src/ui/rating.js';
+
+const WEEKS = Array.from({ length: TOTAL_WEEKS }, (_, w) => w);
+const overlap = (a, b) => a.day === b.day && a.from < b.to && b.from < a.to;
+
+test('dates start on Monday 2026-08-03 and move 7 days a week', () => {
+  assert.deepEqual(dateOf(0), { y: 2026, m: 8, d: 3 });
+  assert.equal(new Date('2026-08-03').getUTCDay(), 1);
+  assert.equal(weekRange(12), '2026/10/26 – 11/1');
+});
+
+test('slots are in time order, one per engine slot', () => {
+  for (const w of WEEKS) for (const seed of [1, 2, 3]) {
+    const t = slotTimes({ week: w, seed });
+    assert.equal(t.length, slotsFor({ week: w }));
+    for (let i = 1; i < t.length; i++) assert.ok(t[i].day * 24 + t[i].from >= t[i - 1].day * 24 + t[i - 1].to);
+  }
+});
+
+test('over a whole game nothing covers a slot, and drawing the calendar changes nothing', () => {
+  const s = newGame({ seed: 5, backgroundId: 'science_class' });
+  while (!s.ending) {
+    const before = JSON.stringify(s);
+    const events = calendarEvents(s).filter((e) => e.week === s.week);
+    const decor = decorBlocks(s, events);
+    const timed = events.filter((e) => e.hours).map((e) => ({ day: e.from, from: e.hours[0], to: e.hours[1] }));
+    const fixed = [...routineBlocks(s.week, events), ...timed, ...decor];
+    const slots = slotTimes(s, events);
+    assert.equal(slots.length, slotsFor(s));
+    // Whatever you train this week happens before the exam or contest it leads to.
+    for (const e of events) if (e.eligible && e.kind !== 'flavor') assert.ok(slots.every((t) => t.day < e.to), `week ${s.week}: a slot after ${e.name.zh}`);
+    for (const slot of slots) for (const b of fixed) assert.ok(!overlap(slot, b), `week ${s.week}: ${b.name?.zh} covers a slot`);
+    assert.ok(decor.length >= 1 && decor.length <= 3);
+    assert.deepEqual(decorBlocks(s, events), decor, 'same seed and week, same decoration');
+    assert.equal(JSON.stringify(s), before);
+    advanceWeek(s, { ...autoPlan(s) });
+  }
+});
+
+test('past contests stay on the calendar with their result', () => {
+  const s = newGame({ seed: 3, backgroundId: 'early_coder' });
+  while (!s.ending) advanceWeek(s, autoPlan(s, 'grinder'));
+  const done = calendarEvents(s).filter((e) => e.result);
+  assert.equal(done.length, s.results.filter((r) => r.contestId !== 'toiFinal').length);
+  assert.ok(done.every((e) => e.week === e.result.week));
+});
+
+test('every week is reachable in the month view', () => {
+  const seen = new Set();
+  for (let m = 0; m < MONTHS; m++) for (const w of monthWeeks(m).weeks) seen.add(w);
+  assert.equal(seen.size, TOTAL_WEEKS);
+  for (const w of WEEKS) assert.ok(monthWeeks(monthOffset(w)).weeks.includes(w));
+});
+
+test('rating history: recorded per online contest; old saves without it still work', () => {
+  const s = newGame({ seed: 1 });
+  advanceWeek(s, { plan: ['virtual', 'virtual', 'rest', 'rest', 'rest', 'rest'], focus: 'impl' });
+  assert.equal(s.player.ratingHistory.length, 2);
+  assert.equal(s.player.ratingHistory[1].rating, s.player.rating);
+  delete s.player.ratingHistory;
+  calendarEvents(s);
+  advanceWeek(s, { plan: ['virtual'], focus: 'impl' });
+  assert.deepEqual(s.player.ratingHistory, [{ week: 1, rating: s.player.rating }]);
+});
+
+test('rating titles and graphs', () => {
+  assert.equal(titleIndex(1199), 0);
+  assert.equal(titleOf(1200).name, 'Pupil');
+  assert.deepEqual([2299, 2300, 2400, 2600, 3000].map((r) => titleOf(r).name), ['Master', 'International Master', 'Grandmaster', 'International Grandmaster', 'Legendary Grandmaster']);
+  const h = { L: (zh) => zh, tr: (o) => o.zh };
+  for (const n of [0, 1, 2, 150]) {
+    const hist = Array.from({ length: n }, (_, i) => ({ week: i, rating: 900 + i * 9 }));
+    assert.doesNotMatch(ratingChart(hist, h) + sparkline(hist), /NaN|undefined|Infinity/);
+  }
+});
+
+test('pixel art: 12×12 icons with known colours, one per activity; every picture draws', () => {
+  for (const [id, rows] of Object.entries(ICONS)) {
+    assert.equal(rows.length, 12, id);
+    for (const r of rows) assert.ok(r.length === 12 && [...r].every((c) => c === '.' || PALETTE[c]), `${id}: ${r}`);
+  }
+  for (const id of Object.keys(ACTIVITIES)) assert.ok(icon(id), id);
+  for (const e of RANDOM_EVENTS) assert.ok(ICONS[artIcon(e.id)], `event ${e.id} has no icon`);
+  for (const bg of BACKGROUNDS) {
+    const p = newGame({ seed: 1, backgroundId: bg.id }).player;
+    for (const flags of [{}, { stress: 90 }, { energy: 5 }, { motivation: 95 }, { flags: { burnout: 1 } }]) {
+      const q = { ...p, ...flags };
+      assert.match(roomScene(q, { month: 1 }) + portrait(bg.id, moodOf(q)), /<path/);
+    }
+    for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation']) assert.doesNotMatch(picture(art, p), /undefined|NaN/);
+  }
+  for (const id of Object.keys(CONTESTS)) assert.doesNotMatch(contestScene(id, { bg: 'ordinary', left: 0.5 }), /undefined|NaN/);
+});
