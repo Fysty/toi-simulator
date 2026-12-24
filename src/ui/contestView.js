@@ -22,51 +22,10 @@ import { contestAction, autoPlayPendingContest, finishPendingContest, nextContes
  */
 export const roundLabel = (def, i, L) => (roundGap(def ?? {}) > 0 ? L(`第 ${i + 1} 場`, `Round ${i + 1}`) : `Day ${i + 1}`);
 
-/**
- * Every topic of a problem, highest weight first: 「動態規劃・圖論」 / "DP · Graphs".
- * Works on full and compact problems (and old saves that only have `primary`).
- */
-export function topicNames(pr, L, tr) {
-  const ids = pr.topics?.length ? pr.topics.map((t) => t.id) : [pr.primary];
-  return ids.map((id) => tr(TOPIC_BY_ID[id] ?? { zh: id, en: id })).join(L('・', ' · '));
-}
-
-export const fmtClock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-
-/**
- * One verdict-log line. problems: the day's problems (full or compact).
- * @returns {{text: string, cls: string}}
- */
-export function formatEvent(e, problems, L, tr) {
-  const pr = e.problem !== undefined ? problems[e.problem] : null;
-  // An AC lists every subtask it passed (the set and what it covers).
-  const set = e.kind === 'ac' && Array.isArray(e.solved) && e.solved.length ? e.solved : e.subtasks;
-  const subs = Array.isArray(set) && set.length ? set : e.subtask !== undefined ? [e.subtask] : [];
-  const subText = subs.length ? L(` 子任務 ${subs.map((j) => j + 1).join('、')}`, ` subtask${subs.length > 1 ? 's' : ''} ${subs.map((j) => j + 1).join(', ')}`) : '';
-  const where = pr ? ` ${pr.label}${subText}` : '';
-  const pts = e.points !== undefined ? ` (+${e.points})` : '';
-  const again = e.retry ? L('（換個角度）', ' (fresh angle)') : '';
-  const kinds = {
-    ac: [`✅ AC${where}${pts}${again}`, 'good'],
-    wa: [`❌ WA${where}${e.reason ? ` — ${tr(e.reason)}` : ''}`, 'bad'],
-    tle: [`⏱ ${e.mle ? 'MLE' : 'TLE'}${where} — ${L('想法對了，但太慢 / 太肥', 'right idea, too slow / too big')}`, 'bad'],
-    stuck: [`🤔${where} ${L('想不出來，卡住了', 'no idea, stuck')}${again}`, 'muted'],
-    gaveup: [`🏳️${where} ${L('放棄', 'gave up')}`, 'bad'],
-    debugfail: [`🐛${where} ${L('找不到 bug⋯⋯', "can't find the bug...")}`, 'bad'],
-    optfail: [`🐢${where} ${L('壓常失敗，還是太慢', 'optimization failed, still too slow')}`, 'bad'],
-    test: [`🔁${where} ${L('對拍完成', 'stress-tested')}`, 'muted'],
-    hack: [`🎲${where} ${L('唬爛', 'heuristic hack')}${pts}`, e.points ? 'good' : 'muted'],
-    read: [pr ? `📖 ${L(`讀了${where}`, `read${where}`)}` : `📖 ${L('把剩下的題目讀過一遍', 'read the remaining problems')}`, 'muted'],
-    rest: [`🧋 ${L('休息一下、喝口飲料', 'took a break and a drink')}`, 'muted'],
-    wait: [`⏳${where} ${L(`上傳間隔限制，等了 ${e.minutes} 分鐘`, `submission interval: waited ${e.minutes} min`)}`, 'muted'],
-    blocked: [`⛔${where} ${L('上傳間隔限制，來不及交了！', 'submission interval: no time left to submit!')}`, 'bad'],
-    timeout: [`⌛${where} ${L('時間到了，沒寫完', "time's up before you finished")}`, 'bad'],
-    end: [`🏁 ${L('提早結束', 'ended early')}`, 'muted'],
-    event: [`📢 ${tr(e)}`, 'contest'],
-  };
-  const [text, cls] = kinds[e.kind] ?? [`${e.kind}${where}`, 'muted'];
-  return { text: `${fmtClock(e.t)} ${text}`, cls };
-}
+// The verdict-log line and topic names live in core/history.js (pure, shared
+// with the history screen and the text export); re-exported for the UI.
+export { topicNames, fmtClock, formatEvent } from '../core/history.js';
+import { formatEvent, fmtClock, topicNames } from '../core/history.js';
 
 function statusOf(v, L) {
   if (!v.read) return [L('未讀', 'Unread'), 'muted'];

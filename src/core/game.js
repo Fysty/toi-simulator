@@ -9,6 +9,7 @@ import { SCHEDULE } from '../data/schedule.js';
 import { CONTESTS } from '../data/contests.js';
 import { RANDOM_EVENTS } from '../data/events.js';
 import { HOOKS } from '../data/hooks.js';
+import { statsSnapshot, contestDetail } from './history.js';
 
 export const SAVE_VERSION = 1;
 const RANDOM_EVENT_CHANCE = 0.35;
@@ -19,13 +20,15 @@ const MISS_SCHOOL_GRADES = 3; // grades lost to a multi-week camp (spread over t
 export function newGame({ seed, name, backgroundId } = {}) {
   const s = (seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const rng = createRng(s);
+  const player = createPlayer({ name, backgroundId, rng });
   return {
     version: SAVE_VERSION,
     seed: s,
     rng,
     week: 0,
-    player: createPlayer({ name, backgroundId, rng }),
-    log: [],
+    player,
+    startStats: statsSnapshot(player), // history: the stats before week 1 (see history.js)
+    log: [], // per week { week, label, messages, plan, focus, stats }
     results: [],
     lastContest: null,
     pendingContest: null, // an interactive contest session waiting for the player
@@ -154,7 +157,9 @@ export function advanceWeek(state, { plan, focus }, opts = {}) {
   }
   clampPlayer(p);
 
-  state.log.push({ week: state.week, label: info.label, messages });
+  // History: what was actually played (after burnout) and the stats at the end
+  // of the week (refreshed when an interactive contest of this week finishes).
+  state.log.push({ week: state.week, label: info.label, messages, plan: actions, focus: focus ?? null, stats: statsSnapshot(p) });
   state.week++;
   if (state.week >= TOTAL_WEEKS && !state.pendingContest) endGame(state);
   return messages;
@@ -314,7 +319,7 @@ function campWeek(p, def, k, ctx) {
 // wait for the next round, or finalize on the sum of all rounds.
 function afterRound(state, def, s, info, ctx) {
   if (!s.awaitingRound) {
-    applyContestResult(state, def, finalizeContest(s, def), info, ctx, s.week);
+    applyContestResult(state, def, finalizeContest(s, def), info, ctx, s.week, s.startWeek ?? null);
     return null;
   }
   s.nextWeek = s.week + s.dayGap;
@@ -415,13 +420,14 @@ export function finishPendingContest(state) {
     return { interim: true, contestId: def.id, week: s.week, ...st };
   }
   const r = finalizeContest(s, def);
-  applyContestResult(state, def, r, info, ctx, s.week);
+  applyContestResult(state, def, r, info, ctx, s.week, s.startWeek ?? null);
   clampPlayer(state.player);
+  if (entry?.stats) entry.stats = statsSnapshot(state.player);
   if (state.week >= TOTAL_WEEKS && !state.ending) endGame(state);
   return r;
 }
 
-function applyContestResult(state, def, r, info, ctx, week = state.week) {
+function applyContestResult(state, def, r, info, ctx, week = state.week, startWeek = null) {
   const p = state.player;
   r.week = week;
   r.year = info.year;
@@ -438,6 +444,7 @@ function applyContestResult(state, def, r, info, ctx, week = state.week) {
     qualified: r.qualified,
     gap: r.gap ?? null,
     review: r.review ? { topic: r.review.topic, zh: r.review.zh, en: r.review.en } : null,
+    ...contestDetail(r, def, startWeek), // history: problems, scores, verdicts per day/round
   });
   if (r.dayEvent) ctx.say(`📢 ${r.dayEvent.zh}`, `📢 ${r.dayEvent.en}`, 'muted');
   p.stress += 8;

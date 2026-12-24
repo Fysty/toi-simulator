@@ -425,3 +425,129 @@ if (staged) {
   if (!/再玩一次/.test(app.innerHTML)) fail('Enter did not show the ending');
   console.log({ phase4: 'ok', contest: def.id, breaks });
 }
+
+// Phase 5: the 📜 紀錄 (history) screen. Mid-game (button, H and Esc, both
+// downloads: no-ops on this stub, real with a fake Blob / <a download>), from
+// the 進入比賽 banner, never inside a live contest, on the ending screen and
+// with an old save whose log has only messages.
+{
+  const { newGame, advanceWeek, seeEnding } = await import(new URL('../src/core/game.js', import.meta.url));
+  const { makeAutoPlanner } = await import(new URL('../src/core/autoplay.js', import.meta.url));
+  const { weekInfo } = await import(new URL('../src/core/calendar.js', import.meta.url));
+  const body = { tagName: 'BODY' };
+  const key = (k, o = {}) => docListeners.keydown({ key: k, shiftKey: !!o.shift, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: body, preventDefault() {} });
+  const fail = (what) => { console.log(app.innerHTML.slice(0, 3000)); throw new Error('phase 5: ' + what); };
+  let reloads = 300;
+  const reload = async () => { await import(new URL(`../src/ui/app.js?reload=${++reloads}`, import.meta.url)); check('phase 5 reload'); };
+  const inHistory = () => app.innerHTML.includes('data-action="history-back"');
+  const stats = { opened: 0, downloads: 0, contestsShown: 0 };
+  const checkHistory = (s, where) => {
+    check('history ' + where);
+    if (!inHistory() || !/📜/.test(app.innerHTML)) fail('history screen not shown: ' + where);
+    for (const a of ['dl-text', 'dl-json']) if (!app.innerHTML.includes(`data-action="${a}"`)) fail(`no ${a} button: ${where}`);
+    for (const e of s.log) if (!app.innerHTML.includes(e.label.zh) && !app.innerHTML.includes(e.label.en)) fail(`week ${e.week} missing: ${where}`);
+    const nContests = (app.innerHTML.match(/class="hcontest"/g) ?? []).length;
+    if (nContests !== s.results.length) fail(`${nContests} contests shown, ${s.results.length} played: ${where}`);
+    if (s.results.some((r) => r.days) && !/<details><summary>(題目與評測紀錄|Problems and verdicts)/.test(app.innerHTML)) fail('no expandable contest detail: ' + where);
+    if (s.log.some((e) => e.stats) && !/<polyline class="skill"/.test(app.innerHTML)) fail('no trend chart: ' + where);
+    if (/"c:/.test(app.innerHTML) || app.innerHTML.includes('data-action="next"')) fail('week / contest controls on the history screen: ' + where);
+    stats.opened++;
+    stats.contestsShown += nContests;
+  };
+  const headless = (seed, weeks) => {
+    const plan = makeAutoPlanner('grinder');
+    const s = newGame({ seed, name: '測試', backgroundId: 'early_coder' });
+    while (!s.ending && s.week < weeks) advanceWeek(s, plan(s));
+    return s;
+  };
+
+  // Mid-game.
+  const mid = headless(55, 70);
+  if (!mid.results.length) fail('expected a contest by week 70');
+  store['toi-sim-save'] = JSON.stringify(mid);
+  store['toi-sim-lang'] = 'zh';
+  await reload();
+  if (!app.innerHTML.includes('data-action="history"')) fail('no 紀錄 button on the week screen');
+  click('history'); checkHistory(mid, 'mid-game click');
+  if (!/計畫：/.test(app.innerHTML) || !/專注/.test(app.innerHTML)) fail('plan / focus not shown');
+  if (!/(壓力|體力|動力) [+−]\d/.test(app.innerHTML)) fail('no stat changes shown');
+  if (!/<table class="term-table">/.test(app.innerHTML) || !/高一上學期/.test(app.innerHTML)) fail('term grouping');
+  click('lang'); checkHistory(mid, 'English'); if (!/fall term/.test(app.innerHTML)) fail('English term label'); click('lang');
+  // Downloads on a stub without a DOM: nothing happens, nothing breaks.
+  click('dl-text'); click('dl-json'); checkHistory(mid, 'stub downloads');
+  // With a fake Blob / object URL / <a>: one file per click.
+  const saved = { createElement: document.createElement, Blob: globalThis.Blob, createObjectURL: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  const files = [];
+  globalThis.Blob = class { constructor(parts, o) { this.text = parts.join(''); this.type = o?.type; } };
+  URL.createObjectURL = (b) => { files.push({ blob: b }); return 'blob:fake'; };
+  URL.revokeObjectURL = () => {};
+  document.createElement = (tag) => ({ tag, click() { files.at(-1).name = this.download; stats.downloads++; }, remove() {} });
+  try {
+    click('dl-text'); click('dl-json');
+  } finally {
+    document.createElement = saved.createElement; globalThis.Blob = saved.Blob; URL.createObjectURL = saved.createObjectURL; URL.revokeObjectURL = saved.revoke;
+  }
+  if (files.length !== 2 || !files.every((f) => f.name)) fail('downloads did not happen');
+  const [txt, json] = files;
+  if (!/\.txt$/.test(txt.name) || !/\.json$/.test(json.name)) fail('download names: ' + files.map((f) => f.name));
+  for (const e of mid.log) if (!txt.blob.text.includes(e.label.zh)) fail('text export misses ' + e.label.zh);
+  if (/undefined|NaN|\[object Object\]/.test(txt.blob.text)) fail('bad text export');
+  if (JSON.parse(json.blob.text).log.length !== mid.log.length) fail('JSON export');
+  // Esc goes back, H toggles.
+  key('Escape'); check('history esc');
+  if (inHistory() || !app.innerHTML.includes('data-action="next"')) fail('Esc did not go back to the week');
+  key('h'); checkHistory(mid, 'H key');
+  key('H'); if (inHistory()) fail('H did not close the history');
+  click('history'); click('history-back'); if (inHistory() || !app.innerHTML.includes('data-action="next"')) fail('Back button');
+  // Help lists the shortcut.
+  key('?'); if (!/紀錄/.test(helpEl.innerHTML)) fail('help has no history shortcut'); key('Escape');
+
+  // From the 進入比賽 banner (not inside the contest), and never inside a live contest.
+  const reg = SCHEDULE.find((ev) => ev.type === 'contest' && CONTESTS[ev.id].entry === 'open');
+  const cs = headless(56, reg.week);
+  store['toi-sim-save'] = JSON.stringify(cs);
+  await reload();
+  click('next'); check('banner week');
+  if (!app.innerHTML.includes('data-action="enter"')) fail('expected the 進入比賽 banner');
+  key('h'); checkHistory(JSON.parse(store['toi-sim-save']), 'banner');
+  key('Escape'); if (!app.innerHTML.includes('data-action="enter"')) fail('Esc did not return to the banner');
+  click('enter'); check('entered');
+  key('h'); click('history');
+  if (inHistory()) fail('history opened inside a live contest');
+  click('c:auto'); click('c:finish'); check('after contest');
+  click('history'); checkHistory(JSON.parse(store['toi-sim-save']), 'after a contest');
+  click('history-back');
+
+  // Ending: behind 看結局 and on the ending screen.
+  const end = headless(57, 999);
+  store['toi-sim-save'] = JSON.stringify(end);
+  await reload();
+  if (!app.innerHTML.includes('data-action="ending"')) fail('expected 看結局');
+  key('h'); checkHistory(end, 'ending banner'); key('Escape');
+  click('ending'); if (!/再玩一次/.test(app.innerHTML)) fail('ending screen');
+  if (!app.innerHTML.includes('data-action="history"')) fail('no 紀錄 button on the ending screen');
+  click('history'); checkHistory(end, 'ending screen');
+  if (!/高三下學期/.test(app.innerHTML)) fail('last term missing');
+  key('Enter'); if (!inHistory()) fail('Enter on the history screen left it');
+  key('Escape'); if (!/再玩一次/.test(app.innerHTML)) fail('Esc did not return to the ending');
+  click('history'); click('dl-text'); click('dl-json'); click('history-back');
+  if (!/再玩一次/.test(app.innerHTML)) fail('Back did not return to the ending');
+
+  // An old save: log entries with only messages, short results.
+  const old = headless(58, 60);
+  delete old.startStats;
+  for (const e of old.log) { delete e.plan; delete e.focus; delete e.stats; }
+  for (const r of old.results) { delete r.days; delete r.dayEvent; delete r.weeks; }
+  store['toi-sim-save'] = JSON.stringify(old);
+  await reload();
+  click('history'); checkHistory(old, 'old save');
+  if (/<polyline/.test(app.innerHTML)) fail('old save drew a chart from nothing');
+  click('history-back'); check('old save back');
+  // A brand-new game: nothing yet.
+  store['toi-sim-save'] = JSON.stringify(newGame({ seed: 59, name: '測試' }));
+  await reload();
+  click('history'); check('empty history');
+  if (!/還沒有紀錄/.test(app.innerHTML)) fail('empty history message');
+  key('Escape');
+  console.log({ phase5: 'ok', weekLabels: weekInfo(0).label.zh, ...stats });
+}

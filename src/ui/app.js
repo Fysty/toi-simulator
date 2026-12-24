@@ -25,6 +25,17 @@ import {
   roundLabel,
   topicNames,
 } from './contestView.js';
+import {
+  historyByTerm,
+  statSeries,
+  termOf,
+  formatDelta,
+  planText,
+  contestLine,
+  avgSkill,
+  exportText,
+  exportJson,
+} from '../core/history.js';
 
 const SAVE_KEY = 'toi-sim-save';
 const LANG_KEY = 'toi-sim-lang';
@@ -43,6 +54,7 @@ let plan = []; // this week's plan as shown (unavailable picks fall back to rest
 let focus = prefs.focus;
 let selectedBg = prefs.bg ?? 'ordinary';
 let showHelp = false;
+let showHistory = false; // the 📜 紀錄 screen (UI-only, never saved)
 
 const tr = (o) => (o == null ? '' : typeof o === 'string' ? o : (o[lang] ?? o.zh));
 const L = (zh, en) => (lang === 'zh' ? zh : en);
@@ -104,14 +116,17 @@ function render() {
   // A contest the player hasn't gone into yet, and a game that just ended,
   // stay on the week screen (with this week's log) until a button is pressed.
   if (state.pendingContest && isContestEntered(state.pendingContest)) {
+    showHistory = false;
     app.innerHTML = renderContestView(state, { L, tr, esc, langButton, kbd });
     return;
   }
+  if (showHistory) return renderHistory();
   if (endingShown(state)) return renderEnding();
   renderGame();
 }
 
 const kbd = (k) => `<kbd>${k}</kbd>`;
+const historyButton = () => `<button data-action="history">📜 ${L('紀錄', 'History')}${kbd('H')}</button>`;
 
 // The language toggle plus the shortcut-help toggle, in every header.
 function langButton() {
@@ -202,7 +217,7 @@ function renderGame() {
         <h1>${esc(p.name)} · ${tr(info.label)}</h1>
         <span class="muted">${L('第', 'Week ')}${state.week + 1}${L(' / 156 週', ' of 156')}</span>
       </div>
-      <div class="row">${langButton()}<button data-action="reset">${L('重新開始', 'New game')}</button></div>
+      <div class="row">${historyButton()}${langButton()}<button data-action="reset">${L('重新開始', 'New game')}</button></div>
     </header>
     <div class="grid">
       <aside>
@@ -311,7 +326,7 @@ function renderEnding() {
   const p = state.player;
   const e = state.ending;
   app.innerHTML = `
-    <header class="top"><h1>${L('結局', 'Ending')}：${tr(e)}</h1><div class="row">${langButton()}</div></header>
+    <header class="top"><h1>${L('結局', 'Ending')}：${tr(e)}</h1><div class="row">${historyButton()}${langButton()}</div></header>
     <div class="panel">
       <p>${tr(e.desc)}</p>
       <h2>${L('三年的成績', 'Three years in review')}</h2>
@@ -324,6 +339,148 @@ function renderEnding() {
       <p>APCS：${p.apcs ? `${p.apcs.conceptLevel} / ${p.apcs.implLevel}` : '—'} · ${L('學測', 'GSAT')}：${p.gsat ?? '—'} · Rating：${p.rating ?? '—'}</p>
       <button class="primary" data-action="reset">${L('再玩一次', 'Play again')}${kbd('↵')}</button>
     </div>`;
+}
+
+// ---------- history (📜 紀錄) ----------
+// The whole run so far, grouped by term, from state.log / state.results (see
+// core/history.js). Opened from the week and ending screens; UI-only.
+function renderHistory() {
+  const p = state.player;
+  const terms = historyByTerm(state);
+  const lastTerm = terms.at(-1)?.term.key;
+  app.innerHTML = `
+    <header class="top">
+      <div>
+        <h1>📜 ${L('紀錄', 'History')} · ${esc(p.name)}</h1>
+        <span class="muted">${L(`${state.log.length} 週 · ${state.results.length} 場比賽`, `${state.log.length} week${state.log.length === 1 ? '' : 's'} · ${state.results.length} contest${state.results.length === 1 ? '' : 's'}`)}</span>
+      </div>
+      <div class="row">
+        <button data-action="dl-text">⬇ ${L('下載紀錄（文字）', 'Download (text)')}</button>
+        <button data-action="dl-json">⬇ ${L('下載紀錄（JSON）', 'Download (JSON)')}</button>
+        ${langButton()}
+        <button class="primary" data-action="history-back">← ${L('返回', 'Back')}${kbd('Esc')}</button>
+      </div>
+    </header>
+    ${terms.length ? renderTrend(terms) : ''}
+    ${terms.length
+      ? terms.map((t) => `<details class="panel term"${t.term.key === lastTerm ? ' open' : ''}>
+          <summary><h2>${tr(t.term.label)} <span class="muted small">${L(`${t.weeks.length} 週`, `${t.weeks.length} wk`)}${termContests(t)}</span></h2></summary>
+          ${t.weeks.map(renderHistoryWeek).join('')}
+        </details>`).join('')
+      : `<div class="panel"><p class="muted">${L('還沒有紀錄。先過完第一週吧！', 'Nothing recorded yet. Play your first week!')}</p></div>`}`;
+}
+
+function termContests(t) {
+  const n = t.weeks.reduce((a, w) => a + w.contests.length, 0);
+  return n ? L(` · ${n} 場比賽`, ` · ${n} contest${n === 1 ? '' : 's'}`) : '';
+}
+
+function renderHistoryWeek(w) {
+  const e = w.entry;
+  const deltas = formatDelta(w.deltas, lang);
+  const focusTopic = e.focus ? TOPICS.find((t) => t.id === e.focus) : null;
+  const cls = ['hweek', w.contests.length ? 'has-contest' : ''].filter(Boolean).join(' ');
+  return `<details class="${cls}">
+    <summary><span class="when">${tr(e.label)}</span>${w.contests.map((r) => ` <span class="contest">🏁 ${esc(tr(CONTESTS[r.contestId] ?? { zh: r.contestId, en: r.contestId }))} ${r.score}/${r.maxScore}</span>`).join('')}${deltas ? ` <span class="muted small">${esc(deltas)}</span>` : ''}</summary>
+    <div class="hbody">
+      ${e.plan?.length ? `<div class="small">${L('計畫', 'Plan')}：${esc(planText(e.plan, lang))}${focusTopic ? ` · ${L('專注', 'focus')} ${esc(tr(focusTopic))}` : ''}</div>` : ''}
+      ${e.messages.length ? e.messages.map((m) => `<div class="${m.tone}">${esc(tr(m))}</div>`).join('') : `<div class="muted">${L('平凡的一週。', 'An uneventful week.')}</div>`}
+      ${w.contests.map(renderHistoryContest).join('')}
+    </div>
+  </details>`;
+}
+
+function renderHistoryContest(r) {
+  const def = CONTESTS[r.contestId];
+  const days = r.days ?? [];
+  return `<div class="hcontest">
+    <div><strong>🏁 ${esc(contestLine(r, lang))}</strong></div>
+    ${r.dayEvent ? `<div class="muted">📢 ${esc(tr(r.dayEvent))}</div>` : ''}
+    ${r.review ? `<div class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</div>` : ''}
+    ${days.length ? `<details><summary>${L('題目與評測紀錄', 'Problems and verdicts')}</summary>
+      ${days.map((d, di) => `
+        ${days.length > 1 ? `<h3>${roundLabel(def, di, L)}${r.weeks ? ` <span class="muted small">${tr(weekInfo(r.weeks[di]).label)}</span>` : ''} · ${d.score}</h3>` : ''}
+        <table>
+          <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th><th class="num">${L('難度', 'Difficulty')}</th><th>${L('子任務', 'Subtasks')}</th><th class="num">${L('得分', 'Score')}</th></tr>
+          ${d.problems.map((pr, i) => `<tr><td>${esc(pr.label)}</td><td>${esc(tr(pr.name))}</td><td class="topics">${esc(topicNames(pr, L, tr))}</td>
+            <td class="num">${pr.difficulty}</td><td class="muted">${pr.subtasks.join(' + ')}</td><td class="num">${d.perProblem[i]}</td></tr>`).join('')}
+        </table>
+        <div class="timeline">${d.events.map((ev) => {
+          const { text, cls } = formatEvent(ev, d.problems, L, tr);
+          return `<div class="${cls}">${esc(text)}</div>`;
+        }).join('') || `<div class="muted">${L('整場都沒有進展⋯⋯', 'No progress the whole contest...')}</div>`}</div>`).join('')}
+    </details>` : ''}
+  </div>`;
+}
+
+// Average skill and stress (0–100) and rating over the run as inline SVG lines,
+// term boundaries and contest weeks marked; then a row per term.
+function renderTrend(terms) {
+  const ser = statSeries(state);
+  const n = ser.weeks.length;
+  if (!n) return '';
+  const W = 600;
+  const H = 120;
+  const x = (i) => (n === 1 ? W / 2 : (i / (n - 1)) * W);
+  const line = (vals, max, cls) => {
+    const segs = [];
+    let cur = [];
+    vals.forEach((v, i) => {
+      if (Number.isFinite(v)) cur.push(`${x(i).toFixed(1)},${(H - (Math.max(0, Math.min(max, v)) / max) * H).toFixed(1)}`);
+      else if (cur.length) segs.push(cur), (cur = []);
+    });
+    if (cur.length) segs.push(cur);
+    return segs.map((pts) => (pts.length === 1 ? `${pts[0]} ${pts[0]}` : pts.join(' '))).map((pts) => `<polyline class="${cls}" points="${pts}" />`).join('');
+  };
+  const ratings = ser.rating.filter(Number.isFinite);
+  const rMax = ratings.length ? Math.max(1000, Math.ceil(Math.max(...ratings) / 500) * 500) : 1000;
+  const marks = [];
+  ser.weeks.forEach((wk, i) => {
+    if (i > 0 && termOf(wk).key !== termOf(ser.weeks[i - 1]).key) marks.push(`<line class="term-line" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}" />`);
+  });
+  const idx = new Map(ser.weeks.map((wk, i) => [wk, i]));
+  for (const r of state.results) {
+    const i = idx.get(r.week);
+    if (i !== undefined) marks.push(`<line class="contest-line" x1="${x(i).toFixed(1)}" x2="${x(i).toFixed(1)}" y1="0" y2="${H}" />`);
+  }
+  const last = (vals) => [...vals].reverse().find(Number.isFinite);
+  const fmt = (v) => (Number.isFinite(v) ? Math.round(v) : '—');
+  return `<div class="panel trend">
+    <h2>${L('三年走勢', 'Over time')}</h2>
+    <div class="legend small">
+      <span class="k skill">${L('平均能力', 'Avg. skill')} ${fmt(last(ser.avgSkill))}</span>
+      <span class="k stress">${L('壓力', 'Stress')} ${fmt(last(ser.stress))}</span>
+      ${ratings.length ? `<span class="k rating">Rating ${fmt(last(ser.rating))} <span class="muted">(${L('右軸', 'right axis')} 0–${rMax})</span></span>` : ''}
+      <span class="k contest-k">${L('比賽', 'Contests')}</span>
+    </div>
+    <svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(L('平均能力、壓力與 Rating 的變化', 'Average skill, stress and rating over time'))}">
+      ${marks.join('')}
+      ${line(ser.stress, 100, 'stress')}
+      ${line(ser.avgSkill, 100, 'skill')}
+      ${ratings.length ? line(ser.rating, rMax, 'rating') : ''}
+    </svg>
+    <table class="term-table">
+      <tr><th>${L('學期', 'Term')}</th><th class="num">${L('平均能力', 'Avg. skill')}</th><th class="num">${L('壓力', 'Stress')}</th><th class="num">${L('成績', 'Grades')}</th><th class="num">Rating</th><th class="num">${L('比賽', 'Contests')}</th></tr>
+      ${terms.map((t) => `<tr><td>${tr(t.term.label)}</td><td class="num">${t.end ? fmt(avgSkill(t.end)) : '—'}</td><td class="num">${t.end ? fmt(t.end.stress) : '—'}</td>
+        <td class="num">${t.end ? fmt(t.end.grades) : '—'}</td><td class="num">${t.end?.rating ?? '—'}</td><td class="num">${t.weeks.reduce((a, w) => a + w.contests.length, 0)}</td></tr>`).join('')}
+    </table>
+    <p class="muted small">${L('表中是每學期最後一週的狀態。', 'Each row shows the last week of the term.')}</p>
+  </div>`;
+}
+
+// Save a text file through a temporary <a download>. Does nothing where there
+// is no Blob / object URL / DOM (e.g. the smoke test's stub).
+function download(filename, text, type) {
+  if (typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function' || typeof document.createElement !== 'function') return false;
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body?.appendChild?.(a);
+  a.click?.();
+  a.remove?.();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
 }
 
 // ---------- shortcut help ----------
@@ -349,6 +506,8 @@ function renderHelp() {
       ${row(['?'], L('顯示 / 隱藏這個說明', 'Show / hide this help'))}
       <tr><th colspan="2">${L('每週計畫', 'Weekly plan')}</th></tr>
       ${row(['1', '…', '6'], L('選第 N 個時段', 'Go to slot N'))}
+      ${row(['H'], L('📜 紀錄：回顧整輪遊戲（結局畫面也可以）', '📜 History: look back over the run (also on the ending screen)'))}
+      ${row(['Esc'], L('從紀錄返回', 'Back from the history'))}
       ${row(['←', '→'], L('（選好時段後）換上一個 / 下一個活動', '(on a slot) previous / next activity'))}
       <tr><th colspan="2">${L('比賽中', 'During a contest')}</th></tr>
       ${row(['A', '…', 'K'], L('選題（用題號）', 'Pick a problem by its label'))}
@@ -375,6 +534,20 @@ function dispatch(action) {
   } else if (action === 'help') {
     showHelp = !showHelp;
     renderHelp();
+  } else if (action === 'history') {
+    // From the week and ending screens only (not inside a contest).
+    if (!state || (state.pendingContest && isContestEntered(state.pendingContest))) return;
+    showHistory = !showHistory;
+    render();
+    window.scrollTo({ top: 0 });
+  } else if (action === 'history-back') {
+    showHistory = false;
+    render();
+    window.scrollTo({ top: 0 });
+  } else if (action === 'dl-text') {
+    if (state) download(`toi-sim-${state.seed}-${lang}.txt`, exportText(state, lang), 'text/plain;charset=utf-8');
+  } else if (action === 'dl-json') {
+    if (state) download(`toi-sim-${state.seed}.json`, exportJson(state), 'application/json');
   } else if (action === 'start') {
     const name = document.getElementById('name').value.trim() || L('小明', 'Ming');
     const seedText = document.getElementById('seed').value.trim();
@@ -407,6 +580,7 @@ function dispatch(action) {
     if (state && !state.ending && !confirm(L('確定要放棄目前的進度嗎？', 'Abandon the current run?'))) return;
     localStorage.removeItem(SAVE_KEY);
     state = null;
+    showHistory = false;
     render();
   }
 }
@@ -478,13 +652,15 @@ function cycleSlot(i, d) {
 function screenKey(ev, target, inSelect) {
   const { key } = ev;
   if (!state) return key === 'Enter' ? 'start' : null;
+  if (showHistory) return key === 'Escape' || key === 'h' || key === 'H' ? 'history-back' : null;
   const s = state.pendingContest;
   if (s) {
-    if (!isContestEntered(s)) return key === 'Enter' ? 'enter' : null;
+    if (!isContestEntered(s)) return key === 'Enter' ? 'enter' : key === 'h' || key === 'H' ? 'history' : null;
     if (s.dayOver) return key === 'Enter' ? 'c:nextday' : null;
     if (s.awaitingRound || s.finished) return key === 'Enter' ? 'c:finish' : null;
     return contestKey(state, key, ev.shiftKey);
   }
+  if (key === 'h' || key === 'H') return 'history'; // not in a live contest: letters pick problems there
   if (state.ending) return key === 'Enter' ? (endingShown(state) ? 'reset' : 'ending') : null;
   if (key === 'Enter') return 'next';
   const n = slotsFor(state);

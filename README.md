@@ -15,6 +15,9 @@ No dependencies or build step: plain ES modules, Node 20+.
 Press `?` in the game for keyboard shortcuts (Enter plays the week and presses the 進入比賽 / 下一天 / 看結局 buttons; in contests,
 A–K pick a problem, R reads it, 1–9 tick subtasks, Enter writes them). Your
 weekly plan is remembered in the browser between games.
+Press `H` (or the 📜 紀錄 button) to look back on the whole playthrough: every
+week's plan, stat changes and messages, every contest's problems and verdicts,
+with text and JSON downloads.
 
 ## Layout
 
