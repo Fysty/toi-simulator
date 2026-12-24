@@ -95,6 +95,12 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     contest-day form and stress.
   * A failed idea marks the hardest subtask of the set (and some others, plus
     anything that covers them) as stuck. It no longer locks the whole problem.
+  * Stuck is not final (user's notes: 「想不到卡住直接啥事不能做太苦了」):
+    failed subtasks stay retryable (換個角度再想). Each failed try leaves
+    insight (+2.5 on the failed subtasks, +1 on subtasks related by coverage,
+    capped at +8), and time away since the last fail gives fresh eyes (+1 per
+    15 minutes, capped at +5). Retrying right away adds stress. 卡住 is only a
+    label now; 唬爛 still ends real work on that problem.
   * A correct idea can still be WA (`bugChance`, driven by debug and stress) or
     TLE/MLE; the broken set stays pending for 除錯 / 壓常.
 * NPCs and 自動打完 use a greedy policy under the same rules (they read
@@ -111,11 +117,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 21/36/49 | 97% | 85% | 27% | 4.2% | <0.5% | 0 |
-| balanced | 19/32/44 | 87% | 45% | 7% | 0.6% | <0.5% | 0 |
-| casual | 16/26/33 | 22% | 0.2% | 0 | 0 | 0 | 0 |
-| gradesFirst | 13/21/27 | 10% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 16/24/31 | 53% | 9% | 0.2% | 0 | 0 | 13.3 |
+| grinder | 21/36/49 | 97% | 90% | 35% | 5.2% | <0.5% | 0 |
+| balanced | 19/32/44 | 88% | 45% | 6% | 0.2% | <0.5% | 0 |
+| casual | 16/26/33 | 25% | 0.4% | 0 | 0 | 0 | 0 |
+| gradesFirst | 13/21/27 | 12% | 0 | 0 | 0 | 0 | 0 |
+| reckless | 15/24/32 | 64% | 16% | 0.2% | 0 | 0 | 13.3 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -125,7 +131,9 @@ camps into a race against the clock where skill barely mattered.
 Re-measured after the 「比賽機制」 changes (reading costs time, subtask sets,
 failures no longer lock a whole problem, which made the field about 1.4×
 stronger on TOI problems).
-Field means after retuning: 區賽 30 · NHSPC 48 · 初選 40 · 一階 54 · 二階 64 · IOI 62.
+Re-measured again after making failed subtasks retryable (before retuning,
+retries pushed grinder to 56% 二階 and 16% 國手).
+Field means after retuning: 區賽 31 · NHSPC 48 · 初選 40 · 一階 60 · 二階 70 · IOI 62.
 Field means are strengths on the game's scoring curve; they sit somewhat above
 the literal skill scale in §3.1 because more partial credit is now available.
 

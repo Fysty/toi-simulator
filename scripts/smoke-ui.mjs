@@ -4,7 +4,8 @@
 // debug / optimize / hack / end) and auto-played. Fails on any "undefined",
 // "NaN" or "[object Object]" in the rendered HTML, if an unread problem's row
 // shows subtasks, guesses or topic names, or if the game never reaches its
-// ending.   npm run smoke
+// ending. Also checks the live table's shape (every row has as many cells as the
+// header, no <td> is itself a flex box) and rethinks stuck subtasks.   npm run smoke
 const listeners = {};
 const app = { innerHTML: '', addEventListener: (t, f) => (listeners[t] = f) };
 const store = {};
@@ -36,7 +37,25 @@ const checkUnread = (where) => {
     unreadChecked++;
   }
 };
+// Live problem table: same cell count in every row as the header, and the
+// action cell stays a table cell (flex lives on an inner div), so row lines align.
+let tablesChecked = 0;
+const checkTable = (where) => {
+  const t = /<table class="problems">([\s\S]*?)<\/table>/.exec(app.innerHTML);
+  if (!t) return;
+  const trs = [...t[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map(m => m[1]);
+  const ths = (trs[0].match(/<th[\s>]/g) ?? []).length;
+  for (const r of trs.slice(1)) {
+    const tds = (r.match(/<td[\s>]/g) ?? []).length;
+    if (tds !== ths) { console.log(r); throw new Error(`row has ${tds} cells, header ${ths}: ${where}`); }
+  }
+  if (/<td[^>]*class="[^"]*\bc-actions\b/.test(t[1])) throw new Error('a <td> carries c-actions directly: ' + where);
+  tablesChecked++;
+};
+// Enabled chips of subtasks that got stuck before (selectable again for a rethink).
+const failedChips = () => [...app.innerHTML.matchAll(/<button data-action="(c:sel:(\d+):\d+)"  class="sub failed( sel)?/g)].map(m => ({ a: m[1], i: m[2], sel: !!m[3] }));
 click('start');
+let rethinks = 0, rethinkTries = 0;
 let interactive = 0, auto = 0, finals = 0, sawGap = 0, sawReview = 0, sawWait = 0, singleReads = 0, bulkReads = 0, multiSets = 0, chipClicks = 0;
 const over = () => /再玩一次|Play again/.test(app.innerHTML);
 for (let i = 0; i < 400 && !over(); i++) {
@@ -49,12 +68,25 @@ for (let i = 0; i < 400 && !over(); i++) {
     let steps = 0;
     while (!app.innerHTML.includes('c:finish')) {
       checkUnread('contest step ' + steps);
+      checkTable('contest step ' + steps);
       const acts = enabled();
+      const stuckChip = steps % 3 === 1 ? failedChips()[0] : null;
       const single = acts.find(a => /^c:read:\d+$/.test(a));
       // Read one problem first, then sometimes read the rest in bulk.
       if (single && (steps === 0 || (interactive % 3 === 0 && steps < 6))) { click(single); singleReads++; }
       else if (acts.includes('c:read') && steps < 6) { click('c:read'); bulkReads++; }
       else if (single) { click(single); singleReads++; }
+      else if (stuckChip && rethinkTries < 200) {
+        // Pick a stuck subtask again (just it) and rethink it.
+        rethinkTries++;
+        const others = [...app.innerHTML.matchAll(new RegExp(`data-action="(c:sel:${stuckChip.i}:\\d+)"  class="sub (?:failed )?sel"`, 'g'))].map(m => m[1]);
+        if (!stuckChip.sel) { click(stuckChip.a); chipClicks++; }
+        for (const o of others) if (o !== stuckChip.a) { click(o); chipClicks++; }
+        check('rethink chip');
+        const m = new RegExp(`<button data-action="c:attempt:${stuckChip.i}"  class="primary"[^>]*>(換個角度再想|Rethink)`).exec(app.innerHTML);
+        if (!m) { console.log(app.innerHTML.slice(0, 4000)); throw new Error('stuck subtask selected but no rethink button'); }
+        click(`c:attempt:${stuckChip.i}`); rethinks++;
+      }
       else if (steps % 7 === 3 && acts.includes('c:rest')) click('c:rest');
       else if (steps % 5 === 2 && acts.some(a => a.startsWith('c:test'))) click(acts.find(a => a.startsWith('c:test')));
       else {
@@ -87,7 +119,10 @@ for (let i = 0; i < 400 && !over(); i++) {
 if (!over()) throw new Error('game did not reach its ending');
 if (!interactive || !auto) throw new Error('expected both interactive and auto contests');
 if (!singleReads || !bulkReads || !chipClicks || !multiSets || !unreadChecked) throw new Error('expected single reads, bulk reads, chip clicks, a multi-subtask set and unread rows');
-console.log({ interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked });
+if (!tablesChecked) throw new Error('live table never checked');
+// Rethinking needs the engine to allow failed subtasks again; until then, warn.
+if (!rethinks) console.log('WARNING: no rethink happened (failed subtasks not selectable?)');
+console.log({ interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked, rethinks, tablesChecked });
 console.log(app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 600));
 
 // Phase 2: a staged contest (rounds dayGap weeks apart, e.g. TOI 一階 一模/二模).

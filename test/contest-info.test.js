@@ -199,7 +199,7 @@ test('a failed idea marks only part of a problem', () => {
     assert.equal(st.failed[0], false, 'the brute force is still open');
     assert.equal(st.stuck, false);
     assert.ok(canAct(run, { type: 'attempt', problem: 0, subtasks: [0] }));
-    assert.equal(canAct(run, { type: 'attempt', problem: 0, subtasks: [j] }), false);
+    assert.ok(canAct(run, { type: 'attempt', problem: 0, subtasks: [j] }), 'a failed subtask can be retried');
     assert.ok(canAct(run, { type: 'hack', problem: 0 }));
     assert.ok(run.events.some((e) => e.kind === 'stuck' && e.failed.includes(j)));
     checked++;
@@ -215,7 +215,8 @@ test('a failed idea marks only part of a problem', () => {
   }
   assert.equal(st.stuck, true);
   assert.ok(st.failed.every((x, j) => x || st.solved[j]));
-  assert.equal(canAct(run, { type: 'attempt', problem: 0 }), false);
+  // Stuck is display-only: the problem can still be rethought.
+  assert.ok(canAct(run, { type: 'attempt', problem: 0 }));
 });
 
 test('mid-contest events fire when the clock gets there', () => {

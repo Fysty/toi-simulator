@@ -45,11 +45,12 @@ export function formatEvent(e, problems, L, tr) {
   const subText = subs.length ? L(` 子任務 ${subs.map((j) => j + 1).join('、')}`, ` subtask${subs.length > 1 ? 's' : ''} ${subs.map((j) => j + 1).join(', ')}`) : '';
   const where = pr ? ` ${pr.label}${subText}` : '';
   const pts = e.points !== undefined ? ` (+${e.points})` : '';
+  const again = e.retry ? L('（換個角度）', ' (fresh angle)') : '';
   const kinds = {
-    ac: [`✅ AC${where}${pts}`, 'good'],
+    ac: [`✅ AC${where}${pts}${again}`, 'good'],
     wa: [`❌ WA${where}${e.reason ? ` — ${tr(e.reason)}` : ''}`, 'bad'],
     tle: [`⏱ ${e.mle ? 'MLE' : 'TLE'}${where} — ${L('想法對了，但太慢 / 太肥', 'right idea, too slow / too big')}`, 'bad'],
-    stuck: [`🤔${where} ${L('想不出來，卡住了', 'no idea, stuck')}`, 'muted'],
+    stuck: [`🤔${where} ${L('想不出來，卡住了', 'no idea, stuck')}${again}`, 'muted'],
     gaveup: [`🏳️${where} ${L('放棄', 'gave up')}`, 'bad'],
     debugfail: [`🐛${where} ${L('找不到 bug⋯⋯', "can't find the bug...")}`, 'bad'],
     optfail: [`🐢${where} ${L('壓常失敗，還是太慢', 'optimization failed, still too slow')}`, 'bad'],
@@ -90,14 +91,19 @@ const btn = (action, label, enabled, cls = '', title = '') =>
 // problem. Lives in this module, so it survives re-renders but not a reload.
 const selections = new Map();
 const selKey = (s, i) => `${s.contestId}|${s.startWeek ?? s.week}|${s.day}|${i}`;
-const openSubtasks = (v) => (v.subtasks ?? []).map((x, j) => (x.solved || x.failed ? -1 : j)).filter((j) => j >= 0);
+// A stuck (failed) subtask can be picked again when the engine allows a rethink;
+// ask canAct rather than assume, so this also works with older rules.
+const retryable = (s, i, j) => canAct(s.run, { type: 'attempt', problem: i, subtasks: [j] });
+const openSubtasks = (v, s, i) =>
+  (v.subtasks ?? []).map((x, j) => (x.solved || (x.failed && !(s && retryable(s, i, j))) ? -1 : j)).filter((j) => j >= 0);
 
-// Default: the subtask that looks quickest to write.
+// Default: the fresh subtask that looks quickest to write; a stuck one only
+// when nothing fresh is left.
 function defaultSelection(s, i, v) {
   let best = null;
-  for (const j of openSubtasks(v)) {
+  for (const j of openSubtasks(v, s, i)) {
     const info = perceivedAttempt(s, i, [j]);
-    const m = Number.isFinite(info?.minutes) ? info.minutes : Infinity;
+    const m = (v.subtasks[j].failed ? 1e6 : 0) + (Number.isFinite(info?.minutes) ? info.minutes : 1e5);
     if (!best || m < best.m) best = { j, m };
   }
   return best ? [best.j] : [];
@@ -105,7 +111,7 @@ function defaultSelection(s, i, v) {
 
 /** The current selection for problem i: the player's own picks, else the default. */
 function selectionFor(s, i, v = problemView(s, i)) {
-  const open = new Set(openSubtasks(v));
+  const open = new Set(openSubtasks(v, s, i));
   const mine = selections.get(selKey(s, i));
   if (mine) return mine.filter((j) => open.has(j));
   return defaultSelection(s, i, v);
@@ -113,7 +119,7 @@ function selectionFor(s, i, v = problemView(s, i)) {
 
 function toggleSelection(s, i, j) {
   const v = problemView(s, i);
-  if (!v.read || !openSubtasks(v).includes(j)) return;
+  if (!v.read || !openSubtasks(v, s, i).includes(j)) return;
   const key = selKey(s, i);
   // The first click replaces the default pick instead of adding to it.
   let sel = selections.has(key) ? selectionFor(s, i, v) : [];
@@ -129,6 +135,11 @@ function toggleSelection(s, i, j) {
 
 const closureOf = (v, sel) => new Set(sel.length ? coverClosure(v, sel) : []);
 const subLabel = (j, L) => L(`子題 ${j + 1}`, `subtask ${j + 1}`);
+// Accumulated insight on a stuck subtask (0..1) as 1–3 dots; 0 shows nothing.
+const insightDots = (x) => {
+  const n = Number.isFinite(x) && x > 0 ? Math.min(3, Math.max(1, Math.ceil(x * 3))) : 0;
+  return n ? `<i class="ins">${'•'.repeat(n)}</i>` : '';
+};
 
 // Topic guesses: 「你的猜測：動態規劃 70%・圖論 35%」 with a small bar per guess.
 function beliefLine(v, { L, tr, esc }) {
@@ -160,23 +171,35 @@ function liveRow(s, i, h) {
       <td class="num muted">?</td>
       <td class="${scls}">${status}</td>
       <td class="num"><strong>${v.score}</strong></td>
-      <td class="c-actions">${btn(`c:read:${i}`, `📖 ${L('讀題', 'Read')} <small>~${Math.round(readMinutes(run, i))}′</small>`, canAct(run, { type: 'read', problem: i }), 'primary')}</td>
+      <td class="acts"><div class="c-actions">${btn(`c:read:${i}`, `📖 ${L('讀題', 'Read')} <small>~${Math.round(readMinutes(run, i))}′</small>`, canAct(run, { type: 'read', problem: i }), 'primary')}</div></td>
     </tr>`;
   }
-  const editable = v.status === 'idle' && !v.stuck && !v.hacked;
+  // Stuck is not final: a problem whose open subtasks all failed can still be rethought.
+  const editable = v.status === 'idle' && !v.hacked;
   const sel = editable ? selectionFor(s, i, v) : [];
   const shown = v.status === 'wa' && v.pending?.length ? v.pending : sel;
   const cover = closureOf(v, shown);
   const chips = v.subtasks
     .map((sub, j) => {
-      const state = sub.solved ? 'done' : sub.failed ? 'failed' : v.pending?.includes(j) ? 'pend' : sel.includes(j) ? 'sel' : cover.has(j) ? 'covered' : '';
+      const state = [sub.failed && !sub.solved ? 'failed' : '', sub.solved ? 'done' : v.pending?.includes(j) ? 'pend' : sel.includes(j) ? 'sel' : cover.has(j) ? 'covered' : '']
+        .filter(Boolean)
+        .join(' ');
+      const again = !!sub.failed && !sub.solved && retryable(s, i, j);
+      const canPick = editable && !sub.solved && (!sub.failed || again);
       const also = (sub.covers ?? []).filter((k) => k !== j);
       const tip = [
         `${subLabel(j, L)}: ${sub.points}${L(' 分', ' pts')}`,
         also.length ? L(`也會通過子題 ${also.map((k) => k + 1).join('、')}`, `also passes subtask${also.length > 1 ? 's' : ''} ${also.map((k) => k + 1).join(', ')}`) : '',
-        sub.solved ? L('已通過', 'solved') : sub.failed ? L('卡住了', 'stuck') : '',
+        sub.solved
+          ? L('已通過', 'solved')
+          : !sub.failed
+            ? ''
+            : again
+              ? L('上次卡住了；累積的想法會讓下次比較容易', 'stuck last time; the ideas you collected make the next try easier')
+              : L('卡住了', 'stuck'),
       ].filter(Boolean).join(L('；', '; '));
-      return btn(`c:sel:${i}:${j}`, `${sub.points}${sub.failed ? '✗' : ''}`, editable && !sub.solved && !sub.failed, `sub ${state}`, esc(tip));
+      const mark = !sub.failed || sub.solved ? '' : again || sub.insight > 0 ? insightDots(sub.insight) : '✗';
+      return btn(`c:sel:${i}:${j}`, `${sub.points}${mark}`, canPick, `sub ${state}`.trim(), esc(tip));
     })
     .join('');
   let main = '';
@@ -186,13 +209,16 @@ function liveRow(s, i, h) {
   } else if (info?.kind === 'debug') {
     main = btn(`c:attempt:${i}`, `${L('除錯重交', 'Debug & resubmit')} <small>~${Math.round(info.minutes)}′</small>`, canAct(run, { type: 'attempt', problem: i }), 'primary');
   } else if (info?.kind === 'attempt' && sel.length) {
+    const retry = info.retry ?? sel.some((j) => v.subtasks[j]?.failed);
+    const bonus = Math.round(Number(info.bonus) || 0);
     main = btn(
       `c:attempt:${i}`,
-      `${L('寫這些子題', 'Write these')} <small>~${Math.round(info.minutes)}′ · ${feel(info.p, L)} · +${Math.round(info.gain)}</small>`,
+      `${retry ? L('換個角度再想', 'Rethink') : L('寫這些子題', 'Write these')} <small>~${Math.round(info.minutes)}′ · ${feel(info.p, L)} · +${Math.round(info.gain)}${bonus > 0 ? ` · 💡+${bonus}` : ''}</small>`,
       canAct(run, { type: 'attempt', problem: i, subtasks: sel }),
       'primary',
+      retry ? esc(L('之前卡住的子題：這次從別的角度想，累積的想法會加分', 'A subtask you got stuck on: think about it from another angle; the ideas you collected help')) : '',
     );
-  } else if (editable && openSubtasks(v).length) {
+  } else if (editable && openSubtasks(v, s, i).length) {
     main = btn(`c:attempt:${i}`, `${L('寫這些子題', 'Write these')} <small>${L('先選子題', 'pick subtasks')}</small>`, false, 'primary');
   }
   const test = btn(`c:test:${i}`, L('對拍', 'Stress-test'), canAct(run, { type: 'test', problem: i }));
@@ -203,9 +229,9 @@ function liveRow(s, i, h) {
     <td class="pcell">${esc(tr(v.name))}${beliefLine(v, h)}
       <div class="subs">${chips}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div></td>
     <td class="num">${est}</td>
-    <td class="${scls}">${status}</td>
+    <td class="${scls}"${v.stuck ? ` title="${esc(L('目前的子題都卡住了，但還能換個角度再想', 'Every open subtask is stuck for now, but you can still rethink them'))}"` : ''}>${status}</td>
     <td class="num"><strong>${v.score}</strong></td>
-    <td class="c-actions">${main}${test}${hack}</td>
+    <td class="acts"><div class="c-actions">${main}${test}${hack}</div></td>
   </tr>`;
 }
 
@@ -255,8 +281,8 @@ function renderLive(state, h) {
         ${rows.join('')}
       </table>
       <p class="muted small">${L(
-        '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。',
-        'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points.',
+        '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
+        'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
       )}</p>
       <div class="row">
         ${btn('c:read', `📖 ${unread === run.problems.length ? L('先把所有題目讀完', 'Read all problems') : L('讀完剩下的題目', 'Read the rest')} <small>~${Math.round(readMinutes(run))}′</small>`, canAct(run, { type: 'read' }))}

@@ -13,10 +13,17 @@
 // the problem sharpens the guess. The UI reads problems only through
 // problemView() / perceivedAttempt(), which never expose true values.
 //
-// Subtask sets: an attempt names a set S of open subtasks and writes one
+// Subtask sets: an attempt names a set S of unsolved subtasks and writes one
 // solution for it; on AC every subtask in S ∪ covers(S) is solved. A failed
 // idea fails the subtasks that were too hard (and anything covering them), not
 // the whole problem.
+//
+// A failed idea is never a dead end (user's notes: 「感覺想不到卡住直接啥事不能
+// 做太苦了」). Failed subtasks stay attemptable (換個角度再想). Each failed try
+// leaves insight on the subtask (and a little on the subtasks it covers or is
+// covered by), and time away from it since the last fail gives a fresh-eyes
+// bonus. Both add to effective skill on the next try. `stuck` (every unsolved
+// subtask failed) is only shown to the player; it blocks nothing.
 //
 // Everything here is plain JSON (it is saved to localStorage mid-contest) and
 // all randomness goes through the caller's seeded rng (state.rng in a game).
@@ -57,6 +64,15 @@ const READ_BULK_EACH = 2.5;
 const SET_DISCOUNT = 0.5; // in one combined solution, every subtask but the slowest costs half its own time
 const EXTRA_IDEA = 0.08; // chance penalty per extra subtask in a set that the hardest one does not cover
 const FAIL_TIME = 1.3; // a failed idea burns this × the planned minutes
+// Retrying a failed subtask. Insight: skill points per failed try (direct, or
+// on a related subtask through coverage), capped. Fresh eyes: +1 per
+// FRESH_RATE minutes away from the subtask since its last fail, capped.
+export const INSIGHT_FAIL = 2.5;
+export const INSIGHT_NEAR = 1;
+export const INSIGHT_CAP = 8;
+export const FRESH_RATE = 15;
+export const FRESH_CAP = 5;
+const TUNNEL_STRESS = 3; // retrying right away (no fresh eyes yet) is frustrating
 
 // Topic beliefs. Evidence e per topic; confidence = sigmoid(BELIEF_K × (e − BELIEF_MID)).
 // Reading gives a noisy first impression; every bit of work adds an observation
@@ -90,6 +106,8 @@ function newProgress(pr) {
     read: false,
     solved: new Array(k).fill(false),
     failed: new Array(k).fill(false),
+    insight: new Array(k).fill(0), // skill bonus from failed tries (≤ INSIGHT_CAP)
+    failedAt: new Array(k).fill(null), // minute of the last fail on each subtask
     score: 0,
     stuck: false,
     status: 'idle',
@@ -129,6 +147,25 @@ export function newRun(entity, problems, duration, t0 = 0, opts = {}) {
 const remaining = (run) => run.duration - run.t;
 const isDone = (st) => st.solved.every(Boolean);
 const isOpen = (st, j) => !st.solved[j] && !st.failed[j];
+
+/** Fresh-eyes bonus on subtask j of progress st at minute t (0 if it never failed). */
+export function freshEyes(st, j, t) {
+  const at = st?.failedAt?.[j];
+  if (at === null || at === undefined || !st.failed?.[j]) return 0;
+  return clamp((t - at) / FRESH_RATE, 0, FRESH_CAP);
+}
+
+/** Total skill bonus on subtask j right now: insight + fresh eyes. */
+export const retryBonus = (st, j, t) => (Number(st?.insight?.[j]) || 0) + freshEyes(st, j, t);
+
+// Progress from before retries (no insight / failedAt): fill them in.
+function normalizeRetry(pr, st) {
+  const k = pr.subtasks.length;
+  if (!Array.isArray(st.insight) || st.insight.length !== k) st.insight = Array.from({ length: k }, (_, j) => Number(st.insight?.[j]) || 0);
+  if (!Array.isArray(st.failedAt) || st.failedAt.length !== k) {
+    st.failedAt = Array.from({ length: k }, (_, j) => (st.failedAt?.[j] ?? null));
+  }
+}
 const refreshStuck = (st) => {
   st.stuck = !isDone(st) && st.solved.every((x, j) => x || st.failed[j]);
 };
@@ -200,13 +237,15 @@ export function coverClosure(problem, subtasks) {
   return [...out].sort((a, b) => a - b);
 }
 
-// A valid set: non-empty, every index an open (unsolved, not failed) subtask.
+// A valid set: non-empty, every index an unsolved subtask (failed ones are a retry).
 function validSet(pr, st, subtasks) {
   if (!Array.isArray(subtasks) || !subtasks.length) return null;
   const S = [...new Set(subtasks.map(Number))].sort((a, b) => a - b);
-  if (!S.every((j) => Number.isInteger(j) && j >= 0 && j < pr.subtasks.length && isOpen(st, j))) return null;
+  if (!S.every((j) => Number.isInteger(j) && j >= 0 && j < pr.subtasks.length && !st.solved[j])) return null;
   return S;
 }
+
+const isRetry = (st, S) => (S ?? []).some((j) => st.failed[j]);
 
 const hardestOf = (pr, S) =>
   S.reduce((h, j) => (pr.subtasks[j].req > pr.subtasks[h].req || (pr.subtasks[j].req === pr.subtasks[h].req && j > h) ? j : h), S[0]);
@@ -215,11 +254,13 @@ const hardestOf = (pr, S) =>
 const trueView = (pr) => ({ topics: problemTopics(pr), shift: 0 });
 
 // Chance and time of writing subtask j alone, under a view (true or perceived).
-function subCost(run, pr, view, j) {
+// Insight and fresh eyes from earlier failed tries add to effective skill.
+function subCost(run, pr, st, view, j) {
   const sub = pr.subtasks[j];
   const req = sub.req + view.shift;
-  const eff = effectiveSkill(run.me, { topics: view.topics }, sub);
-  return { p: solveChance(eff, req), minutes: solveMinutes(run.me, { ...sub, req }, eff) };
+  const bonus = retryBonus(st, j, run.t);
+  const eff = effectiveSkill(run.me, { topics: view.topics }, sub) + bonus;
+  return { p: solveChance(eff, req), minutes: solveMinutes(run.me, { ...sub, req }, eff), bonus };
 }
 
 // Writing one solution for set S: chance from the hardest subtask (small
@@ -228,7 +269,7 @@ function subCost(run, pr, view, j) {
 function setInfo(run, i, S, view, costs = []) {
   const pr = run.problems[i];
   const st = run.progress[i];
-  const cost = (j) => (costs[j] ??= subCost(run, pr, view, j));
+  const cost = (j) => (costs[j] ??= subCost(run, pr, st, view, j));
   const closure = coverClosure(pr, S).filter((j) => !st.solved[j]);
   const gain = closure.reduce((a, j) => a + pr.subtasks[j].points, 0);
   const h = hardestOf(pr, S);
@@ -237,16 +278,18 @@ function setInfo(run, i, S, view, costs = []) {
   for (const j of S) if (j !== h && !hc.has(j)) p *= (1 - EXTRA_IDEA) * (0.7 + 0.3 * cost(j).p);
   const ms = closure.map((j) => cost(j).minutes).sort((a, b) => b - a);
   const minutes = ms[0] + SET_DISCOUNT * ms.slice(1).reduce((a, b) => a + b, 0);
-  return { kind: 'attempt', minutes, p, gain, hardest: h, set: S, closure, costs };
+  return { kind: 'attempt', minutes, p, gain, hardest: h, set: S, closure, costs, retry: isRetry(st, S), bonus: cost(h).bonus };
 }
 
-// The cheapest single open subtask (by minutes, under a view).
+// The cheapest single open subtask (by minutes, under a view); when every
+// unsolved subtask has failed, the cheapest one to retry.
 function defaultSet(run, i, view) {
   const pr = run.problems[i];
   const st = run.progress[i];
+  const anyOpen = st.solved.some((x, j) => isOpen(st, j));
   let best = null;
   for (let j = 0; j < pr.subtasks.length; j++) {
-    if (!isOpen(st, j)) continue;
+    if (st.solved[j] || (anyOpen && !isOpen(st, j))) continue;
     const m = setInfo(run, i, [j], view).minutes;
     if (!best || m < best.m) best = { j, m };
   }
@@ -317,7 +360,11 @@ function normalizeProblem(pr) {
 }
 
 export function normalizeRun(run) {
-  if (!run || run.v === 2) return run;
+  if (!run) return run;
+  if (run.v === 2) {
+    run.progress.forEach((st, i) => normalizeRetry(run.problems[i], st));
+    return run;
+  }
   run.problems.forEach((pr, i) => {
     normalizeProblem(pr);
     const st = run.progress[i];
@@ -333,6 +380,7 @@ export function normalizeRun(run) {
     st.ev = Object.fromEntries(TOPIC_IDS.map((id) => [id, tw[id] ? 1.2 + 2.5 * tw[id] : -0.6]));
     st.belief = beliefList(st.ev);
     delete st.next;
+    normalizeRetry(pr, st);
     refreshStuck(st);
   });
   run.track = run.track ?? true;
@@ -362,12 +410,13 @@ export function canAct(run, action) {
     case 'attempt':
       if (!st || !st.read || isDone(st) || st.status === 'tle') return false;
       if (st.status === 'wa') return true;
-      if (action.subtasks === undefined || action.subtasks === null) return !st.stuck;
+      if (st.hacked) return false; // 唬爛 ends real work on the problem
+      if (action.subtasks === undefined || action.subtasks === null) return true;
       return !!validSet(run.problems[i], st, action.subtasks);
     case 'optimize':
       return !!st && st.status === 'tle' && !isDone(st);
     case 'test':
-      return !!st && st.read && !st.stuck && !isDone(st) && st.status !== 'tle' && !st.tested;
+      return !!st && st.read && !st.hacked && !isDone(st) && st.status !== 'tle' && !st.tested;
     case 'hack':
       return !!st && st.read && !st.hacked && !isDone(st) && (st.stuck || st.status !== 'idle' || st.failed.some(Boolean));
     case 'read':
@@ -400,13 +449,16 @@ export function actRun(run, action, rng) {
       }
       const info = attemptInfo(run, i, action.subtasks);
       const what = { problem: i, subtask: info.hardest, subtasks: info.set };
+      // Going straight back to a subtask you just failed, with no fresh eyes yet.
+      if (info.retry && info.set.some((j) => st.failed[j] && freshEyes(st, j, run.t) < 1)) addStress(me, TUNNEL_STRESS);
       if (!chance(rng, info.p)) {
-        // The idea doesn't come: the subtasks that were too hard fail.
+        // The idea doesn't come: the subtasks that were too hard fail, and
+        // the thinking leaves insight for the next try.
         passTime(run, info.minutes * FAIL_TIME);
         const failed = failSet(run, i, info, rng);
         addStress(me, 2);
         observe(run, i, OBS.stuck, rng);
-        log(run, 'stuck', { ...what, failed });
+        log(run, 'stuck', { ...what, failed, ...(info.retry ? { retry: true } : {}) });
         break;
       }
       if (!spend(run, info.minutes, what)) break;
@@ -473,24 +525,35 @@ export function actRun(run, action, rng) {
 
 // A failed idea: the hardest subtask of the set fails, each other one fails
 // with its own chance of being too hard, and anything that covers a failed
-// subtask fails with it (no N ≤ 5000 idea, no full solution either).
+// subtask fails with it (no N ≤ 5000 idea, no full solution either). Returns
+// the subtasks that failed on this try (already-failed ones in S included).
+// Insight: INSIGHT_FAIL on each subtask of S that failed, INSIGHT_NEAR on the
+// other unsolved subtasks related to them by coverage (once per try), capped.
 function failSet(run, i, info, rng) {
   const pr = run.problems[i];
   const st = run.progress[i];
-  const now = [];
-  const mark = (j) => {
-    if (!st.failed[j] && !st.solved[j]) {
-      st.failed[j] = true;
-      now.push(j);
-    }
+  const now = new Set();
+  const direct = new Set();
+  const mark = (j, tried) => {
+    if (st.solved[j]) return;
+    st.failed[j] = true;
+    st.failedAt[j] = round2(run.t);
+    now.add(j);
+    if (tried) direct.add(j);
   };
-  mark(info.hardest);
-  for (const j of info.set) if (j !== info.hardest && !chance(rng, info.costs[j]?.p ?? 1)) mark(j);
+  mark(info.hardest, true);
+  for (const j of info.set) if (j !== info.hardest && !chance(rng, info.costs[j]?.p ?? 1)) mark(j, true);
   pr.subtasks.forEach((sub, k) => {
-    if (isOpen(st, k) && (sub.covers ?? []).some((c) => st.failed[c])) mark(k);
+    if (!now.has(k) && !st.solved[k] && (sub.covers ?? []).some((c) => now.has(c))) mark(k, false);
+  });
+  const related = (a, b) => (pr.subtasks[a].covers ?? []).includes(b) || (pr.subtasks[b].covers ?? []).includes(a);
+  pr.subtasks.forEach((_, k) => {
+    if (st.solved[k]) return;
+    const gain = direct.has(k) ? INSIGHT_FAIL : [...direct].some((d) => related(d, k)) ? INSIGHT_NEAR : 0;
+    if (gain) st.insight[k] = round2(Math.min(INSIGHT_CAP, (Number(st.insight[k]) || 0) + gain));
   });
   refreshStuck(st);
-  return now.sort((a, b) => a - b);
+  return [...now].sort((a, b) => a - b);
 }
 
 // Debug a WA or optimize a TLE, then resubmit the pending set.
@@ -545,6 +608,7 @@ function accept(run, i, S, rng) {
   const st = run.progress[i];
   const pr = run.problems[i];
   const now = coverClosure(pr, S).filter((j) => !st.solved[j]);
+  const retry = isRetry(st, S);
   let points = 0;
   for (const j of now) {
     st.solved[j] = true;
@@ -552,7 +616,7 @@ function accept(run, i, S, rng) {
     points += pr.subtasks[j].points;
   }
   st.score += points;
-  log(run, 'ac', { problem: i, subtask: hardestOf(pr, S), subtasks: S, solved: now, points });
+  log(run, 'ac', { problem: i, subtask: hardestOf(pr, S), subtasks: S, solved: now, points, ...(retry ? { retry: true } : {}) });
   st.status = 'idle';
   st.pending = null;
   st.tested = false;
@@ -566,9 +630,10 @@ function accept(run, i, S, rng) {
 // ---------- the greedy policy ----------
 /**
  * The contest AI as a policy (true values): read everything first, fix what
- * just broke (one try), else the open subtask whose solution (with what it
- * covers) has the best P(solve) × points / minutes. The last subtask is the
- * full solution, so "go straight for 100" is one of the candidates.
+ * just broke (one try), else the unsolved subtask whose solution (with what
+ * it covers) has the best P(solve) × points / minutes. Failed subtasks are
+ * candidates too (a retry, with its insight and fresh-eyes bonus). The last
+ * subtask is the full solution, so "go straight for 100" is one of them.
  */
 export function autoAction(run) {
   if (run.over) return null;
@@ -577,7 +642,7 @@ export function autoAction(run) {
   let best = null;
   for (let i = 0; i < run.problems.length; i++) {
     const st = run.progress[i];
-    if (st.stuck || isDone(st)) continue;
+    if (isDone(st)) continue;
     if (st.status === 'wa' || st.status === 'tle') {
       const info = attemptInfo(run, i);
       if (run.t + info.minutes > run.duration) continue;
@@ -588,9 +653,10 @@ export function autoAction(run) {
     }
     const pr = run.problems[i];
     const view = trueView(pr);
+    if (st.hacked) continue;
     const costs = [];
     for (let j = 0; j < pr.subtasks.length; j++) {
-      if (!isOpen(st, j)) continue;
+      if (st.solved[j]) continue;
       const info = setInfo(run, i, [j], view, costs);
       if (run.t + info.minutes > run.duration) continue;
       const value = (info.p * info.gain) / info.minutes;
@@ -819,7 +885,15 @@ export function perceivedAttempt(s, i, subtasks) {
   if (!run || run.over || !run.progress[i]?.read) return null;
   const info = actionInfo(run, i, subtasks, perceivedView(s, i));
   if (!info) return null;
-  return { kind: info.kind, minutes: info.minutes, p: info.p, gain: info.gain, set: info.set };
+  return {
+    kind: info.kind,
+    minutes: info.minutes,
+    p: info.p,
+    gain: info.gain,
+    set: info.set,
+    retry: !!info.retry,
+    bonus: Math.round(info.bonus ?? 0),
+  };
 }
 
 /** perceivedAttempt for the default choice, plus the hardest subtask (old shape). */
@@ -845,7 +919,13 @@ export function problemView(s, i) {
     name: pr.name,
     read,
     subtasks: read
-      ? pr.subtasks.map((x, j) => ({ points: x.points, covers: [...(x.covers ?? [])], solved: !!st.solved[j], failed: !!st.failed[j] }))
+      ? pr.subtasks.map((x, j) => ({
+          points: x.points,
+          covers: [...(x.covers ?? [])],
+          solved: !!st.solved[j],
+          failed: !!st.failed[j],
+          insight: round2(clamp((Number(st.insight?.[j]) || 0) / INSIGHT_CAP, 0, 1)),
+        }))
       : null,
     difficultyEst: read ? Math.round(estimatedDifficulty(s, i)) : null,
     belief: read ? (st.belief ?? []).map((b) => ({ id: b.id, conf: b.conf })) : [],

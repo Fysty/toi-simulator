@@ -197,7 +197,7 @@ function renderLastContest() {
       ${r.days.length > 1 ? `<h3>${roundLabel(def, di, L)}</h3>` : ''}
       <table>
         <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th><th>${L('子任務', 'Subtasks')}</th><th class="num">${L('得分', 'Score')}</th></tr>
-        ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${tr(pr.name)}</td><td class="topics">${esc(topicNames(pr, L, tr))}</td>
+        ${d.problems.map((pr, i) => `<tr><td>${esc(pr.label)}</td><td>${esc(tr(pr.name))}</td><td class="topics">${esc(topicNames(pr, L, tr))}</td>
           <td class="muted">${pr.subtasks.join(' + ')}</td><td class="num">${d.run.perProblem[i]}</td></tr>`).join('')}
       </table>
       <div class="timeline">${d.run.events.map((e) => {
