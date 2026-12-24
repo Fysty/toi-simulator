@@ -13,8 +13,7 @@ import { BUG_REASONS } from '../data/bugs.js';
 import { BACKGROUND_BY_ID } from '../data/backgrounds.js';
 import { ACTIVITIES } from './activities.js';
 import { weekInfo } from './calendar.js';
-
-const r1 = (x) => Math.round(x * 10) / 10;
+import { round1 as r1 } from './util.js';
 
 // ---------- recording ----------
 

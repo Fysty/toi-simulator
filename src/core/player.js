@@ -1,8 +1,8 @@
 import { TOPIC_IDS } from '../data/topics.js';
 import { BACKGROUND_BY_ID } from '../data/backgrounds.js';
 import { normal } from './rng.js';
-
-export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+import { clamp } from './util.js';
+export { clamp }; // re-exported: many modules import clamp from player.js
 
 // Hidden talent: a learning-speed multiplier. Log-normal, so most students sit
 // near the median and true prodigies are rare. With these values roughly

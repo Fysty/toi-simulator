@@ -151,7 +151,7 @@ test('the review splits lost points across topics and is deterministic', () => {
   // Hand-made session: a lost 50/50 dp+graph problem splits evenly.
   const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 100]));
   const pr = { primary: 'dp', topics: [{ id: 'dp', w: 0.5 }, { id: 'graph', w: 0.5 }], subtasks: [{ points: 40, req: 1, brute: true }, { points: 60, req: 1 }] };
-  const s = { entity: { skills, form: 0, stress: 0 }, baseStress: 0, problemsByDay: [[pr]], days: [{ detail: [{ next: 0, hack: 0 }] }] };
+  const s = { entity: { skills, form: 0, stress: 0 }, baseStress: 0, problemsByDay: [[pr]], days: [{ detail: [{ solved: [false, false], hack: 0 }] }] };
   const r = contestReview(s);
   assert.deepEqual(r.topics, ['dp', 'graph']);
   assert.equal(r.points, 100);

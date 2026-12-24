@@ -22,6 +22,7 @@ import { normal } from './rng.js';
 import { clamp } from './player.js';
 import { makeNpc } from './contest.js';
 import { simulateRun } from './contestSession.js';
+import { round1 as r1, round2 as r2, sum } from './util.js';
 
 export const WEIGHTS = {
   prelim: { mocks: 0.8, daily: 0.2 }, // 複選
@@ -50,8 +51,6 @@ export const DAILY = {
 // Activities that count as camp homework / practice.
 export const PRACTICE = new Set(['judge', 'book', 'virtual', 'upsolve', 'stresstest', 'training', 'club']);
 
-const r1 = (x) => Math.round(x * 10) / 10 + 0; // + 0: no -0 (JSON would turn it into 0)
-const r2 = (x) => Math.round(x * 100) / 100 + 0;
 export const toPct = (pts, max) => (max > 0 ? (100 * pts) / max : 0);
 
 export function variance(xs) {
@@ -230,8 +229,6 @@ function sessionRows(s) {
   }));
   return [you, ...npcs];
 }
-
-const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 /**
  * The 複選 after 一階 (pure). s: the finished toi1 session. p: the player now.

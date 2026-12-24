@@ -1,0 +1,94 @@
+// What the player may know: estimated difficulty, the gut feeling about an
+// attempt (believed topics, never the true ones) and the per-problem view.
+import { TOPIC_IDS } from '../../data/topics.js';
+import { clamp, round2 } from '../util.js';
+import { NOISE_READ, INSIGHT_CAP } from './rules.js';
+import { actionInfo, hardestOf } from './sets.js';
+
+/**
+ * The player's (noisy) estimate of problem i's difficulty on the current day,
+ * or null before the problem is read. It sharpens with work on the problem.
+ */
+export function estimatedDifficulty(s, i) {
+  const run = s.run;
+  const st = run?.progress[i];
+  if (!st?.read) return null;
+  const sd = NOISE_READ / Math.sqrt(1 + (st.obs ?? 0)) + Math.max(0, run.me.stress - 50) / 5;
+  return run.problems[i].difficulty + (s.noise?.[s.day]?.[i] ?? 0) * sd;
+}
+
+// The problem as the player believes it: believed topic mix, estimated difficulty.
+function perceivedView(s, i) {
+  const pr = s.run.problems[i];
+  const belief = s.run.progress[i].belief ?? [];
+  const tot = belief.reduce((a, b) => a + b.conf, 0);
+  const topics = tot > 0
+    ? belief.map((b) => ({ id: b.id, w: b.conf / tot }))
+    : TOPIC_IDS.map((id) => ({ id, w: 1 / TOPIC_IDS.length }));
+  return { topics, shift: (estimatedDifficulty(s, i) ?? pr.difficulty) - pr.difficulty };
+}
+
+/**
+ * The player's gut feeling about attempting set `subtasks` on problem i (or,
+ * with a broken submission, about fixing it): { kind, minutes, p, gain, set }.
+ * Uses the estimated difficulty and the believed topics, never the true ones.
+ * subtasks omitted: the subtask that looks quickest. null if not possible.
+ */
+export function perceivedAttempt(s, i, subtasks) {
+  const run = s?.run;
+  if (!run || run.over || !run.progress[i]?.read) return null;
+  const info = actionInfo(run, i, subtasks, perceivedView(s, i));
+  if (!info) return null;
+  return {
+    kind: info.kind,
+    minutes: info.minutes,
+    p: info.p,
+    gain: info.gain,
+    set: info.set,
+    retry: !!info.retry,
+    bonus: Math.round(info.bonus ?? 0),
+  };
+}
+
+/** perceivedAttempt for the default choice, plus the hardest subtask (old shape). */
+export function perceivedInfo(s, i, subtasks) {
+  const info = perceivedAttempt(s, i, subtasks);
+  if (!info) return null;
+  const pr = s.run.problems[i];
+  return { ...info, sub: info.set?.length ? pr.subtasks[hardestOf(pr, info.set)] : undefined };
+}
+
+/**
+ * Everything the player may know about problem i right now. Before reading:
+ * only the label and the title.
+ */
+export function problemView(s, i) {
+  const run = s?.run;
+  if (!run || !run.problems[i]) return null;
+  const pr = run.problems[i];
+  const st = run.progress[i];
+  const read = !!st.read;
+  return {
+    label: pr.label,
+    name: pr.name,
+    read,
+    subtasks: read
+      ? pr.subtasks.map((x, j) => ({
+          points: x.points,
+          covers: [...(x.covers ?? [])],
+          solved: !!st.solved[j],
+          failed: !!st.failed[j],
+          insight: round2(clamp((Number(st.insight?.[j]) || 0) / INSIGHT_CAP, 0, 1)),
+        }))
+      : null,
+    difficultyEst: read ? Math.round(estimatedDifficulty(s, i)) : null,
+    belief: read ? (st.belief ?? []).map((b) => ({ id: b.id, conf: b.conf })) : [],
+    status: st.status,
+    pending: st.pending ? [...st.pending] : null,
+    score: st.score,
+    tested: !!st.tested,
+    hacked: !!st.hacked,
+    hack: st.hack ?? 0,
+    stuck: !!st.stuck,
+  };
+}

@@ -2,3 +2,4 @@ node_modules/
 .DS_Store
 issues.md
 .claude/
+docs/

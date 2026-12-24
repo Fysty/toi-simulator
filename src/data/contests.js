@@ -28,7 +28,7 @@
 // summarized by contestant write-ups and guides).
 // Field means are tuned with `npm run simulate` to the DESIGN.md §3.3 targets.
 // They are strengths on the game's scoring curve (subtask time scales with
-// point share, see pointsFactor in contest.js), not literal skill levels.
+// point share, see pointsFactor in core/contest/model.js), not literal skill levels.
 
 import { hasQual } from '../core/player.js';
 

@@ -308,6 +308,24 @@ if (staged) {
   const reload = async () => { await import(new URL(`../src/ui/app.js?reload=${++reloads}`, import.meta.url)); check('phase 3 reload'); };
   const stats = { keyWeeks: 0, keyContestActs: 0 };
 
+  // A save that can't be loaded (a migration throws): a new game, the save backed up.
+  const broken = '{"version":1,"pendingContest":5}';
+  store['toi-sim-save'] = broken; delete store['toi-sim-save-backup'];
+  const warn = console.warn; let warns = []; console.warn = (m) => warns.push(String(m));
+  try { await reload(); } finally { console.warn = warn; }
+  if (!/開始高中生活/.test(app.innerHTML)) fail('broken save did not start a new game');
+  if (store['toi-sim-save-backup'] !== broken || warns.length !== 1) fail('broken save not backed up once');
+  if (!/migration 1 → 2 failed/.test(warns[0]) || !/a copy was kept/.test(warns[0])) fail('warning lacks the reason or the backup: ' + warns[0]);
+  delete store['toi-sim-save-backup'];
+
+  // The same, but storing the backup throws (quota): still a new game, and the warning says so.
+  const setItem = localStorage.setItem; warns = [];
+  localStorage.setItem = (k, v) => { if (k === 'toi-sim-save-backup') throw new Error('QuotaExceededError'); return setItem(k, v); };
+  console.warn = (m) => warns.push(String(m));
+  try { await reload(); } finally { console.warn = warn; localStorage.setItem = setItem; }
+  if (!/開始高中生活/.test(app.innerHTML)) fail('broken save with a full storage did not start a new game');
+  if ('toi-sim-save-backup' in store || warns.length !== 1 || !/backup could not be kept \(QuotaExceededError\)/.test(warns[0])) fail('failed backup not reported: ' + warns[0]);
+
   // A first-ever player: no save, no remembered plan.
   delete store['toi-sim-save']; delete store[PLAN_KEY]; store['toi-sim-lang'] = 'zh';
   await reload();
