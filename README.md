@@ -23,6 +23,9 @@ with text and JSON downloads.
 
 ```
 src/core/   game rules: pure, JSON-serializable state, seeded RNG
+src/core/contest/  the contest engine (model, problems, a day run, subtask sets,
+            topic beliefs, AI policy, sessions, player view); contest.js and
+            contestSession.js re-export it
 src/data/   content: topics, contests, schedule, events, backgrounds, names
 src/ui/     DOM rendering only
 scripts/    dev server, balance simulator

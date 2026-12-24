@@ -1,0 +1,344 @@
+// A single contest day for one contestant: the clock, submissions, timed
+// day events, the legal actions and what each one does.
+import { BUG_REASONS } from '../../data/bugs.js';
+import { nextFloat, chance, pick } from '../rng.js';
+import { round2 } from '../util.js';
+import { bugChance } from './model.js';
+import {
+  SUBMIT_GAP,
+  FINAL_WINDOW,
+  FINAL_GAP,
+  TLE_SHARE,
+  TESTED_BUG_FACTOR,
+  HACK_MINUTES,
+  REST_MINUTES,
+  REST_RELIEF,
+  FAIL_TIME,
+  TUNNEL_STRESS,
+  INSIGHT_FAIL,
+  INSIGHT_NEAR,
+  INSIGHT_CAP,
+  OBS,
+  testMinutes,
+  addStress,
+  readMinutes,
+  newProgress,
+  isDone,
+  freshEyes,
+  refreshStuck,
+} from './rules.js';
+import { coverClosure, validSet, isRetry, hardestOf, attemptInfo } from './sets.js';
+import { initBelief, observe } from './beliefs.js';
+import { normalizeRun } from './migrate.js';
+
+/**
+ * A single contest day for one contestant.
+ * opts.track: keep topic beliefs (the player; NPC runs skip them).
+ * opts.event: a contest-day event that happens mid-contest, { at, … } (see contestDayEvents.js).
+ */
+export function newRun(entity, problems, duration, t0 = 0, opts = {}) {
+  return {
+    v: 2,
+    me: { ...entity, skills: { ...entity.skills } },
+    problems,
+    duration,
+    t: Math.min(t0, duration),
+    lastSubmit: null,
+    track: !!opts.track,
+    dayEvent: opts.event ? { ...opts.event, fired: false } : null,
+    progress: problems.map(newProgress),
+    events: [],
+    over: t0 >= duration,
+  };
+}
+
+const remaining = (run) => run.duration - run.t;
+
+function log(run, kind, extra = {}) {
+  run.events.push({ t: Math.round(run.t * 10) / 10, kind, ...extra });
+}
+
+// A mid-contest day event whose minute has come: log it at that minute and
+// apply it. Returns the minutes it costs.
+function fireDue(run, until) {
+  const ev = run.dayEvent;
+  if (!ev || ev.fired || ev.at > until) return 0;
+  ev.fired = true;
+  run.events.push({ t: Math.round(ev.at * 10) / 10, kind: 'event', id: ev.id, zh: ev.zh, en: ev.en });
+  addStress(run.me, Number(ev.stress) || 0);
+  run.duration += Math.max(0, Number(ev.extraMinutes) || 0);
+  return Math.max(0, Number(ev.minutesLost) || 0);
+}
+
+// Spend time; returns false (and ends the day) if the action can't finish in time.
+function spend(run, minutes, what) {
+  minutes += fireDue(run, run.t + minutes);
+  if (run.t + minutes > run.duration) {
+    run.t = run.duration;
+    log(run, 'timeout', what);
+    run.over = true;
+    return false;
+  }
+  run.t += minutes;
+  return true;
+}
+
+// Let time pass, capped at the end of the day.
+function passTime(run, minutes) {
+  minutes += fireDue(run, run.t + minutes);
+  run.t = Math.min(run.duration, run.t + minutes);
+}
+
+// Submission gate: in the final window, submissions need a longer gap.
+function submit(run, what) {
+  const gap = run.t > run.duration - FINAL_WINDOW ? FINAL_GAP : SUBMIT_GAP;
+  if (run.lastSubmit !== null && run.t - run.lastSubmit < gap) {
+    let wait = run.lastSubmit + gap - run.t;
+    wait += fireDue(run, run.t + wait);
+    if (run.t + wait > run.duration) {
+      run.t = run.duration;
+      log(run, 'blocked', what);
+      run.over = true;
+      return false;
+    }
+    run.t += wait;
+    log(run, 'wait', { ...what, minutes: Math.round(wait) });
+  }
+  run.lastSubmit = run.t;
+  return true;
+}
+
+// ---------- what can be done right now ----------
+/** Which actions are legal (for buttons and validation). */
+export function canAct(run, action) {
+  if (!run || run.over || !action) return false;
+  normalizeRun(run);
+  const i = action.problem;
+  const hasI = i !== undefined && i !== null;
+  const st = hasI ? run.progress[i] : undefined;
+  switch (action.type) {
+    case 'attempt':
+      if (!st || !st.read || isDone(st) || st.status === 'tle') return false;
+      if (st.status === 'wa') return true;
+      if (st.hacked) return false; // 唬爛 ends real work on the problem
+      if (action.subtasks === undefined || action.subtasks === null) return true;
+      return !!validSet(run.problems[i], st, action.subtasks);
+    case 'optimize':
+      return !!st && st.status === 'tle' && !isDone(st);
+    case 'test':
+      return !!st && st.read && !st.hacked && !isDone(st) && st.status !== 'tle' && !st.tested;
+    case 'hack':
+      return !!st && st.read && !st.hacked && !isDone(st) && (st.stuck || st.status !== 'idle' || st.failed.some(Boolean));
+    case 'read':
+      return hasI ? !!st && !st.read : run.progress.some((p) => !p.read);
+    case 'rest':
+    case 'end':
+      return true;
+    default:
+      return false;
+  }
+}
+
+// ---------- the actions ----------
+/**
+ * Perform one action on a day run.
+ * action: {type:'read', problem?} | {type:'attempt', problem, subtasks?} |
+ *   {type:'optimize'|'test'|'hack', problem} | {type:'rest'|'end'}
+ * Returns false if the action was not legal.
+ */
+export function actRun(run, action, rng) {
+  if (!canAct(run, action)) return false;
+  const i = action.problem;
+  const st = run.progress[i];
+  const me = run.me;
+  switch (action.type) {
+    case 'attempt': {
+      if (st.status === 'wa') {
+        fix(run, i, 'debug', rng);
+        break;
+      }
+      const info = attemptInfo(run, i, action.subtasks);
+      const what = { problem: i, subtask: info.hardest, subtasks: info.set };
+      // Going straight back to a subtask you just failed, with no fresh eyes yet.
+      if (info.retry && info.set.some((j) => st.failed[j] && freshEyes(st, j, run.t) < 1)) addStress(me, TUNNEL_STRESS);
+      if (!chance(rng, info.p)) {
+        // The idea doesn't come: the subtasks that were too hard fail, and
+        // the thinking leaves insight for the next try.
+        passTime(run, info.minutes * FAIL_TIME);
+        const failed = failSet(run, i, info, rng);
+        addStress(me, 2);
+        observe(run, i, OBS.stuck, rng);
+        log(run, 'stuck', { ...what, failed, ...(info.retry ? { retry: true } : {}) });
+        break;
+      }
+      if (!spend(run, info.minutes, what)) break;
+      observe(run, i, OBS.attempt, rng);
+      if (!submit(run, what)) break;
+      judge(run, i, info, rng);
+      break;
+    }
+    case 'optimize':
+      fix(run, i, 'optimize', rng);
+      break;
+    case 'test': {
+      const what = { problem: i };
+      if (!spend(run, testMinutes(me), what)) break;
+      st.tested = true;
+      observe(run, i, OBS.test, rng);
+      log(run, 'test', what);
+      break;
+    }
+    case 'hack': {
+      const what = { problem: i };
+      // A hack ends real work on the problem.
+      st.hacked = true;
+      st.failed = st.solved.map((x) => !x);
+      st.status = 'idle';
+      st.pending = null;
+      refreshStuck(st);
+      if (!spend(run, Math.min(HACK_MINUTES, remaining(run)), what)) break;
+      if (!submit(run, what)) break;
+      observe(run, i, OBS.hack, rng);
+      const left = 100 - st.score;
+      const u = nextFloat(rng);
+      const pts = u < 0.35 ? 0 : Math.max(1, Math.round(left * 0.3 * nextFloat(rng)));
+      st.hack = pts;
+      st.score += pts;
+      log(run, 'hack', { ...what, points: pts });
+      break;
+    }
+    case 'read': {
+      const one = i !== undefined && i !== null;
+      const which = one ? [i] : run.progress.map((p, k) => (p.read ? -1 : k)).filter((k) => k >= 0);
+      if (!spend(run, readMinutes(run, one ? i : undefined), one ? { problem: i } : {})) break;
+      for (const k of which) {
+        run.progress[k].read = true;
+        initBelief(run, k, rng);
+      }
+      log(run, 'read', one ? { problem: i } : { problems: which });
+      break;
+    }
+    case 'rest': {
+      if (!spend(run, REST_MINUTES, {})) break;
+      addStress(me, -REST_RELIEF);
+      log(run, 'rest');
+      break;
+    }
+    case 'end':
+      log(run, 'end');
+      run.t = run.duration;
+      break;
+  }
+  if (run.t >= run.duration) run.over = true;
+  return true;
+}
+
+// A failed idea: the hardest subtask of the set fails, each other one fails
+// with its own chance of being too hard, and anything that covers a failed
+// subtask fails with it (no N ≤ 5000 idea, no full solution either). Returns
+// the subtasks that failed on this try (already-failed ones in S included).
+// Insight: INSIGHT_FAIL on each subtask of S that failed, INSIGHT_NEAR on the
+// other unsolved subtasks related to them by coverage (once per try), capped.
+function failSet(run, i, info, rng) {
+  const pr = run.problems[i];
+  const st = run.progress[i];
+  const now = new Set();
+  const direct = new Set();
+  const mark = (j, tried) => {
+    if (st.solved[j]) return;
+    st.failed[j] = true;
+    st.failedAt[j] = round2(run.t);
+    now.add(j);
+    if (tried) direct.add(j);
+  };
+  mark(info.hardest, true);
+  for (const j of info.set) if (j !== info.hardest && !chance(rng, info.costs[j]?.p ?? 1)) mark(j, true);
+  pr.subtasks.forEach((sub, k) => {
+    if (!now.has(k) && !st.solved[k] && (sub.covers ?? []).some((c) => now.has(c))) mark(k, false);
+  });
+  const related = (a, b) => (pr.subtasks[a].covers ?? []).includes(b) || (pr.subtasks[b].covers ?? []).includes(a);
+  pr.subtasks.forEach((_, k) => {
+    if (st.solved[k]) return;
+    const gain = direct.has(k) ? INSIGHT_FAIL : [...direct].some((d) => related(d, k)) ? INSIGHT_NEAR : 0;
+    if (gain) st.insight[k] = round2(Math.min(INSIGHT_CAP, (Number(st.insight[k]) || 0) + gain));
+  });
+  refreshStuck(st);
+  return [...now].sort((a, b) => a - b);
+}
+
+// Debug a WA or optimize a TLE, then resubmit the pending set.
+function fix(run, i, kind, rng) {
+  const st = run.progress[i];
+  const info = attemptInfo(run, i);
+  const P = info.set;
+  const what = { problem: i, subtask: info.hardest, subtasks: P };
+  if (kind === 'debug') st.debugTries++;
+  else st.optTries++;
+  if (!P.length) {
+    st.status = 'idle';
+    st.pending = null;
+    return;
+  }
+  if (!spend(run, info.minutes, what)) return;
+  observe(run, i, kind === 'debug' ? OBS.debug : OBS.optimize, rng);
+  if (!chance(rng, info.p)) {
+    addStress(run.me, kind === 'debug' ? 3 : 2);
+    log(run, kind === 'debug' ? 'debugfail' : 'optfail', what);
+    return;
+  }
+  if (submit(run, what)) accept(run, i, P, rng);
+}
+
+// A correct idea, submitted: AC, WA (a real CP sin) or TLE/MLE (too slow).
+function judge(run, i, info, rng) {
+  const st = run.progress[i];
+  const sub = run.problems[i].subtasks[info.hardest];
+  const what = { problem: i, subtask: info.hardest, subtasks: info.set };
+  if (chance(rng, bugChance(run.me))) {
+    if (!sub.brute && chance(rng, TLE_SHARE)) {
+      st.status = 'tle';
+      st.pending = info.set;
+      addStress(run.me, 2);
+      log(run, 'tle', { ...what, mle: chance(rng, 0.3) });
+      return;
+    }
+    if (!st.tested || chance(rng, TESTED_BUG_FACTOR)) {
+      st.status = 'wa';
+      st.pending = info.set;
+      st.tested = false;
+      addStress(run.me, 3);
+      log(run, 'wa', { ...what, reason: pick(rng, BUG_REASONS) });
+      return;
+    }
+  }
+  accept(run, i, info.set, rng);
+}
+
+function accept(run, i, S, rng) {
+  const st = run.progress[i];
+  const pr = run.problems[i];
+  const now = coverClosure(pr, S).filter((j) => !st.solved[j]);
+  const retry = isRetry(st, S);
+  let points = 0;
+  for (const j of now) {
+    st.solved[j] = true;
+    st.failed[j] = false;
+    points += pr.subtasks[j].points;
+  }
+  st.score += points;
+  log(run, 'ac', { problem: i, subtask: hardestOf(pr, S), subtasks: S, solved: now, points, ...(retry ? { retry: true } : {}) });
+  st.status = 'idle';
+  st.pending = null;
+  st.tested = false;
+  st.debugTries = 0;
+  st.optTries = 0;
+  refreshStuck(st);
+  if (rng) observe(run, i, OBS.ac, rng);
+  addStress(run.me, -1);
+}
+
+export const runSummary = (run) => ({
+  score: run.progress.reduce((s, x) => s + x.score, 0),
+  perProblem: run.progress.map((x) => x.score),
+  events: run.events,
+});

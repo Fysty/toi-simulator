@@ -1,6 +1,6 @@
 # Refactor plan
 
-Status: proposal (branch `refactor`, 2026-12-25). Nothing below is done yet.
+Status: in progress on branch `refactor`. Done: steps 0, 1 and 2.
 
 The game grew fast through many `/fix-issues` rounds. Each one was verified,
 but code went wherever the change was easiest, so a few files now carry most
