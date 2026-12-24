@@ -18,8 +18,7 @@ import { announceFinal } from './selection.js';
 
 const RANDOM_EVENT_CHANCE = 0.35;
 
-// The whole game state is plain JSON (no classes, no functions) so it can be
-// saved to localStorage and replayed from a seed.
+// A new game state (plain JSON, see ../game.js).
 export function newGame({ seed, name, backgroundId } = {}) {
   const s = (seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const rng = createRng(s);
