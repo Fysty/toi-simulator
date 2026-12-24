@@ -25,7 +25,7 @@ import {
 import { selectionCut } from '../data/hooks.js';
 
 import { SAVE_VERSION } from './save.js';
-export { SAVE_VERSION, loadSave } from './save.js';
+export { SAVE_VERSION, loadSave, migrateSave } from './save.js';
 const RANDOM_EVENT_CHANCE = 0.35;
 const MISS_SCHOOL_GRADES = 3; // grades lost to a multi-week camp (spread over the rounds if staged)
 

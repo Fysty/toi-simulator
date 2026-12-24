@@ -15,7 +15,7 @@ import {
   finishPendingContest,
   enterPendingContest,
   isContestEntered,
-  loadSave,
+  migrateSave,
   nextContestDay,
   endingShown,
   seeEnding,
@@ -93,9 +93,9 @@ test('old saves without the entered flag: entered on load once anything happened
       o.version = 1;
       return JSON.stringify(o);
     };
-    assert.equal(isContestEntered(loadSave(old(s)).pendingContest), false);
+    assert.equal(isContestEntered(migrateSave(old(s)).pendingContest), false);
     act(s.pendingContest, { type: 'read' }, s.rng);
-    assert.equal(isContestEntered(loadSave(old(s)).pendingContest), true);
+    assert.equal(isContestEntered(migrateSave(old(s)).pendingContest), true);
   });
 });
 
@@ -184,5 +184,5 @@ test('the last week waits for 看結局; old saves show the ending', () => {
   seeEnding(copy);
   assert.equal(endingShown(copy), true);
   delete s.endingSeen; // a save from before the flag
-  assert.equal(endingShown(loadSave(JSON.stringify({ ...s, version: 1 }))), true);
+  assert.equal(endingShown(migrateSave(JSON.stringify({ ...s, version: 1 }))), true);
 });

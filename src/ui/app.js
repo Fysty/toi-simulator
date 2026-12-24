@@ -69,10 +69,17 @@ const esc = (s) =>
 // a new game; the unreadable save is kept under SAVE_BACKUP_KEY.
 function loadGame() {
   const raw = localStorage.getItem(SAVE_KEY);
-  const loaded = loadSave(raw);
+  let why = null;
+  const loaded = loadSave(raw, (err) => (why = err));
   if (raw != null && !loaded) {
-    localStorage.setItem(SAVE_BACKUP_KEY, raw);
-    console.warn(`toi-sim: could not load the save; a copy was kept in localStorage "${SAVE_BACKUP_KEY}"`);
+    let kept;
+    try {
+      localStorage.setItem(SAVE_BACKUP_KEY, raw);
+      kept = `a copy was kept in localStorage "${SAVE_BACKUP_KEY}"`;
+    } catch (err) {
+      kept = `the backup could not be kept (${err?.message ?? err})`;
+    }
+    console.warn(`toi-sim: could not load the save (${why?.message ?? why}); ${kept}`);
   }
   return loaded;
 }

@@ -47,27 +47,43 @@ export function migrateSession(s) {
 
 /**
  * Load a save: a JSON string or an already parsed object. Returns the state in
- * the current shape, or null if it isn't a save this version can read
- * (corrupt, not a game, written by a newer version, or so oddly shaped that a
- * migration throws). The input is never mutated: an object is migrated as a
- * copy, so a failed load leaves nothing half-migrated.
+ * the current shape, or throws an Error saying why it isn't a save this
+ * version can read (corrupt, not a game, written by a newer version, or so
+ * oddly shaped that a migration throws; that error is the `cause`). The input
+ * is never mutated: an object is migrated as a JSON copy (the same thing the
+ * string path reads), so a failed load leaves nothing half-migrated.
  */
-export function loadSave(raw) {
+export function migrateSave(raw) {
   let state;
   try {
-    state = typeof raw === 'string' ? JSON.parse(raw) : structuredClone(raw);
-  } catch {
-    return null;
+    state = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw));
+  } catch (err) {
+    throw new Error(`save is not valid JSON: ${err.message}`, { cause: err });
   }
-  if (!state || typeof state !== 'object' || Array.isArray(state) || !Number.isInteger(state.version)) return null;
-  if (state.version < 1 || state.version > SAVE_VERSION) return null;
-  try {
-    while (state.version < SAVE_VERSION) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('not a save (not an object)');
+  if (!Number.isInteger(state.version)) throw new Error(`not a save (version ${JSON.stringify(state.version)} is not an integer)`);
+  if (state.version < 1) throw new Error(`not a save (version ${state.version})`);
+  if (state.version > SAVE_VERSION) throw new Error(`save version ${state.version} is newer than ${SAVE_VERSION}`);
+  while (state.version < SAVE_VERSION) {
+    try {
       MIGRATIONS[state.version](state);
-      state.version++;
+    } catch (err) {
+      throw new Error(`save migration ${state.version} → ${state.version + 1} failed: ${err?.message ?? err}`, { cause: err });
     }
-  } catch {
-    return null;
+    state.version++;
   }
   return state;
+}
+
+/**
+ * migrateSave() that never throws: the state, or null after calling
+ * onError(err) with the reason (the game starts a new game then).
+ */
+export function loadSave(raw, onError) {
+  try {
+    return migrateSave(raw);
+  } catch (err) {
+    onError?.(err);
+    return null;
+  }
 }

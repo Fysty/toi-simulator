@@ -12,7 +12,7 @@ import {
   finishPendingContest,
   nextContestDay,
   seeEnding,
-  loadSave,
+  migrateSave,
 } from '../../src/core/game.js';
 import { makeAutoPlanner } from '../../src/core/autoplay.js';
 import { canAct, problemView, autoAction, newRun, actRun } from '../../src/core/contestSession.js';
@@ -21,11 +21,13 @@ import { CONTESTS } from '../../src/data/contests.js';
 import { createRng } from '../../src/core/rng.js';
 
 // A stored save from an older version of the game (test/fixtures/saves/),
-// loaded the way the game loads a save.
+// loaded the way the game loads a save (migrateSave throws if it can't).
 export function loadFixture(name) {
-  const state = loadSave(readFileSync(new URL(`../fixtures/saves/${name}.json`, import.meta.url), 'utf8'));
-  if (!state) throw new Error(`fixture ${name} did not load`);
-  return state;
+  try {
+    return migrateSave(readFileSync(new URL(`../fixtures/saves/${name}.json`, import.meta.url), 'utf8'));
+  } catch (err) {
+    throw new Error(`fixture ${name} did not load: ${err.message}`, { cause: err });
+  }
 }
 
 export const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
@@ -124,9 +126,9 @@ const worked = (run, shape) =>
     ? run.t < 0.6 * run.duration && run.progress.some((st) => st.solved[0] && !st.solved.every(Boolean))
     : run.progress.some((st) => st.failed.some(Boolean));
 
-// Save and load (the UI stores the state as JSON).
-// Save and load, the way the game does (localStorage holds the JSON).
-const reload = (s) => loadSave(JSON.stringify(s));
+// Save and load, the way the game does (localStorage holds the JSON). Throws
+// with the real cause if the save can't be loaded.
+const reload = (s) => migrateSave(JSON.stringify(s));
 
 /**
  * A seeded game with interactive contests. scripted: how many scripted actions
@@ -178,7 +180,7 @@ export function play(state, persona, scripted = 14, opts = {}) {
           // (every save before migrations existed) and load it.
           s = reload(s);
           toOldSave(s.pendingContest, opts.oldSave.shape);
-          s = loadSave(JSON.stringify({ ...s, version: 1 }));
+          s = migrateSave(JSON.stringify({ ...s, version: 1 }));
           pc = s.pendingContest;
         }
         const action = mine ? scriptedAction(pc, k++, memo) : autoAction(pc.run);
