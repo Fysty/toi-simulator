@@ -123,6 +123,7 @@ test('interactive: one pending screen per round, with an interim standing in bet
       if (!s.pendingContest) continue;
       const pc = s.pendingContest;
       screens.push({ week: pc.week, day: pc.day });
+      assert.equal(pc.entered, false, 'each round waits for 進入比賽');
       assert.throws(() => advanceWeek(s, autoPlan(s), opts), /pending contest/);
       contestAction(s, { type: 'read' });
       s = JSON.parse(JSON.stringify(s)); // save / load mid-round

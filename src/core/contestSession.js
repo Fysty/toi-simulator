@@ -693,6 +693,10 @@ export const roundGap = (def) => ((def.days ?? 1) > 1 ? Math.max(0, Math.floor(N
  * meta.staged: when the def has a dayGap, pause between rounds (s.awaitingRound)
  *   so each round can be played in its own week; resume with startNextRound().
  *   Without it, all rounds are played back to back (headless runContest).
+ * meta.pauseDays: for same-week multi-day contests (no dayGap staging), stop
+ *   after each day but the last (s.dayOver) so the player sees the day's
+ *   result; resume with nextDay(). Headless play never sets it, and the pause
+ *   draws no randomness, so the rng sequence is the same either way.
  */
 export function startContest(def, player, rng, meta = {}) {
   const nDays = def.days ?? 1;
@@ -786,11 +790,26 @@ function endDay(s, rng) {
       s.run = null;
       return;
     }
+    if (s.pauseDays) {
+      // Interactive multi-day contest: wait for the player's 下一天.
+      s.dayOver = true;
+      s.run = null;
+      return;
+    }
     s.day++;
     beginDay(s, rng);
   } else {
     s.finished = true;
   }
+}
+
+/** Begin the next day of a session paused at a day break (s.dayOver). */
+export function nextDay(s, rng) {
+  if (!s.dayOver) throw new Error('No day break to continue from');
+  s.dayOver = false;
+  s.day++;
+  beginDay(s, rng);
+  return s;
 }
 
 /**
@@ -836,9 +855,13 @@ export function roundStanding(s, def = CONTESTS[s.contestId]) {
   };
 }
 
-/** Player action on a session. Days roll over automatically when the clock runs out. */
+/**
+ * Player action on a session. Days roll over automatically when the clock runs
+ * out, unless the session pauses at day breaks (meta.pauseDays: see nextDay).
+ * Refused (false) while finished, between rounds or at a day break.
+ */
 export function act(s, action, rng) {
-  if (s.finished || s.awaitingRound) return false;
+  if (s.finished || s.awaitingRound || s.dayOver) return false;
   normalizeSession(s);
   const ok = actRun(s.run, action, rng);
   if (s.run.over) endDay(s, rng);
@@ -847,7 +870,10 @@ export function act(s, action, rng) {
 
 /** Let the greedy policy play the rest of the contest. */
 export function autoFinish(s, rng) {
-  while (!s.finished && !s.awaitingRound) act(s, autoAction(s.run), rng);
+  while (!s.finished && !s.awaitingRound) {
+    if (s.dayOver) nextDay(s, rng);
+    else act(s, autoAction(s.run), rng);
+  }
   return s;
 }
 

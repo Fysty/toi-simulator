@@ -5,7 +5,10 @@
 // "NaN" or "[object Object]" in the rendered HTML, if an unread problem's row
 // shows subtasks, guesses or topic names, or if the game never reaches its
 // ending. Also checks the live table's shape (every row has as many cells as the
-// header, no <td> is itself a flex box) and rethinks stuck subtasks.   npm run smoke
+// header, no <td> is itself a flex box) and rethinks stuck subtasks. Nothing
+// changes screen on its own: a contest waits behind 進入比賽 on the week screen
+// (with the week's log visible), multi-day contests stop at 下一天, and the last
+// week waits behind 看結局.   npm run smoke
 const listeners = {};
 const app = { innerHTML: '', addEventListener: (t, f) => (listeners[t] = f) };
 const store = {};
@@ -62,17 +65,47 @@ const checkTable = (where) => {
 const failedChips = () => [...app.innerHTML.matchAll(/<button data-action="(c:sel:(\d+):\d+)"  class="sub failed( sel)?/g)].map(m => ({ a: m[1], i: m[2], sel: !!m[3] }));
 click('start');
 let rethinks = 0, rethinkTries = 0;
+// The pre-contest screen: the week screen with its journal and a 進入比賽
+// button, not the contest view.
+let banners = 0, dayBreaks = 0, endingBanners = 0;
+const checkBanner = (where) => {
+  if (!app.innerHTML.includes('data-action="enter"')) return false;
+  if (app.innerHTML.includes('"c:') || /contest-bar|class="problems"/.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('contest view shown before entering: ' + where); }
+  if (!/週記|Journal/.test(app.innerHTML) || !/log-week/.test(app.innerHTML) || !/開始了|begins/.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('week log not visible before the contest: ' + where); }
+  if (app.innerHTML.includes('data-action="next"')) throw new Error('plan controls shown with a contest pending: ' + where);
+  banners++;
+  return true;
+};
+const enter = (where) => { if (!checkBanner(where)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('expected 進入比賽: ' + where); } click('enter'); check('enter ' + where); };
 let interactive = 0, auto = 0, finals = 0, sawGap = 0, sawReview = 0, sawWait = 0, singleReads = 0, bulkReads = 0, multiSets = 0, chipClicks = 0;
 const over = () => /再玩一次|Play again/.test(app.innerHTML);
+const seeEnding = (where) => {
+  if (!app.innerHTML.includes('data-action="ending"')) return false;
+  if (over() || !/log-week/.test(app.innerHTML) || app.innerHTML.includes('data-action="next"')) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('bad end-of-game screen: ' + where); }
+  endingBanners++;
+  click('ending'); check('ending ' + where);
+  if (!over()) throw new Error('看結局 did not show the ending');
+  return true;
+};
 for (let i = 0; i < 400 && !over(); i++) {
   if (i === 30) click('lang');
   if (i === 90) click('lang');
+  if (seeEnding('main')) break;
   click('next'); check('week ' + i);
-  if (!app.innerHTML.includes('"c:')) continue;
+  if (seeEnding('main')) break;
+  if (!checkBanner('week ' + i)) continue;
+  click('enter'); check('enter week ' + i);
+  if (!app.innerHTML.includes('"c:')) throw new Error('進入比賽 did not open the contest');
   if ((interactive + auto) % 2 === 0) {
     interactive++;
     let steps = 0;
     while (!app.innerHTML.includes('c:finish')) {
+      if (app.innerHTML.includes('c:nextday')) {
+        if (!/結束|done/.test(app.innerHTML) || !/累計|Total/.test(app.innerHTML)) throw new Error('bad day-end screen');
+        dayBreaks++; click('c:nextday'); check('next day');
+        if (app.innerHTML.includes('c:nextday')) throw new Error('下一天 did not start the next day');
+        continue;
+      }
       checkUnread('contest step ' + steps);
       checkTable('contest step ' + steps);
       const acts = enabled();
@@ -121,6 +154,7 @@ for (let i = 0; i < 400 && !over(); i++) {
   // Reload from localStorage mid-flow is covered by save on each click.
   click('c:finish'); check('after finish');
   if (app.innerHTML.includes('c:')) throw new Error('still in contest after finish');
+  seeEnding('after finish');
 }
 if (!over()) throw new Error('game did not reach its ending');
 if (!interactive || !auto) throw new Error('expected both interactive and auto contests');
@@ -128,7 +162,8 @@ if (!singleReads || !bulkReads || !chipClicks || !multiSets || !unreadChecked) t
 if (!tablesChecked) throw new Error('live table never checked');
 // Rethinking needs the engine to allow failed subtasks again; until then, warn.
 if (!rethinks) console.log('WARNING: no rethink happened (failed subtasks not selectable?)');
-console.log({ interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked, rethinks, tablesChecked });
+if (!banners || !endingBanners) throw new Error('expected 進入比賽 and 看結局 screens');
+console.log({ banners, dayBreaks, endingBanners, interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked, rethinks, tablesChecked });
 console.log(app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 600));
 
 // Phase 2: a staged contest (rounds dayGap weeks apart, e.g. TOI 一階 一模/二模).
@@ -162,6 +197,9 @@ if (staged) {
   };
   const expect = (re, what) => { if (!re.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('expected ' + what); } };
   click('next'); check('staged week');
+  expect(/第 1 場開始了/, 'round 1 banner');
+  await reload(); // save / load before entering: still the banner
+  enter('staged round 1');
   expect(/第 1 場 \/ /, 'round 1 label on the contest screen');
   playRound();
   expect(/第 1 場結束/, 'interim screen');
@@ -174,7 +212,9 @@ if (staged) {
   expect(/二模/, 'round 2 in the calendar');
   await reload(); // save / load between rounds
   for (let i = 1; i < def.days; i++) {
-    for (let w = 0; w < def.dayGap && !app.innerHTML.includes('"c:'); w++) { click('next'); check('between rounds'); }
+    for (let w = 0; w < def.dayGap && !app.innerHTML.includes('data-action="enter"'); w++) { click('next'); check('between rounds'); }
+    expect(new RegExp(`第 ${i + 1} 場開始了`), `round ${i + 1} banner`);
+    enter('staged round ' + (i + 1));
     expect(new RegExp(`第 ${i + 1} 場 / `), `round ${i + 1} label`);
     click('lang'); expect(new RegExp(`Round ${i + 1} / `), 'English round label'); click('lang');
     playRound();
@@ -283,6 +323,8 @@ if (staged) {
   store['toi-sim-save'] = JSON.stringify(cs);
   await reload();
   key('Enter'); check('contest week');
+  if (!checkBanner('keyboard contest')) fail('expected the 進入比賽 banner');
+  key('Enter'); check('key enter');
   if (!app.innerHTML.includes('c:read')) fail('expected the contest screen');
   const run = () => saved().pendingContest.run;
   const nEvents = () => run().events.length;
@@ -321,4 +363,65 @@ if (staged) {
   key('Enter'); check('key finish');
   if (app.innerHTML.includes('"c:')) fail('Enter did not continue past the results');
   console.log({ phase3: 'ok', ...stats });
+}
+
+// Phase 4: a same-week multi-day contest (IOI) by hand: banner, a 下一天 screen
+// after each day but the last (survives a reload, Enter presses it), then the
+// results. And the last week of the game: its journal stays up behind 看結局.
+{
+  const { newGame } = await import(new URL('../src/core/game.js', import.meta.url));
+  const { roundGap } = await import(new URL('../src/core/contestSession.js', import.meta.url));
+  const { weekInfo, TOTAL_WEEKS } = await import(new URL('../src/core/calendar.js', import.meta.url));
+  const body = { tagName: 'BODY' };
+  const key = (k) => docListeners.keydown({ key: k, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: body, preventDefault() {} });
+  const fail = (what) => { console.log(app.innerHTML.slice(0, 3000)); throw new Error('phase 4: ' + what); };
+  let reloads = 200;
+  const reload = async () => { await import(new URL(`../src/ui/app.js?reload=${++reloads}`, import.meta.url)); check('phase 4 reload'); };
+  const ev = SCHEDULE.find(e => e.type === 'contest' && (CONTESTS[e.id].days ?? 1) > 1 && roundGap(CONTESTS[e.id]) === 0 && typeof CONTESTS[e.id].entry === 'string');
+  if (!ev) fail('no same-week multi-day contest in the data');
+  const def = CONTESTS[ev.id];
+  const s = newGame({ seed: 4242, name: '測試', backgroundId: 'ordinary' });
+  s.week = ev.week;
+  const year = weekInfo(ev.week).year;
+  if (def.entry !== 'open') s.player.qualifications.push(`${def.entry}@${year}`);
+  store['toi-sim-save'] = JSON.stringify(s);
+  store['toi-sim-lang'] = 'zh';
+  await reload();
+  click('next'); check('multi-day week');
+  await reload();
+  key('Enter'); check('key enter multi-day');
+  if (!app.innerHTML.includes('c:end')) fail('Enter did not enter the contest');
+  let breaks = 0;
+  for (let d = 0; d < def.days; d++) {
+    for (let k = 0; k < 500 && !/c:nextday|c:finish/.test(app.innerHTML); k++) click('c:end');
+    if (d + 1 < def.days) {
+      if (!app.innerHTML.includes('c:nextday')) fail(`no 下一天 after day ${d + 1}`);
+      if (!new RegExp(`Day ${d + 1} 結束`).test(app.innerHTML) || !/累計/.test(app.innerHTML) || !/你的猜測/.test(app.innerHTML)) fail('day-end screen content');
+      if (JSON.parse(store['toi-sim-save']).pendingContest.dayOver !== true) fail('day break not saved');
+      await reload();
+      if (!app.innerHTML.includes('c:nextday')) fail('day break lost on reload');
+      key('Enter'); check('key next day'); breaks++;
+      if (!new RegExp(`Day ${d + 2} / ${def.days}`).test(app.innerHTML)) fail(`Day ${d + 2} did not start`);
+    }
+  }
+  if (!/成績揭曉/.test(app.innerHTML)) fail('no results after the last day');
+  click('c:finish'); check('multi-day finish');
+  if (breaks !== def.days - 1) fail('day breaks');
+
+  // The last week.
+  const e = newGame({ seed: 4343, name: '測試', backgroundId: 'ordinary' });
+  e.week = TOTAL_WEEKS - 1;
+  store['toi-sim-save'] = JSON.stringify(e);
+  await reload();
+  click('next'); check('last week');
+  for (let k = 0; k < 5 && app.innerHTML.includes('data-action="enter"'); k++) {
+    click('enter'); click('c:auto'); click('c:finish');
+  }
+  if (!app.innerHTML.includes('data-action="ending"') || /再玩一次/.test(app.innerHTML)) fail('the ending did not wait for 看結局');
+  if (!/log-week/.test(app.innerHTML) || !/高中三年結束了/.test(app.innerHTML)) fail('last week log / banner');
+  await reload();
+  if (!app.innerHTML.includes('data-action="ending"')) fail('看結局 lost on reload');
+  key('Enter'); check('key ending');
+  if (!/再玩一次/.test(app.innerHTML)) fail('Enter did not show the ending');
+  console.log({ phase4: 'ok', contest: def.id, breaks });
 }

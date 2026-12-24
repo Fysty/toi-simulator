@@ -3,7 +3,7 @@ import { createPlayer, clampPlayer, hasQual, addQual } from './player.js';
 import { performActivity } from './activities.js';
 import { weekInfo, TOTAL_WEEKS } from './calendar.js';
 import { runApcs } from './contest.js';
-import { startContest, autoFinish, finalizeContest, act, startNextRound, roundStanding, roundGap } from './contestSession.js';
+import { startContest, autoFinish, finalizeContest, act, startNextRound, nextDay, roundStanding, roundGap } from './contestSession.js';
 import { evaluateEnding } from './ending.js';
 import { SCHEDULE } from '../data/schedule.js';
 import { CONTESTS } from '../data/contests.js';
@@ -31,6 +31,7 @@ export function newGame({ seed, name, backgroundId } = {}) {
     pendingContest: null, // an interactive contest session waiting for the player
     roundContest: null, // a staged (dayGap > 0) contest between rounds; see playNextRound()
     ending: null,
+    endingSeen: null, // false: the game is over but the player has not pressed 看結局 yet
   };
 }
 
@@ -173,7 +174,17 @@ function endGame(state) {
     });
   }
   state.ending = evaluateEnding(state);
+  // The UI keeps the last week on screen until the player asks for the ending.
+  state.endingSeen = false;
 }
+
+/** The player pressed 看結局: show the ending screen from now on. */
+export function seeEnding(state) {
+  if (state.ending) state.endingSeen = true;
+}
+
+/** Whether the ending screen is due (old saves without the flag: yes). */
+export const endingShown = (state) => !!state.ending && state.endingSeen !== false;
 
 function weeklyDrift(p, info) {
   p.energy += info.vacation ? 25 : 15;
@@ -262,7 +273,9 @@ function handleContest(state, ev, info, ctx) {
   if (staged) campWeek(p, def, 0, ctx);
   if (ctx.interactive && !state.pendingContest) {
     // The player plays it after this week resolves; see finishPendingContest().
-    const meta = { week: state.week, year: info.year, focus: ctx.focus ?? null };
+    // entered: false until the player presses 進入比賽 (enterPendingContest), so
+    // the week's log stays on screen first. pauseDays: stop at each day break.
+    const meta = { week: state.week, year: info.year, focus: ctx.focus ?? null, entered: false, pauseDays: true };
     state.pendingContest = startContest(def, p, state.rng, staged ? { ...meta, startWeek: state.week, staged: true } : meta);
     if (staged) {
       ctx.say(`🏁 ${def.zh}第 1 場開始了！`, `🏁 The ${def.en} begins: round 1!`, 'contest');
@@ -331,6 +344,7 @@ function playNextRound(state, info, ctx) {
   startNextRound(s, p, state.rng, { week: state.week });
   campWeek(p, def, s.day, ctx);
   if (ctx.interactive) {
+    s.entered = false;
     state.pendingContest = s;
     ctx.say(`🏁 ${def.zh}第 ${s.day + 1} 場開始了！`, `🏁 The ${def.en}: round ${s.day + 1} begins!`, 'contest');
     return;
@@ -338,15 +352,39 @@ function playNextRound(state, info, ctx) {
   afterRound(state, def, autoFinish(s, state.rng), info, ctx);
 }
 
-/** One action in the pending interactive contest (see contestSession.act). */
+/**
+ * Whether the player has gone into the pending contest (pressed 進入比賽).
+ * Old saves without the flag: entered once anything has happened in it.
+ */
+export function isContestEntered(s) {
+  if (!s) return false;
+  if (typeof s.entered === 'boolean') return s.entered;
+  return s.days?.length > 0 || !!s.finished || !!s.awaitingRound || !!s.run?.events?.length || (s.run?.t ?? 0) > 0;
+}
+
+/** The player pressed 進入比賽: show the contest screen from now on. */
+export function enterPendingContest(state) {
+  if (!state.pendingContest) throw new Error('No contest in progress');
+  state.pendingContest.entered = true;
+}
+
+/** One action in the pending interactive contest (see contestSession.act). Acting enters it. */
 export function contestAction(state, action) {
   if (!state.pendingContest) throw new Error('No contest in progress');
+  state.pendingContest.entered = true;
   return act(state.pendingContest, action, state.rng);
 }
 
-/** Let the greedy policy play the rest of the pending contest. */
+/** 下一天: start the next day of a multi-day contest paused at a day break. */
+export function nextContestDay(state) {
+  if (!state.pendingContest) throw new Error('No contest in progress');
+  return nextDay(state.pendingContest, state.rng);
+}
+
+/** Let the greedy policy play the rest of the pending contest (through day breaks). */
 export function autoPlayPendingContest(state) {
   if (!state.pendingContest) throw new Error('No contest in progress');
+  state.pendingContest.entered = true;
   autoFinish(state.pendingContest, state.rng);
 }
 

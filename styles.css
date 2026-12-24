@@ -152,3 +152,8 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
 .help-card th { padding-top: 8px; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
 .help-card td:first-child { white-space: nowrap; }
 .help-card td kbd { margin-left: 0; opacity: 0.8; }
+/* Pre-contest / end-of-game banner in place of the weekly plan. */
+.banner { border-left: 4px solid var(--contest); }
+.banner.ending-banner { border-left-color: var(--accent); }
+.banner h2 { font-size: 1.3rem; margin: 0 0 4px; }
+.banner button.primary { font-size: 1rem; padding: 8px 16px; }

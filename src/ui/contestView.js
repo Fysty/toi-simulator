@@ -14,7 +14,7 @@ import {
   roundGap,
   FINAL_WINDOW,
 } from '../core/contestSession.js';
-import { contestAction, autoPlayPendingContest, finishPendingContest } from '../core/game.js';
+import { contestAction, autoPlayPendingContest, finishPendingContest, nextContestDay } from '../core/game.js';
 
 /**
  * Label of round/day i (0-based): 第 N 場 / Round N for contests whose rounds are
@@ -299,6 +299,7 @@ function liveRow(s, i, h) {
 export function renderContestView(state, h) {
   const s = state.pendingContest;
   if (s.awaitingRound) return renderInterim(state, h);
+  if (s.dayOver) return renderDayEnd(state, h);
   return s.finished ? renderFinal(state, h) : renderLive(state, h);
 }
 
@@ -446,6 +447,33 @@ function renderInterim(state, h) {
     </div>`;
 }
 
+// A day of a same-week multi-day contest (APIO, IOI…) just ended: that day's
+// score and table (true topics revealed, as on the interim screen), the running
+// total, and a 下一天 button. The next day starts only when it is pressed.
+function renderDayEnd(state, h) {
+  const { L, tr, langButton } = h;
+  const s = state.pendingContest;
+  const def = CONTESTS[s.contestId];
+  const d = s.days[s.days.length - 1];
+  const k = s.days.length; // days done
+  const total = s.days.reduce((a, x) => a + x.run.score, 0);
+  const maxSoFar = 100 * s.problemsByDay.slice(0, k).reduce((a, ps) => a + ps.length, 0);
+  const prev = k > 1 ? s.days.map((x, i) => `${roundLabel(def, i, L)}: ${x.run.score}`).join(' · ') : '';
+  return `
+    <header class="top"><h1>🏁 ${tr(def)} · ${L(`${roundLabel(def, k - 1, L)} 結束`, `${roundLabel(def, k - 1, L)} done`)}</h1><div class="row">${langButton()}</div></header>
+    <div class="panel final interim day-end">
+      <div class="final-score">${L('今天', 'Today')} <strong>${d.run.score}</strong> · ${L('累計', 'Total')} <strong>${total}</strong> / ${maxSoFar}</div>
+      ${prev ? `<p class="muted">${prev}</p>` : ''}
+      <p class="muted">${L(
+        `還有 ${s.nDays - k} 天。成績和排名在最後一天結束後公布。`,
+        `${s.nDays - k} more day${s.nDays - k === 1 ? '' : 's'} to go. Scores and ranks come out after the last day.`,
+      )}</p>
+      <h3>${roundLabel(def, k - 1, L)}</h3>
+      ${problemTable(d, h, d.detail)}
+      <button class="primary" data-action="c:nextday">${L('下一天', 'Next day')} →${h.kbd ? h.kbd('↵') : ''}</button>
+    </div>`;
+}
+
 /** Handle a data-action starting with "c:". Returns true if it was a contest action. */
 export function handleContestClick(state, action, L = (zh) => zh) {
   if (!action?.startsWith('c:') || !state?.pendingContest) return false;
@@ -453,6 +481,9 @@ export function handleContestClick(state, action, L = (zh) => zh) {
   const [, type, a, b] = action.split(':');
   const i = a === undefined ? undefined : Number(a);
   if (type === 'auto') autoPlayPendingContest(state);
+  else if (type === 'nextday') {
+    if (s.dayOver) nextContestDay(state);
+  }
   else if (type === 'finish') finishPendingContest(state);
   else if (type === 'end') {
     if (typeof confirm === 'function' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return true;

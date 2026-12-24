@@ -1,6 +1,16 @@
 // Minimal DOM UI. All game rules live in src/core; this file only renders
 // state and turns clicks into advanceWeek() calls.
-import { newGame, advanceWeek, slotsFor, upcomingEvents, SAVE_VERSION } from '../core/game.js';
+import {
+  newGame,
+  advanceWeek,
+  slotsFor,
+  upcomingEvents,
+  SAVE_VERSION,
+  isContestEntered,
+  enterPendingContest,
+  endingShown,
+  seeEnding,
+} from '../core/game.js';
 import { ACTIVITIES, isAvailable } from '../core/activities.js';
 import { weekInfo } from '../core/calendar.js';
 import { TOPICS } from '../data/topics.js';
@@ -91,11 +101,13 @@ function rememberSlot(n, i, id) {
 function render() {
   renderHelp();
   if (!state) return renderStart();
-  if (state.pendingContest) {
+  // A contest the player hasn't gone into yet, and a game that just ended,
+  // stay on the week screen (with this week's log) until a button is pressed.
+  if (state.pendingContest && isContestEntered(state.pendingContest)) {
     app.innerHTML = renderContestView(state, { L, tr, esc, langButton, kbd });
     return;
   }
-  if (state.ending) return renderEnding();
+  if (endingShown(state)) return renderEnding();
   renderGame();
 }
 
@@ -154,6 +166,35 @@ function renderGame() {
     return `<span class="tag">${tr(CONTESTS[id])} (${L(`高${'一二三'[y]}`, `G${10 + Number(y)}`)})</span>`;
   });
   const upcoming = upcomingEvents(state, 12);
+  const planHtml = () => `
+        <div class="panel">
+          <h2>${L('本週計畫', 'This week’s plan')} <span class="muted">（${n} ${L('個時段', 'slots')}${info.vacation ? L('，放假中', ', on break') : ''}）</span></h2>
+          ${p.flags.burnout > 0 ? `<p class="bad">${L('你燃燒殆盡了，這週只能休息。', 'You are burned out; this week is rest only.')}</p>` : ''}
+          <p class="muted small key-hint">${L(
+            `按 ${kbd('1')}–${kbd(n)} 選時段，${kbd('←')} ${kbd('→')} 切換活動，${kbd('↵')} 過完這週`,
+            `Press ${kbd('1')}–${kbd(n)} to pick a slot, ${kbd('←')} ${kbd('→')} to cycle its activity, ${kbd('↵')} to play the week`,
+          )}</p>
+          <div class="slots">
+            ${plan.map((id, i) => `<div class="slot">
+              <label>${L(`時段 ${i + 1}`, `Slot ${i + 1}`)}${kbd(i + 1)}</label>
+              <select data-slot="${i}">
+                ${Object.entries(ACTIVITIES)
+                  .filter(([aid]) => isAvailable(p, aid))
+                  .map(([aid, a]) => `<option value="${aid}" ${aid === id ? 'selected' : ''}>${tr(a)}</option>`)
+                  .join('')}
+              </select>
+              <div class="desc">${tr(ACTIVITIES[id].desc)}</div>
+            </div>`).join('')}
+          </div>
+          <div class="row">
+            <label>${L('專注主題', 'Focus topic')}
+              <select data-action="focus">
+                ${TOPICS.map((t) => `<option value="${t.id}" ${t.id === focus ? 'selected' : ''}>${tr(t)}</option>`).join('')}
+              </select>
+            </label>
+            <button class="primary" data-action="next">${L('過完這週 →', 'Play week →')}${kbd('↵')}</button>
+          </div>
+        </div>`;
 
   app.innerHTML = `
     <header class="top">
@@ -188,34 +229,7 @@ function renderGame() {
         </div>
       </aside>
       <main>
-        <div class="panel">
-          <h2>${L('本週計畫', 'This week’s plan')} <span class="muted">（${n} ${L('個時段', 'slots')}${info.vacation ? L('，放假中', ', on break') : ''}）</span></h2>
-          ${p.flags.burnout > 0 ? `<p class="bad">${L('你燃燒殆盡了，這週只能休息。', 'You are burned out; this week is rest only.')}</p>` : ''}
-          <p class="muted small key-hint">${L(
-            `按 ${kbd('1')}–${kbd(n)} 選時段，${kbd('←')} ${kbd('→')} 切換活動，${kbd('↵')} 過完這週`,
-            `Press ${kbd('1')}–${kbd(n)} to pick a slot, ${kbd('←')} ${kbd('→')} to cycle its activity, ${kbd('↵')} to play the week`,
-          )}</p>
-          <div class="slots">
-            ${plan.map((id, i) => `<div class="slot">
-              <label>${L(`時段 ${i + 1}`, `Slot ${i + 1}`)}${kbd(i + 1)}</label>
-              <select data-slot="${i}">
-                ${Object.entries(ACTIVITIES)
-                  .filter(([aid]) => isAvailable(p, aid))
-                  .map(([aid, a]) => `<option value="${aid}" ${aid === id ? 'selected' : ''}>${tr(a)}</option>`)
-                  .join('')}
-              </select>
-              <div class="desc">${tr(ACTIVITIES[id].desc)}</div>
-            </div>`).join('')}
-          </div>
-          <div class="row">
-            <label>${L('專注主題', 'Focus topic')}
-              <select data-action="focus">
-                ${TOPICS.map((t) => `<option value="${t.id}" ${t.id === focus ? 'selected' : ''}>${tr(t)}</option>`).join('')}
-              </select>
-            </label>
-            <button class="primary" data-action="next">${L('過完這週 →', 'Play week →')}${kbd('↵')}</button>
-          </div>
-        </div>
+        ${renderPlanOrBanner(planHtml)}
         ${renderLastContest()}
         <div class="panel">
           <h2>${L('近期行事曆', 'Coming up')}</h2>
@@ -232,6 +246,29 @@ function renderGame() {
         </div>
       </main>
     </div>`;
+}
+
+// Instead of the plan: a contest waiting to be entered, or the game's end,
+// each behind its own primary button, so this week's log can be read first.
+function renderPlanOrBanner(planHtml) {
+  const s = state.pendingContest;
+  if (s) {
+    const def = CONTESTS[s.contestId];
+    const round = s.staged && s.nDays > 1 ? L(`${roundLabel(def, s.day, L)}`, ` · ${roundLabel(def, s.day, L)}`) : '';
+    return `<div class="panel banner contest-banner">
+      <h2>🏁 ${L(`${tr(def)}${round}開始了`, `The ${tr(def)}${round} begins`)}</h2>
+      <p class="muted">${L('先看看這週發生了什麼事，準備好就進場。', 'Look over what happened this week, then go in when you are ready.')}</p>
+      <button class="primary" data-action="enter">${L('進入比賽', 'Enter the contest')} →${kbd('↵')}</button>
+    </div>`;
+  }
+  if (state.ending) {
+    return `<div class="panel banner ending-banner">
+      <h2>🎓 ${L('高中三年結束了', 'High school is over')}</h2>
+      <p class="muted">${L('最後一週的週記在下面。', 'The last week’s journal is below.')}</p>
+      <button class="primary" data-action="ending">${L('看結局', 'See the ending')} →${kbd('↵')}</button>
+    </div>`;
+  }
+  return planHtml();
 }
 
 function renderLog() {
@@ -307,7 +344,7 @@ function renderHelp() {
       <button data-action="help" title="${esc(L('關閉', 'Close'))}">✕</button></div>
     <table>
       <tr><th colspan="2">${L('全部畫面', 'Everywhere')}</th></tr>
-      ${row(['↵'], L('主要按鈕（開始、過完這週、繼續）', 'Main button (start, play week, continue)'))}
+      ${row(['↵'], L('主要按鈕（開始、過完這週、進入比賽、下一天、繼續、看結局）', 'Main button (start, play week, enter the contest, next day, continue, see the ending)'))}
       ${row(['L'], L('切換語言', 'Switch language'))}
       ${row(['?'], L('顯示 / 隱藏這個說明', 'Show / hide this help'))}
       <tr><th colspan="2">${L('每週計畫', 'Weekly plan')}</th></tr>
@@ -347,11 +384,21 @@ function dispatch(action) {
     savePrefs();
     saveGame();
     render();
+  } else if (action === 'enter') {
+    if (state?.pendingContest) enterPendingContest(state);
+    saveGame();
+    render();
+    window.scrollTo({ top: 0 });
+  } else if (action === 'ending') {
+    if (state?.ending) seeEnding(state);
+    saveGame();
+    render();
+    window.scrollTo({ top: 0 });
   } else if (handleContestClick(state, action, L)) {
     saveGame();
     render();
   } else if (action === 'next') {
-    if (state.pendingContest) return render();
+    if (state.pendingContest || state.ending) return render();
     advanceWeek(state, { plan, focus }, { interactiveContests: true });
     saveGame();
     render();
@@ -433,10 +480,12 @@ function screenKey(ev, target, inSelect) {
   if (!state) return key === 'Enter' ? 'start' : null;
   const s = state.pendingContest;
   if (s) {
+    if (!isContestEntered(s)) return key === 'Enter' ? 'enter' : null;
+    if (s.dayOver) return key === 'Enter' ? 'c:nextday' : null;
     if (s.awaitingRound || s.finished) return key === 'Enter' ? 'c:finish' : null;
     return contestKey(state, key, ev.shiftKey);
   }
-  if (state.ending) return key === 'Enter' ? 'reset' : null;
+  if (state.ending) return key === 'Enter' ? (endingShown(state) ? 'reset' : 'ending') : null;
   if (key === 'Enter') return 'next';
   const n = slotsFor(state);
   if (/^[1-9]$/.test(key) && Number(key) <= n) return () => focusSlot(Number(key) - 1);
