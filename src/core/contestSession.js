@@ -46,6 +46,7 @@ import {
   rankContest,
   problemTopics,
 } from './contest.js';
+import { sigmoid, round2 } from './util.js';
 
 // ---------- tuning ----------
 export const SUBMIT_GAP = 3; // minutes between submissions
@@ -90,8 +91,6 @@ const optimizeMinutes = (me) => 10 + 18 * (1 - clamp(me.speed, 0, 100) / 100);
 const optimizeChance = (me) => clamp(0.45 + me.speed / 200, 0, 0.95);
 const testMinutes = (me) => 10 + 12 * (1 - clamp(me.speed, 0, 100) / 100);
 const addStress = (me, d) => (me.stress = clamp(me.stress + d, 0, 100));
-const round2 = (x) => Math.round(x * 100) / 100;
-const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
 /** Minutes to read problem i, or (i undefined) to read every unread problem at once. */
 export function readMinutes(run, i) {

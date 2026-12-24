@@ -4,6 +4,7 @@ import { BUG_REASONS } from '../data/bugs.js';
 import { nextFloat, normal, randInt, weightedPick, chance, pick } from './rng.js';
 import { clamp } from './player.js';
 import { simulateRun } from './contestSession.js';
+import { sigmoid, round2 } from './util.js';
 
 // The contest engine (actions, greedy policy, sessions) lives in
 // contestSession.js; these re-exports keep the old entry points.
@@ -11,7 +12,6 @@ export { simulateRun, runContest } from './contestSession.js';
 
 // How far below the full problem's difficulty the easiest subtask sits.
 const SUBTASK_SPREAD = 24;
-const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
 // problemsPerDay is a number or an inclusive [min, max] range rolled per day.
 // A plain number consumes no randomness (keeps old seeds replaying the same).
@@ -42,7 +42,6 @@ export function topicCountOdds(difficulty) {
   return [p1, 1 - p1 - p3, p3];
 }
 
-const round2 = (x) => Math.round(x * 100) / 100;
 
 /** 1–3 distinct topics [{id, w}], weights sum to 1, sorted by weight (highest first). */
 export function rollTopics(rng, difficulty) {
