@@ -88,11 +88,12 @@ export function announceFinal(state, info, ctx, week) {
     `📋 TOI 決選結果公布：複選 ${fmt1(me.prelim)} × 40% + 第二階段 ${fmt1(me.stage2)} × 60% = ${fmt1(f.score)} 分，第 ${f.rank} / ${f.size} 名${f.apio ? '' : '（沒有 APIO 成績，第二階段以模擬競試 80%、平時 20% 計）'}。`,
     `📋 TOI final selection: stage 1 ${fmt1(me.prelim)} × 40% + stage 2 ${fmt1(me.stage2)} × 60% = ${fmt1(f.score)}, rank ${f.rank} / ${f.size}${f.apio ? '' : ' (no APIO result: stage 2 is mocks 80%, homework 20%)'}.`,
     'contest',
+    'toi_final',
   );
   if (qualified) {
     addQual(p, 'ioi', info.year);
     p.motivation += 15;
-    ctx.say(`🇹🇼 入選國手！取得「${CONTESTS.ioi.zh}」資格。`, `🇹🇼 You made the national team: you are going to the ${CONTESTS.ioi.en}!`, 'good');
+    ctx.say(`🇹🇼 入選國手！取得「${CONTESTS.ioi.zh}」資格。`, `🇹🇼 You made the national team: you are going to the ${CONTESTS.ioi.en}!`, 'good', 'national_team');
   } else {
     p.motivation -= 6;
     ctx.say(

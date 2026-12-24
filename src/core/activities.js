@@ -41,6 +41,8 @@ export const ACTIVITIES = {
       const perf = Math.round(500 + averageSkill(p) * 26 + p.speed * 4 + normal(c.rng, 0, 120));
       const old = p.rating;
       p.rating = old === null ? perf - 200 : Math.round(old + (perf - old) * 0.3);
+      // Older saves have no history: it starts from the first contest after loading.
+      (p.ratingHistory ??= []).push({ week: c.state?.week ?? 0, rating: p.rating });
       const d = old === null ? null : p.rating - old;
       c.say(
         `線上比賽 rating：${p.rating}${d === null ? '' : `（${d >= 0 ? '+' : ''}${d}）`}`,

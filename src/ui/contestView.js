@@ -13,6 +13,7 @@ import {
   roundGap,
   FINAL_WINDOW,
 } from '../core/contestSession.js';
+import { contestScene, picture } from './pixel/scenes.js';
 import { contestAction, autoPlayPendingContest, finishPendingContest, nextContestDay, pendingResult } from '../core/game.js';
 import { finalPending } from '../core/selection.js';
 import { selectionLines } from '../core/history.js';
@@ -103,7 +104,14 @@ function focusOf(s) {
 }
 // Plain keys inside a contest. Letters a–k are problem labels; the per-problem
 // actions use r w t o (past k) or Shift, so they never clash with a label.
-const ACTION_KEYS = new Set(['r', 'w', 't', 'o']);
+const ACTION_KEYS = new Set(['r', 'w', 't', 'o', 'v']);
+
+// The open problem page, or null for the overview (how every contest day starts).
+let page = null; // dayKey
+const pageOf = (s) => (page === dayKey(s) ? focusOf(s) : null);
+function focusProblem(s, i) {
+  focused = { key: dayKey(s), i };
+}
 
 /**
  * The data-action a key stands for on the live contest screen, 'render' when
@@ -111,12 +119,20 @@ const ACTION_KEYS = new Set(['r', 'w', 't', 'o']);
  * enabled and dispatches it like a click.
  */
 export function contestKey(state, key, shift = false) {
-  const s = state?.pendingContest;
+  const live = state?.pendingContest;
+  const s = isTimeOver(live) ? over.view : live;
   if (!s?.run || s.finished || s.awaitingRound) return null;
   const i = focusOf(s);
   if (key === 'Escape') {
     if (i === null) return null;
-    focused = null;
+    if (pageOf(s) !== null) page = null;
+    else focused = null;
+    return 'render';
+  }
+  if (key === 'ArrowDown' || key === 'ArrowUp') {
+    const n = s.run.problems.length;
+    const d = key === 'ArrowDown' ? 1 : -1;
+    focusProblem(s, i === null ? (d > 0 ? 0 : n - 1) : (i + d + n) % n);
     return 'render';
   }
   if (shift && /^[A-Za-z]$/.test(key)) {
@@ -130,11 +146,12 @@ export function contestKey(state, key, shift = false) {
   if (/^[a-z]$/.test(k) && !ACTION_KEYS.has(k)) {
     const j = s.run.problems.findIndex((pr) => String(pr.label).toLowerCase() === k);
     if (j < 0) return null;
-    focused = { key: dayKey(s), i: j };
+    focusProblem(s, j);
     return 'render';
   }
   if (i === null) return null;
   const v = problemView(s, i);
+  if (k === 'v') return pageOf(s) === null ? `c:open:${i}` : 'c:over';
   if (k === 'r') return `c:read:${i}`;
   if (k === 't') return `c:test:${i}`;
   if (/^[0-9]$/.test(k)) return `c:sel:${i}:${k === '0' ? 9 : Number(k) - 1}`;
@@ -174,31 +191,25 @@ function beliefLine(v, { L, tr, esc }) {
   return `<div class="small beliefs"><span class="muted">${L('你的猜測', 'Your guess')}：</span>${body}</div>`;
 }
 
-function liveRow(s, i, h) {
-  const { L, tr, esc } = h;
+// Everything shown about one problem: shared by the overview row and the problem page.
+function problemParts(s, i, h) {
+  const { L, esc } = h;
   const run = s.run;
   const v = problemView(s, i);
   const [status, scls] = statusOf(v, L);
-  // Key hints only on the row the keyboard is on, to keep the table calm.
+  // Key hints only on the problem the keyboard is on, to keep the table calm.
   const isFocus = focusOf(s) === i;
   const k = (key) => (isFocus && h.kbd ? h.kbd(key) : '');
-  const rowCls = (base) => [base, isFocus ? 'focus' : ''].filter(Boolean).join(' ');
+  const base = { v, status, scls, isFocus };
   if (!v.read) {
-    return `<tr class="${rowCls('unread')}" data-problem="${i}">
-      <td><strong>${esc(v.label)}</strong></td>
-      <td class="pcell">${esc(tr(v.name))}<div class="muted small">${L('還沒讀題：子題、難度、類型都不知道', 'Not read yet: subtasks, difficulty and type unknown')}</div></td>
-      <td class="num muted">?</td>
-      <td class="${scls}">${status}</td>
-      <td class="num"><strong>${v.score}</strong></td>
-      <td class="acts"><div class="c-actions">${btn(`c:read:${i}`, `📖 ${L('讀題', 'Read')} <small>~${Math.round(readMinutes(run, i))}′</small>${k('R')}`, canAct(run, { type: 'read', problem: i }), 'primary')}</div></td>
-    </tr>`;
+    return { ...base, main: btn(`c:read:${i}`, `📖 ${L('讀題', 'Read')} <small>~${Math.round(readMinutes(run, i))}′</small>${k('R')}`, canAct(run, { type: 'read', problem: i }), 'primary') };
   }
   // Stuck is not final: a problem whose open subtasks all failed can still be rethought.
-  const editable = v.status === 'idle' && !v.hacked;
+  const editable = v.status === 'idle' && !v.hacked && !run.over;
   const sel = editable ? selectionFor(s, i, v) : [];
   const shown = v.status === 'wa' && v.pending?.length ? v.pending : sel;
   const cover = closureOf(v, shown);
-  const chips = v.subtasks
+  const chipList = v.subtasks
     .map((sub, j) => {
       const state = [sub.failed && !sub.solved ? 'failed' : '', sub.solved ? 'done' : v.pending?.includes(j) ? 'pend' : sel.includes(j) ? 'sel' : cover.has(j) ? 'covered' : '']
         .filter(Boolean)
@@ -220,8 +231,7 @@ function liveRow(s, i, h) {
       ].filter(Boolean).join(L('；', '; '));
       const mark = !sub.failed || sub.solved ? '' : again || sub.insight > 0 ? insightDots(sub.insight) : '✗';
       return btn(`c:sel:${i}:${j}`, `${sub.points}${mark}`, canPick, `sub ${state}`.trim(), esc(tip));
-    })
-    .join('');
+    });
   let main = '';
   const info = perceivedAttempt(s, i, v.status === 'idle' ? sel : undefined);
   if (info?.kind === 'optimize') {
@@ -244,11 +254,30 @@ function liveRow(s, i, h) {
   const test = btn(`c:test:${i}`, `${L('對拍', 'Stress-test')}${k('T')}`, canAct(run, { type: 'test', problem: i }));
   const hack = btn(`c:hack:${i}`, `${L('唬爛', 'Hack it')}${k('⇧H')}`, canAct(run, { type: 'hack', problem: i }));
   const est = Number.isFinite(v.difficultyEst) ? `≈${Math.round(v.difficultyEst)}` : '?';
-  const cls = rowCls('');
+  return { ...base, chipList, main, test, hack, est, cover, sel };
+}
+
+// The second button is for phones, which have no task list on the side.
+const nameButton = (i, v, { L, tr, esc }) => `<button class="link" data-action="c:open:${i}">${esc(tr(v.name))}</button><button class="detail" data-action="c:open:${i}">${L('詳細資訊', 'Details')}</button>`;
+
+function liveRow(s, i, h) {
+  const { L, esc } = h;
+  const { v, status, scls, isFocus, chipList, main, test, hack, est } = problemParts(s, i, h);
+  const cls = [v.read ? '' : 'unread', isFocus ? 'focus' : ''].filter(Boolean).join(' ');
+  if (!v.read) {
+    return `<tr class="${cls}" data-problem="${i}">
+      <td><strong>${esc(v.label)}</strong></td>
+      <td class="pcell">${nameButton(i, v, h)}<div class="muted small">${L('還沒讀題：子題、難度、類型都不知道', 'Not read yet: subtasks, difficulty and type unknown')}</div></td>
+      <td class="num muted">?</td>
+      <td class="${scls}">${status}</td>
+      <td class="num"><strong>${v.score}</strong></td>
+      <td class="acts"><div class="c-actions">${main}</div></td>
+    </tr>`;
+  }
   return `<tr${cls ? ` class="${cls}"` : ''} data-problem="${i}">
     <td><strong>${esc(v.label)}</strong></td>
-    <td class="pcell">${esc(tr(v.name))}${beliefLine(v, h)}
-      <div class="subs">${chips}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div></td>
+    <td class="pcell">${nameButton(i, v, h)}${beliefLine(v, h)}
+      <div class="subs">${chipList.join('')}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div></td>
     <td class="num">${est}</td>
     <td class="${scls}"${v.stuck ? ` title="${esc(L('目前的子題都卡住了，但還能換個角度再想', 'Every open subtask is stuck for now, but you can still rethink them'))}"` : ''}>${status}</td>
     <td class="num"><strong>${v.score}</strong></td>
@@ -256,14 +285,77 @@ function liveRow(s, i, h) {
   </tr>`;
 }
 
+// One problem, laid out like a judge's task page.
+function problemPage(s, i, h) {
+  const { L, tr, esc } = h;
+  const { v, status, scls, chipList, main, test, hack, est, cover, sel } = problemParts(s, i, h);
+  const paper = `<div class="paper ${v.read ? '' : 'sealed'}" aria-hidden="true">${[92, 78, 85, 40].map((w) => `<i style="width:${w}%"></i>`).join('')}</div>`;
+  const head = `<button class="back" data-action="c:over">‹ ${L('返回總覽', 'Back to overview')}</button><div class="task-head"><h2>${esc(v.label)}. ${esc(tr(v.name))}</h2><span class="${scls}">${status}</span><strong class="task-score">${v.score}</strong></div>`;
+  if (!v.read) {
+    return `<div class="task-page unread-page">${head}${paper}<p class="muted">${L('還沒讀題：子題、難度、類型都不知道。', 'Not read yet: subtasks, difficulty and type unknown.')}</p><div class="c-actions">${main}</div></div>`;
+  }
+  const rows = v.subtasks.map((x, j) => {
+    const also = (x.covers ?? []).filter((k) => k !== j).map((k) => k + 1);
+    const note = x.solved ? L('已通過', 'solved')
+      : v.pending?.includes(j) ? L('待修正', 'needs a fix')
+      : sel.includes(j) ? L('準備寫', 'picked')
+      : cover.has(j) ? L('會一起通過', 'covered')
+      : x.failed ? L('卡住了，可以再想', 'stuck, can rethink') : '';
+    return `<tr><td>${subLabel(j, L)}</td><td>${chipList[j]}</td><td class="muted">${also.length ? L(`包含子題 ${also.join('、')}`, `includes ${also.join(', ')}`) : ''}</td><td>${note}</td></tr>`;
+  }).join('');
+  return `<div class="task-page">${head}${paper}
+    <p>${L('估計難度', 'Estimated difficulty')} <strong>${est}</strong>${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</p>${beliefLine(v, h)}
+    <table class="subtasks"><tr><th>${L('子題', 'Subtask')}</th><th>${L('分數（點選要寫的）', 'Points (click to pick)')}</th><th></th><th></th></tr>${rows}</table>
+    <div class="c-actions">${main}${test}${hack}</div></div>`;
+}
+
+// The judge's task list: always visible, shows only what you know.
+function taskNav(s, h) {
+  const { L, tr, esc } = h;
+  const open = pageOf(s);
+  const items = s.run.problems.map((_, i) => {
+    const v = problemView(s, i);
+    const boxes = v.read ? v.subtasks.map((x) => `<i class="${x.solved ? 'done' : x.failed ? 'failed' : ''}"></i>`).join('') : `<small>${L('未讀', 'unread')}</small>`;
+    return `<button class="task ${open === i ? 'open' : ''} ${focusOf(s) === i ? 'focus' : ''}" data-action="c:open:${i}"><b>${esc(v.label)}</b><span class="t-name">${esc(tr(v.name))}</span><span class="t-score">${v.read ? v.score : ''}</span><span class="t-subs">${boxes}</span></button>`;
+  }).join('');
+  return `<nav class="tasks"><button class="task over ${open === null ? 'open' : ''}" data-action="c:over"><b>≡</b><span class="t-name">${L('總覽', 'Overview')}</span></button>${items}</nav>`;
+}
+
+// The verdict strip right after a submission: 「評測中…」, then the result.
+const SUBMITTED = new Set(['ac', 'wa', 'tle', 'hack']);
+const VERDICTS = new Set([...SUBMITTED, 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
+const lastVerdict = (run) => run.events.findLast((e) => VERDICTS.has(e.kind)) ?? null;
+// The strip is always there, so nothing moves when a verdict comes in. It keeps the
+// latest verdict, and turns into the way out when the time is up.
+function verdictStrip(run, h, next = null) {
+  const { L, tr, esc } = h;
+  const e = lastVerdict(run);
+  const { text, cls } = e ? formatEvent(e, run.problems, L, tr) : { text: '', cls: 'none' };
+  const judged = !!e && SUBMITTED.has(e.kind);
+  return `<div class="verdict ${cls} ${judged ? 'judged' : ''}" role="status">${judged ? `<span class="judging">${L('評測中⋯⋯', 'Judging...')}</span>` : ''}
+    ${next ? `<strong class="time-over">${run.t >= run.duration ? 'TIME OVER!' : L('比賽結束！', 'All done!')}</strong>` : ''}
+    <span class="outcome">${e ? esc(text) : L('還沒有送出任何程式', 'Nothing submitted yet')}</span>
+    ${next ? `<button class="to-results" data-action="c:results">${next} <b>➜</b>${h.kbd ? h.kbd('↵') : ''}</button>` : ''}</div>`;
+}
+
+// When the last action of a day uses up the time, the screen stays as it was with
+// 「TIME OVER!」 until the player asks for the results. The session itself has moved
+// on (and is saved); this keeps the finished day around for display only.
+let over = null; // { s, view }
+export const isTimeOver = (s) => !!over && over.s === s;
+function keepIfOver(s, before) {
+  if (s.days.length > before.days.length) over = { s, view: before };
+}
+
 export function renderContestView(state, h) {
   const s = state.pendingContest;
+  if (isTimeOver(s)) return renderLive({ ...state, pendingContest: over.view }, h, s);
   if (s.awaitingRound) return renderInterim(state, h);
   if (s.dayOver) return renderDayEnd(state, h);
   return s.finished ? renderFinal(state, h) : renderLive(state, h);
 }
 
-function renderLive(state, h) {
+function renderLive(state, h, ended = null) {
   const { L, tr, esc, langButton } = h;
   const kb = (key) => (h.kbd ? h.kbd(key) : '');
   const s = state.pendingContest;
@@ -273,55 +365,68 @@ function renderLive(state, h) {
   const final = left <= FINAL_WINDOW;
   const score = currentScore(s);
   const prev = s.days.map((d, i) => `${roundLabel(def, i, L)}: ${d.run.score}`).join(' · ');
-  const rows = run.problems.map((_, i) => liveRow(s, i, h));
   const unread = run.problems.filter((_, i) => !problemView(s, i).read).length;
+  const open = pageOf(s);
   const log = run.events
     .slice()
     .reverse()
     .map((e) => {
       const { text, cls } = formatEvent(e, run.problems, L, tr);
-      return `<div class="${cls}">${esc(text)}</div>`;
+      const [time, ...rest] = text.split(' ');
+      return `<div class="${cls} ${open !== null && e.problem !== undefined && e.problem !== open ? 'elsewhere' : ''}"><time>${time}</time><span>${esc(rest.join(' '))}</span></div>`;
     })
     .join('');
   const moreDays = s.day + 1 < s.nDays;
-  return `
-    <header class="top">
-      <div>
-        <h1>🏁 ${tr(def)}</h1>
-        <span class="muted">${s.nDays > 1 ? `${roundLabel(def, s.day, L)} / ${s.nDays}` : ''}${prev ? ` · ${prev}` : ''}</span>
-      </div>
-      <div class="row">${langButton()}</div>
-    </header>
-    <div class="panel contest-bar">
-      <div class="clock ${final ? 'final' : ''}">⏱ ${fmtClock(run.t)} <span class="muted">/ ${fmtClock(run.duration)}</span></div>
-      <div>${L('剩餘', 'Left')} <strong>${Math.max(0, Math.round(left))}</strong> ${L('分鐘', 'min')}${final ? ` <span class="bad">${L('（最後 15 分鐘：上傳間隔變長！）', '(final 15 min: longer submission interval!)')}</span>` : ''}</div>
-      <div>${L('目前總分', 'Score')} <strong class="live-score">${score}</strong> / ${s.maxScore}</div>
-      <div>${L('緊張度', 'Nerves')} <span class="bar ${run.me.stress > 70 ? 'warn' : ''}" style="display:inline-block;width:90px"><i style="width:${Math.round(run.me.stress)}%"></i></span> ${Math.round(run.me.stress)}</div>
-    </div>
-    <div class="panel">
-      <table class="problems">
+  const e = lastVerdict(run);
+  const recent = e && run.t - e.t < 1 ? e.kind : null; // the character reacts to a verdict that just came in
+  const mood = recent === 'ac' ? 'ac' : recent === 'wa' || recent === 'tle' ? 'wa' : final ? 'final' : run.me.stress > 70 ? 'worried' : 'calm';
+  const overview = `<table class="problems">
         <tr><th>#</th><th>${L('題目 / 子題', 'Problem / subtasks')}</th><th class="num">${L('估計難度', 'Est. diff.')}</th><th>${L('狀態', 'Status')}</th><th class="num">${L('得分', 'Score')}</th><th></th></tr>
-        ${rows.join('')}
-      </table>
-      <p class="muted small">${L(
-        '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
-        'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
-      )}</p>
-      <p class="muted small">${L(
-        '⌨ 按題號字母選題，R 讀題、數字鍵勾子題、Enter 寫；按 ? 看全部快捷鍵。',
-        '⌨ Press a problem letter to pick it, R to read, digits to tick subtasks, Enter to write; ? lists every shortcut.',
-      )}</p>
-      <div class="row">
+        ${run.problems.map((_, i) => liveRow(s, i, h)).join('')}
+      </table>`;
+  const passed = Math.min(100, (run.t / run.duration) * 100);
+  return `<div class="cms ${final ? 'final-minutes' : ''}">
+    <header class="top cms-top">
+      <div>
+        <h1>${tr(def)}</h1>
+        <span>${s.nDays > 1 ? `${roundLabel(def, s.day, L)} / ${s.nDays}` : ''}${prev ? `　${prev}` : ''}</span>
+      </div>
+      <div class="row"><span>${L('考生', 'Contestant')} <strong>${esc(state.player.name)}</strong></span>${langButton()}</div>
+    </header>
+    <div class="time-bar" role="progressbar" aria-label="${L('已過時間', 'Time used')}" aria-valuenow="${Math.round(passed)}"><i style="width:${passed.toFixed(1)}%"></i><b style="width:${((FINAL_WINDOW / run.duration) * 100).toFixed(1)}%"></b></div>
+    <aside class="cms-side">
+      <div class="side-info">
+      <div class="clock ${final ? 'final' : ''}"><small>${L('剩餘時間', 'Time left')}</small>${fmtClock(Math.max(0, left))}</div>
+      <p class="small ${final ? 'bad' : 'muted'}">${final ? L('最後 15 分鐘：沒有上傳間隔限制', 'Final 15 min: no submission interval') : L(`已過 ${fmtClock(run.t)}，共 ${fmtClock(run.duration)}`, `${fmtClock(run.t)} of ${fmtClock(run.duration)} used`)}</p>
+      <div class="side-line"><span>${L('總分', 'Score')}</span><span><strong class="live-score">${score}</strong> / ${s.maxScore}</span></div>
+      <div class="side-line"><span>${L('緊張度', 'Nerves')}</span><span class="bar ${run.me.stress > 70 ? 'warn' : ''}"><i style="width:${Math.round(run.me.stress)}%"></i></span><span>${Math.round(run.me.stress)}</span></div>
+      </div>
+      ${taskNav(s, h)}
+      <div class="side-acts">
         ${btn('c:read', `📖 ${unread === run.problems.length ? L('先把所有題目讀完', 'Read all problems') : L('讀完剩下的題目', 'Read the rest')} <small>~${Math.round(readMinutes(run))}′</small>${kb('⇧R')}`, canAct(run, { type: 'read' }))}
         ${btn('c:rest', `🧋 ${L('休息、喝飲料', 'Break & a drink')} <small>~8′</small>${kb('⇧B')}`, canAct(run, { type: 'rest' }))}
-        ${btn('c:end', `🏳️ ${moreDays ? (roundGap(def) > 0 ? L('結束這一場', 'End this round') : L('結束今天', 'End this day')) : L('提早交卷', 'End contest early')}`, true)}
-        ${btn('c:auto', `🤖 ${L('自動打完這場', 'Auto-play this contest')}`, true)}
       </div>
-    </div>
-    <div class="panel">
-      <h2>${L('評測紀錄', 'Verdicts')}</h2>
-      <div class="timeline">${log || `<div class="muted">${L('比賽開始！先決定要讀哪一題。', 'The contest begins! Pick a problem to read.')}</div>`}</div>
-    </div>`;
+      <div class="side-acts leave">
+        ${btn('c:end', `${moreDays ? (roundGap(def) > 0 ? L('結束這一場', 'End this round') : L('結束今天', 'End this day')) : L('提早交卷', 'End contest early')}`, !run.over)}
+        ${btn('c:auto', `${L('自動打完這場', 'Auto-play this contest')}`, !run.over)}
+      </div>
+    </aside>
+    <main class="cms-main">
+      ${verdictStrip(run, h, ended && L('查看結果', 'See the results'))}
+      <section class="panel" data-scroll="task">${open === null ? overview : problemPage(s, open, h)}
+        <details class="rules"><summary>${L('怎麼玩', 'How it works')}</summary><p>${L(
+        '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
+        'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
+      )}</p><p class="keys">${L(
+        '按題號字母選題，V 打開單題頁，R 讀題、數字鍵勾子題、Enter 寫；按 ? 看全部快捷鍵。',
+        'Press a problem letter to pick it, V to open its page, R to read, digits to tick subtasks, Enter to write; ? lists every shortcut.',
+      )}</p></details></section>
+      <div class="cms-bottom">
+        <section class="panel"><h2>${L('評測紀錄', 'Submissions')}</h2>
+          <div class="timeline log" data-scroll="log">${log || `<div class="muted empty">${L('比賽開始！先決定要讀哪一題。', 'The contest begins! Pick a problem to read.')}</div>`}</div></section>
+        <div class="hall">${contestScene(s.contestId, { bg: state.player.backgroundId, mood, left: Math.max(0, left) / run.duration })}</div>
+      </div>
+    </main></div>`;
 }
 
 /** The big "差 N 分晉級" line, shared with the game screen. */
@@ -391,21 +496,30 @@ function renderFinal(state, h) {
   const apioNote = def.id === 'apio' && finalPending(state, s.year)
     ? `<p class="review">📋 ${L('按「繼續」公布 TOI 決選結果：APIO 佔第二階段 10%。', 'Press Continue for the TOI final selection: APIO is 10% of stage 2.')}</p>`
     : '';
-  return `
-    <header class="top"><h1>🏁 ${tr(def)} · ${L('成績揭曉', 'Results')}</h1><div class="row">${langButton()}</div></header>
-    <div class="panel final">
-      <div class="final-score"><strong>${r.score}</strong> / ${r.maxScore} · ${rankLabel}<strong>${r.rank}</strong>${L(` / ${r.fieldSize} 名`, ` / ${r.fieldSize}`)}</div>
-      ${gapLine(r, h)}
-      ${r.award ? `<div class="gap good">🏅 ${tr(r.award)}</div>` : ''}
+  const p = state.player;
+  const won = !!(r.award || r.qualified);
+  return `<div class="page">
+    <header class="top"><h1>${tr(def)}　${L('成績揭曉', 'Results')}</h1><div class="row">${langButton()}</div></header>
+    <div class="panel final reveal">
+      <div class="podium">
+        ${won ? picture(r.qualified === 'ioi' ? 'national_team' : 'award', p) : contestScene(def.id, { bg: p.backgroundId, mood: r.gap > 0 ? 'wa' : 'calm', left: 0 })}
+        <div>
+          <div class="final-score step1">${L('總分', 'Score')} <strong>${r.score}</strong> / ${r.maxScore}</div>
+          <div class="final-score step2">${rankLabel}<strong>${r.rank}</strong>${L(` 名（共 ${r.fieldSize} 人）`, ` of ${r.fieldSize}`)}</div>
+          <div class="step3">${r.award ? `<div class="gap good">${tr(r.award)}</div>` : ''}${gapLine(r, h)}
+          <p>${sel ? L('模擬競試最高分', 'Top mock total') : L('最高分', 'Top')} ${r.topScore}，${L('中位數', 'median')} ${r.median}${r.cutoff !== null && !sel ? `，${L('晉級線', 'cutoff')} ${r.cutoff}` : ''}</p>
+          <button class="primary" data-action="c:finish">${L('繼續', 'Continue')}${h.kbd ? h.kbd('↵') : ''}</button></div>
+        </div>
+      </div>
+      <div class="step3">
       ${selectionBlock(sel, h)}
       ${apioNote}
-      <p>${sel ? L('模擬競試最高分', 'Top mock total') : L('最高分', 'Top')} ${r.topScore} · ${L('中位數', 'Median')} ${r.median}${r.cutoff !== null && !sel ? ` · ${L('晉級線', 'Cutoff')} ${r.cutoff}` : ''}</p>
       ${r.review ? `<p class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</p>` : ''}
       ${r.days.map((d, di) => `
         ${r.days.length > 1 ? `<h3>${roundLabel(def, di, L)}</h3>` : ''}
         ${problemTable(d, h, s.days[di]?.detail)}`).join('')}
-      <button class="primary" data-action="c:finish">${L('繼續', 'Continue')} →${h.kbd ? h.kbd('↵') : ''}</button>
-    </div>`;
+      </div>
+    </div></div>`;
 }
 
 /**
@@ -442,8 +556,8 @@ function renderInterim(state, h) {
   const st = roundStanding(s, def);
   const d = s.days[s.days.length - 1];
   const n = s.dayGap;
-  return `
-    <header class="top"><h1>🏁 ${tr(def)} · ${L(`第 ${st.round} 場結束`, `Round ${st.round} done`)}</h1><div class="row">${langButton()}</div></header>
+  return `<div class="page">
+    <header class="top"><h1>${tr(def)}　${L(`第 ${st.round} 場結束`, `Round ${st.round} done`)}</h1><div class="row">${langButton()}</div></header>
     <div class="panel final interim">
       <div class="final-score">${L('這一場', 'This round')} <strong>${st.roundScore}</strong> · ${L('累計', 'Total')} <strong>${st.total}</strong> / ${st.maxSoFar}</div>
       <div class="gap">${L(`暫列第 ${st.rank} / ${st.fieldSize} 名左右`, `Roughly rank ${st.rank} / ${st.fieldSize} so far`)}</div>
@@ -464,8 +578,8 @@ function renderInterim(state, h) {
           )}</p>
       <h3>${roundLabel(def, st.round - 1, L)}</h3>
       ${problemTable(d, h, d.detail)}
-      <button class="primary" data-action="c:finish">${L('繼續', 'Continue')} →${h.kbd ? h.kbd('↵') : ''}</button>
-    </div>`;
+      <button class="primary" data-action="c:finish">${L('繼續', 'Continue')}${h.kbd ? h.kbd('↵') : ''}</button>
+    </div></div>`;
 }
 
 // A day of a same-week multi-day contest (APIO, IOI…) just ended: that day's
@@ -480,8 +594,8 @@ function renderDayEnd(state, h) {
   const total = s.days.reduce((a, x) => a + x.run.score, 0);
   const maxSoFar = 100 * s.problemsByDay.slice(0, k).reduce((a, ps) => a + ps.length, 0);
   const prev = k > 1 ? s.days.map((x, i) => `${roundLabel(def, i, L)}: ${x.run.score}`).join(' · ') : '';
-  return `
-    <header class="top"><h1>🏁 ${tr(def)} · ${L(`${roundLabel(def, k - 1, L)} 結束`, `${roundLabel(def, k - 1, L)} done`)}</h1><div class="row">${langButton()}</div></header>
+  return `<div class="page">
+    <header class="top"><h1>${tr(def)}　${L(`${roundLabel(def, k - 1, L)} 結束`, `${roundLabel(def, k - 1, L)} done`)}</h1><div class="row">${langButton()}</div></header>
     <div class="panel final interim day-end">
       <div class="final-score">${L('今天', 'Today')} <strong>${d.run.score}</strong> · ${L('累計', 'Total')} <strong>${total}</strong> / ${maxSoFar}</div>
       ${prev ? `<p class="muted">${prev}</p>` : ''}
@@ -491,8 +605,8 @@ function renderDayEnd(state, h) {
       )}</p>
       <h3>${roundLabel(def, k - 1, L)}</h3>
       ${problemTable(d, h, d.detail)}
-      <button class="primary" data-action="c:nextday">${L('下一天', 'Next day')} →${h.kbd ? h.kbd('↵') : ''}</button>
-    </div>`;
+      <button class="primary" data-action="c:nextday">${L('下一天', 'Next day')}${h.kbd ? h.kbd('↵') : ''}</button>
+    </div></div>`;
 }
 
 /** Handle a data-action starting with "c:". Returns true if it was a contest action. */
@@ -501,7 +615,11 @@ export function handleContestClick(state, action, L = (zh) => zh) {
   const s = state.pendingContest;
   const [, type, a, b] = action.split(':');
   const i = a === undefined ? undefined : Number(a);
-  if (type === 'auto') autoPlayPendingContest(state);
+  if (isTimeOver(s) && !['open', 'over', 'results'].includes(type)) return true; // the day is over: look, don't touch
+  const before = { ...s, days: [...s.days] };
+  if (type === 'results') over = null;
+  else if (type === 'auto') autoPlayPendingContest(state);
+  else if (type === 'over') page = null;
   else if (type === 'nextday') {
     if (s.dayOver) nextContestDay(state);
   }
@@ -509,8 +627,13 @@ export function handleContestClick(state, action, L = (zh) => zh) {
   else if (type === 'end') {
     if (typeof confirm === 'function' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return true;
     contestAction(state, { type: 'end' });
-  } else if (!s.run) return true;
-  else if (type === 'sel') toggleSelection(s, i, Number(b));
+  } else if (!s.run && !isTimeOver(s)) return true;
+  else if (type === 'open') {
+    const shown = isTimeOver(s) ? over.view : s;
+    if (!shown.run.problems[i]) return true;
+    focusProblem(shown, i);
+    page = dayKey(shown);
+  } else if (type === 'sel') toggleSelection(s, i, Number(b));
   else if (type === 'read') contestAction(state, i === undefined ? { type: 'read' } : { type: 'read', problem: i });
   else if (type === 'attempt') {
     const v = problemView(s, i);
@@ -519,5 +642,6 @@ export function handleContestClick(state, action, L = (zh) => zh) {
     contestAction(state, subtasks ? { type, problem: i, subtasks } : { type, problem: i });
     selections.delete(key);
   } else contestAction(state, { type, problem: i });
+  if (type !== 'end' && type !== 'auto' && type !== 'finish') keepIfOver(s, before);
   return true;
 }

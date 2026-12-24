@@ -2,13 +2,12 @@
 // every other contest module builds on (no randomness here).
 // Everything is exported for the other contest/ modules; the public API is
 // only what ../contestSession.js re-exports (SUBMIT_GAP, FINAL_WINDOW,
-// FINAL_GAP, INSIGHT_*, FRESH_*, readMinutes, freshEyes, retryBonus).
+// INSIGHT_*, FRESH_*, readMinutes, freshEyes, retryBonus).
 import { clamp } from '../util.js';
 
 // ---------- tuning ----------
 export const SUBMIT_GAP = 3; // minutes between submissions
-export const FINAL_WINDOW = 15; // the last N minutes of a day…
-export const FINAL_GAP = 10; // …use this longer submission interval
+export const FINAL_WINDOW = 15; // no submission interval in the last N minutes of a day
 export const NOISE_READ = 5; // sd of the difficulty estimate right after reading; shrinks with work
 export const TLE_SHARE = 0.3; // share of "bugs" on non-brute subtasks that are TLE/MLE instead of WA
 export const TESTED_BUG_FACTOR = 0.2; // 對拍 cuts the WA chance of the next submission to 20%

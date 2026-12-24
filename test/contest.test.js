@@ -15,10 +15,10 @@ import {
   cutoffGap,
   newRun,
   actRun,
-  FINAL_GAP,
 } from '../src/core/contestSession.js';
 import { newGame, advanceWeek, contestAction, autoPlayPendingContest, finishPendingContest } from '../src/core/game.js';
 import { autoPlan } from '../src/core/autoplay.js';
+import { formatEvent } from '../src/core/history.js';
 import { CONTESTS } from '../src/data/contests.js';
 import { HOOKS } from '../src/data/hooks.js';
 
@@ -159,27 +159,42 @@ test('stress-testing lowers the WA rate; TLE is fixed by optimizing', () => {
   assert.ok(tle > 0 && fixed > tle * 0.8, `tle=${tle} fixed=${fixed}`);
 });
 
-test('a rushed submission in the last minutes can be blocked', () => {
+test('submissions need a gap, except in the last minutes', () => {
+  // A finished fix is handed in right after another submission made at `last`.
+  const resubmit = (t, last) => {
+    const rng = createRng(2);
+    const run = newRun({ ...strongPlayer(), form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
+    run.t = t;
+    run.progress[0].read = true;
+    run.progress[0].failed[0] = true; // stuck once, so a hack is allowed
+    run.lastSubmit = last;
+    actRun(run, { type: 'hack', problem: 0 }, rng); // 15 minutes, or whatever is left
+    assert.ok(!run.events.some((e) => e.kind === 'blocked'));
+    assert.ok(run.events.some((e) => e.kind === 'hack'), 'it was submitted');
+    return { wait: run.events.find((e) => e.kind === 'wait')?.minutes ?? 0, at: run.lastSubmit };
+  };
+  assert.deepEqual(resubmit(40, 54), { wait: 2, at: 57 }); // done at 55, one minute after the last one
+  assert.deepEqual(resubmit(69, 83.5), { wait: 1, at: 85 }); // the limit is lifted at 85
+  assert.deepEqual(resubmit(75, 89), { wait: 0, at: 90 });
+  assert.deepEqual(resubmit(90, 99), { wait: 0, at: 100 }); // even in the very last minute
+});
+
+test('running out of time on a break is not unfinished work', () => {
   const rng = createRng(2);
-  const p = strongPlayer();
-  const run = newRun({ ...p, form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
-  run.t = 95;
-  run.lastSubmit = 94;
-  run.progress[0].read = true;
-  run.progress[0].status = 'wa';
-  run.progress[0].pending = [0];
-  run.me.debug = 120; // fix takes 8 minutes → overtime anyway
-  actRun(run, { type: 'attempt', problem: 0 }, rng);
-  assert.ok(run.over);
-  // A short action right after a submission in the final window has to wait or is blocked.
-  const run2 = newRun({ ...p, form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
-  run2.t = 90;
-  run2.lastSubmit = 89;
-  run2.progress[0].read = true;
-  run2.progress[0].failed[0] = true;
-  actRun(run2, { type: 'hack', problem: 0 }, rng); // 10 minutes of hacking, then submit at t=100
-  assert.ok(run2.events.some((e) => e.kind === 'hack' || e.kind === 'blocked' || e.kind === 'wait'));
-  assert.ok(FINAL_GAP > 3);
+  const last = (solved, action) => {
+    const run = newRun({ ...strongPlayer(), form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
+    run.t = 99;
+    for (const st of run.progress) {
+      st.read = true;
+      st.solved = st.solved.map(() => solved);
+    }
+    actRun(run, action, rng);
+    assert.ok(run.over);
+    return formatEvent(run.events.at(-1), run.problems, (zh) => zh, (o) => o.zh).text;
+  };
+  assert.equal(last(true, { type: 'rest' }), '01:40 🎉 時間到，全部寫完了！');
+  assert.equal(last(false, { type: 'rest' }), '01:40 ⌛ 時間到了');
+  assert.match(last(false, { type: 'test', problem: 0 }), /⌛ A 時間到了，沒寫完/);
 });
 
 test('hacking a stuck problem gives a few partial points at most', () => {

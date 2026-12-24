@@ -25,6 +25,7 @@ import {
   recordPractice,
 } from '../selection.js';
 import { endGame } from './end.js';
+import { sayInto } from './messages.js';
 import { isEligible, isLaterRoundSlot } from './schedule.js';
 import { announceFinal, finalizeWithSelection, fmt1 } from './selection.js';
 
@@ -179,7 +180,7 @@ export function finishPendingContest(state) {
   const info = weekInfo(s.week);
   const entry = state.log.find((w) => w.week === s.week);
   const messages = entry ? entry.messages : [];
-  const say = (zh, en, tone = 'info') => messages.push({ zh, en, tone });
+  const say = sayInto(messages);
   const ctx = { rng: state.rng, focus: s.focus, say, state };
   state.pendingContest = null;
   if (s.awaitingRound) {
@@ -266,13 +267,13 @@ function applyContestResult(state, def, r, info, ctx, week = state.week, startWe
   if (r.award) {
     p.awards.push({ contestId: def.id, year: info.year, tier: r.award.tier, zh: r.award.zh, en: r.award.en });
     p.motivation += 10;
-    ctx.say(`🏅 獲得 ${r.award.zh}！`, `🏅 You won: ${r.award.en}!`, 'good');
+    ctx.say(`🏅 獲得 ${r.award.zh}！`, `🏅 You won: ${r.award.en}!`, 'good', 'award');
   }
   if (r.qualified) {
     addQual(p, r.qualified, info.year);
     p.motivation += 10;
     const next = CONTESTS[r.qualified];
-    ctx.say(`🎉 晉級！取得「${next.zh}」資格。`, `🎉 Advanced! You qualified for ${next.en}.`, 'good');
+    ctx.say(`🎉 晉級！取得「${next.zh}」資格。`, `🎉 Advanced! You qualified for ${next.en}.`, 'good', r.qualified === 'ioi' ? 'national_team' : 'qualify');
   }
   if (sel?.stage === 'prelim' && !r.qualified) {
     p.motivation -= 6;

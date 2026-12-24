@@ -7,7 +7,6 @@ import { bugChance } from './model.js';
 import {
   SUBMIT_GAP,
   FINAL_WINDOW,
-  FINAL_GAP,
   TLE_SHARE,
   TESTED_BUG_FACTOR,
   HACK_MINUTES,
@@ -74,7 +73,7 @@ function spend(run, minutes, what) {
   minutes += fireDue(run, run.t + minutes);
   if (run.t + minutes > run.duration) {
     run.t = run.duration;
-    log(run, 'timeout', what);
+    log(run, 'timeout', run.progress.every(isDone) ? { full: true } : what);
     run.over = true;
     return false;
   }
@@ -88,23 +87,18 @@ function passTime(run, minutes) {
   run.t = Math.min(run.duration, run.t + minutes);
 }
 
-// Submission gate: in the final window, submissions need a longer gap.
+// Submission gate: submissions need a gap between them, except in the final
+// window, where the limit is lifted (so a wait never runs past the window's start).
 function submit(run, what) {
-  const gap = run.t > run.duration - FINAL_WINDOW ? FINAL_GAP : SUBMIT_GAP;
-  if (run.lastSubmit !== null && run.t - run.lastSubmit < gap) {
-    let wait = run.lastSubmit + gap - run.t;
-    wait += fireDue(run, run.t + wait);
-    if (run.t + wait > run.duration) {
-      run.t = run.duration;
-      log(run, 'blocked', what);
-      run.over = true;
-      return false;
+  const free = run.duration - FINAL_WINDOW;
+  if (run.lastSubmit !== null && run.t < free) {
+    const wait = Math.min(run.lastSubmit + SUBMIT_GAP, free) - run.t;
+    if (wait > 0) {
+      passTime(run, wait);
+      log(run, 'wait', { ...what, minutes: Math.max(1, Math.round(wait)) });
     }
-    run.t += wait;
-    log(run, 'wait', { ...what, minutes: Math.round(wait) });
   }
   run.lastSubmit = run.t;
-  return true;
 }
 
 // ---------- what can be done right now ----------
@@ -171,7 +165,7 @@ export function actRun(run, action, rng) {
       }
       if (!spend(run, info.minutes, what)) break;
       observe(run, i, OBS.attempt, rng);
-      if (!submit(run, what)) break;
+      submit(run, what);
       judge(run, i, info, rng);
       break;
     }
@@ -195,7 +189,7 @@ export function actRun(run, action, rng) {
       st.pending = null;
       refreshStuck(st);
       if (!spend(run, Math.min(HACK_MINUTES, remaining(run)), what)) break;
-      if (!submit(run, what)) break;
+      submit(run, what);
       observe(run, i, OBS.hack, rng);
       const left = 100 - st.score;
       const u = nextFloat(rng);
@@ -284,7 +278,8 @@ function fix(run, i, kind, rng) {
     log(run, kind === 'debug' ? 'debugfail' : 'optfail', what);
     return;
   }
-  if (submit(run, what)) accept(run, i, P, rng);
+  submit(run, what);
+  accept(run, i, P, rng);
 }
 
 // A correct idea, submitted: AC, WA (a real CP sin) or TLE/MLE (too slow).

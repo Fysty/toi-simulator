@@ -107,7 +107,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   before attempting), choosing singles or the full-solution set by
   `P(solve) × gain / minutes`.
 * Contest-day events have a time (`at` in contestDayEvents.js): 「不存在的
-  bug」 and bad test data happen mid-contest, the upload-interval mishap near
+  bug」 and bad test data happen mid-contest, the jammed judge queue near
   the end, and travel mishaps before the start.
 * **TOI selection** (official 遴選作業要點, revised 2026-11-13; user's notes:
   「二階沒算一階成績，要加權」): the 一階 camp is a persistent cohort of 29
@@ -272,7 +272,7 @@ and patterns only; every in-game character stays fictional.**
 | "先拿部份分再去想滿分解", "不要在一題燒太久" | Subtask-first is *the* strategy. The interactive contest mode should make "chase the full solution" tempting and usually wrong. |
 | Picking the problem you think is easier, then going back to the harder one anyway; starting from pD/pE instead of pA | A "read all problems" action in contest mode; misjudging difficulty as a stress effect |
 | Left debug output in; submitted the wrong file; forgot `greater<>()`; n = 1 edge case; reused the subtask-2 idea on subtask 3 and blew the query limit; MLE on a segment tree; the brute force itself was wrong (caught by 對拍) | Implemented as `src/data/bugs.js` WA reasons. Future work: a "stress-test" (對拍) action that costs time and lowers the bug chance |
-| An upload-interval limit blocking a last-minute fix | Last-15-minutes tension event |
+| An upload-interval limit blocking a last-minute fix | Submissions need a 3-minute gap, but the limit is lifted for the last 15 minutes, as in the real contests |
 | Missing the cutoff by a few points ("就差這麼一點點", 8 points short of 二階) | The ranking screen should show the gap to the cutoff prominently. That moment *is* the drama. |
 | Spending the first days alone in the hotel room before finding the camp lounge (交誼廳); 桌遊, 狼人殺, 日麻 at night, anime on the big screen; "這兩個禮拜，絕對是我高中三年最難忘的回憶" | Camp as a social mini-arc: friendships formed at camp give motivation and stress relief |
 | Camp routine: 聽課/寫題/virtual OI → 午餐 → 聽課 → 晚餐 → 耍廢. Hotel near 台北車站 / 師大, shuttle bus | Camp weeks could be a special scene with their own activity set |

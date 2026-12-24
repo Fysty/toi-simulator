@@ -55,6 +55,7 @@ function campSocial(state, r, def, info, ctx) {
           ['你被拉進一場狼人殺，第一晚就被刀。但你笑得比這幾天加起來都多。', 'You get pulled into a werewolf game and die on night one, but you laugh more than in all the days before.'],
         ],
         'good',
+        'lounge',
       );
     }
   }
@@ -93,6 +94,7 @@ export function selectionCut(state, info, ctx) {
     '名單公布，你沒有在上面。回程的接駁車上，你一個人靠著窗哭了。',
     'The list is out and your name is not on it. On the shuttle bus back, you cry alone against the window.',
     'bad',
+    'cut',
   );
   if (info.grade < 12) {
     ctx.say('「明年再來。」你在心裡對自己說。', '"Next year," you tell yourself.', 'muted');
@@ -100,9 +102,9 @@ export function selectionCut(state, info, ctx) {
 }
 
 // Say one { zh, en } pair picked at random from a pool.
-function sayPick(ctx, pairs, tone) {
+function sayPick(ctx, pairs, tone, art) {
   const [zh, en] = pick(ctx.rng, pairs);
-  ctx.say(zh, en, tone);
+  ctx.say(zh, en, tone, art);
 }
 
 // --- IOICamp: lectures and team contests --------------------------------------
@@ -151,6 +153,7 @@ function comebackBoost(state, info, ctx) {
     '新學年開始了。你想起回程接駁車上的那一天，打開了題單。很多國手都是到高三才選上的。',
     'A new school year. You remember that shuttle bus ride and open your problem list. Plenty of national team members only made it in grade 12.',
     'good',
+    'comeback',
   );
 }
 
