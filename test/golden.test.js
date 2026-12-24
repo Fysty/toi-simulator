@@ -1,6 +1,6 @@
 // Golden replay: fixed seeds played through whole games must produce exactly
 // the same final state (every number, message and rng draw). This is the
-// safety net for behaviour-preserving refactors (docs/REFACTOR.md).
+// safety net for behaviour-preserving refactors.
 //
 // When a change is MEANT to alter behaviour, regenerate the hashes:
 //   GOLDEN_UPDATE=1 node --test test/golden.test.js
