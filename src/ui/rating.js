@@ -20,15 +20,44 @@ export const titleOf = (r) => TITLES[titleIndex(r)];
 /** Best title index in a list of history points; -1 when empty. */
 export const bestTitle = (hist) => (hist.length ? titleIndex(Math.max(...hist.map((x) => x.rating))) : -1);
 
+/**
+ * Cut a rating line where it crosses a title's threshold: [{ title, pts: [[i, rating], ...] }],
+ * i being the (fractional) contest number. Each run ends where the next one starts.
+ */
+export function titleRuns(ratings) {
+  const runs = [];
+  const add = (title, p) => {
+    if (runs.at(-1)?.title !== title) runs.push({ title, pts: runs.length ? [runs.at(-1).pts.at(-1)] : [] });
+    runs.at(-1).pts.push(p);
+  };
+  for (let i = 1; i < ratings.length; i++) {
+    const [a, b] = [ratings[i - 1], ratings[i]];
+    const cuts = TITLES.map((t) => t.min).filter((m) => m > Math.min(a, b) && m < Math.max(a, b));
+    if (b < a) cuts.reverse();
+    let from = a;
+    if (i === 1) runs.push({ title: titleIndex((a + (cuts[0] ?? b)) / 2), pts: [[0, a]] });
+    for (const to of [...cuts, b]) {
+      add(titleIndex((from + to) / 2), [i - 1 + (a === b ? 1 : (to - a) / (b - a)), to]);
+      from = to;
+    }
+  }
+  return runs;
+}
+
+/** The small graph on the main screen: the last 24 contests, each stretch in its title's colour. */
 export function sparkline(hist) {
-  const pts = hist.slice(-24);
-  if (pts.length < 2) return '';
-  const lo = Math.min(...pts.map((x) => x.rating));
-  const hi = Math.max(...pts.map((x) => x.rating));
-  const X = (i) => 2 + (i / (pts.length - 1)) * 116;
-  const Y = (r) => 24 - ((r - lo) / Math.max(40, hi - lo)) * 20;
-  const last = pts.at(-1);
-  return `<svg class="rating-spark" viewBox="0 0 122 28" aria-hidden="true"><polyline points="${pts.map((x, i) => `${X(i).toFixed(1)},${Y(x.rating).toFixed(1)}`).join(' ')}"/><circle cx="${X(pts.length - 1)}" cy="${Y(last.rating).toFixed(1)}" r="3"/></svg>`;
+  const vals = hist.slice(-24).map((x) => x.rating);
+  if (vals.length < 2) return '';
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const X = (i) => (4 + (i / (vals.length - 1)) * 112).toFixed(2);
+  const Y = (r) => (36 - ((r - lo) / Math.max(40, hi - lo)) * 32).toFixed(2);
+  const lines = titleRuns(vals)
+    .map(({ title, pts }) => `<polyline class="${TITLES[title].cls}" points="${pts.map(([i, r]) => `${X(i)},${Y(r)}`).join(' ')}"/>`)
+    .join('');
+  // Stretched to the box; the end dot is a zero-length line, so it stays round.
+  const end = `${X(vals.length - 1)} ${Y(vals.at(-1))}`;
+  return `<svg class="rating-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">${lines}<path class="${titleOf(vals.at(-1)).cls}" d="M${end}L${end}"/></svg>`;
 }
 
 export function ratingChart(hist, { L }) {

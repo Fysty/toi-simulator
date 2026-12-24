@@ -14,7 +14,7 @@ import { shownStats } from '../src/ui/stats.js';
 import { statsSnapshot } from '../src/core/history.js';
 import { ICONS, PALETTE, artIcon, icon } from '../src/ui/pixel/icons.js';
 import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.js';
-import { titleOf, titleIndex, ratingChart, sparkline } from '../src/ui/rating.js';
+import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.js';
 
 const WEEKS = Array.from({ length: TOTAL_WEEKS }, (_, w) => w);
 const overlap = (a, b) => a.day === b.day && a.from < b.to && b.from < a.to;
@@ -126,4 +126,14 @@ test('stat changes: nothing moved shows 0, and skills never seem to drop', () =>
       assert.equal(Math.round(now.skills[id]) - Math.round(before.skills[id]), x);
     }
   }
+});
+
+test('the rating line changes colour exactly where it crosses a threshold', () => {
+  const runs = titleRuns([1100, 1300, 1300, 1500, 1150]);
+  assert.deepEqual(runs.map((r) => TITLES[r.title].name), ['Newbie', 'Pupil', 'Specialist', 'Pupil', 'Newbie']);
+  assert.deepEqual(runs[0].pts, [[0, 1100], [0.5, 1200]]);
+  for (let i = 1; i < runs.length; i++) assert.deepEqual(runs[i].pts[0], runs[i - 1].pts.at(-1), 'no gap in the line');
+  for (const { title, pts } of runs) for (const [, r] of pts) assert.ok(r >= TITLES[title].min && r <= TITLES[title + 1].min);
+  assert.deepEqual(titleRuns([1200, 1300, 1200, 1100]).map((r) => TITLES[r.title].name), ['Pupil', 'Newbie']);
+  assert.equal(titleRuns([1500, 1500]).length, 1);
 });
