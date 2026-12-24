@@ -1,0 +1,147 @@
+/* ---------- interactive contest ---------- */
+.live-score { font-size: 1.25rem; color: var(--contest); }
+table.problems td { vertical-align: middle; }
+.subs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; align-items: center; }
+button.sub { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2em; text-align: center; font-size: 0.78rem; padding: 1px 5px; border: 2px solid var(--line); box-shadow: none; font-variant-numeric: tabular-nums; line-height: 1.4; }
+button.sub:disabled { opacity: 1; }
+button.sub.done { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* Stuck last time, but can be rethought: dashed red, dots = accumulated insight. */
+button.sub.failed { color: var(--bad); border-color: var(--bad); border-style: dashed; }
+button.sub.sel { background: var(--mark); border-color: #26343b; color: #26343b; font-weight: 700; }
+button.sub.failed.sel { border-style: dashed; }
+button.sub .ins { font-style: normal; font-size: 0.7em; letter-spacing: -1px; margin-left: 2px; vertical-align: 0.15em; }
+button.sub.covered { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 22%, transparent); }
+button.sub.pend { border-color: var(--contest); box-shadow: 0 0 0 1px var(--contest) inset; }
+.beliefs { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin-top: 2px; }
+.beliefs .guess { display: inline-flex; align-items: center; white-space: nowrap; color: var(--muted); }
+.beliefs .gbar { display: inline-block; flex: none; width: 28px; height: 5px; background: var(--bar); overflow: hidden; margin-right: 3px; }
+.beliefs .gbar > i { display: block; height: 100%; background: var(--contest); }
+table.problems tr.unread td { color: var(--muted); }
+table.problems tr.unread td strong { color: var(--ink); }
+.guess-vs { font-size: 0.78rem; }
+/* Keep the <td> a table cell (its border is the row line); flex lives on an inner div. */
+td.acts { text-align: right; }
+.c-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.c-actions button, .row button { font-size: 0.85rem; }
+.c-actions button.primary { padding: 6px 10px; }
+button small { opacity: 0.8; font-weight: 400; }
+.timeline > div { padding: 1px 0; }
+.final .final-score { font-size: 1.4rem; margin-bottom: 6px; }
+.interim .gap { font-size: 1.4rem; }
+@media (max-width: 800px) {
+  .c-actions { justify-content: flex-start; }
+}
+/* Narrow screens: each problem becomes a small card (label, name + chips, score; actions below). */
+@media (max-width: 640px) {
+  table.problems, table.problems tbody { display: block; }
+  table.problems tr:first-child { display: none; }
+  table.problems tr { display: grid; grid-template-columns: 2em 1fr auto auto; gap: 2px 6px; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  table.problems td { border: 0; padding: 0 2px; align-self: center; }
+  table.problems td:nth-child(3) { display: none; }
+  table.problems td.acts { grid-column: 1 / -1; }
+}
+
+table.problems tr.focus > td { background: color-mix(in srgb, var(--contest) 12%, transparent); }
+table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) inset; }
+
+/* ---------- the judge ---------- */
+.cms { display: grid; grid-template: auto auto 1fr / 264px minmax(0, 1fr); min-height: 100vh; }
+.cms .cms-top { grid-column: 1 / -1; margin: 0; padding: 6px 14px; background: #1f2d3d; color: #f3f6f4; border-bottom: 2px solid var(--edge); }
+/* Time used so far; the hatched end is the last 15 minutes. */
+.time-bar { grid-column: 1 / -1; position: relative; height: 14px; background: var(--bar); border-bottom: 2px solid var(--edge); }
+.time-bar i { display: block; height: 100%; background: var(--contest); }
+.anim .time-bar i { transition: width 0.4s steps(8); }
+.time-bar b { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(135deg, var(--bad) 0 4px, transparent 4px 8px); opacity: 0.6; }
+.final-minutes .time-bar i { background: var(--bad); }
+.cms-top h1 { font-size: 1.15rem; margin: 0; }
+.cms-top button { background: #33465a; color: inherit; }
+.cms-side { padding: 10px 12px; background: var(--shade); border-right: 2px solid var(--edge); display: flex; flex-direction: column; gap: 6px; }
+.clock { font-size: 2.1rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.clock small { display: block; font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+.clock.final { color: var(--bad); }
+.anim .clock.final { animation: tick 1s steps(2, jump-none) infinite; }
+@keyframes tick { to { opacity: 0.5; } }
+.cms-side p { margin: 0; }
+.side-line { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.side-line > :first-child { width: 4em; }
+.side-line .bar { flex: 1; }
+.tasks { display: flex; flex-direction: column; margin: 4px 0; border: 2px solid var(--edge); }
+.task { display: grid; grid-template-columns: 1.2em 1fr auto; gap: 0 6px; align-items: center; width: 100%; padding: 3px 8px; border: 0; border-bottom: 1px solid var(--line); box-shadow: none; text-align: left; font-size: 0.86rem; }
+.task:last-child { border-bottom: 0; }
+.task:active:not(:disabled) { transform: none; }
+.t-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.t-subs { grid-column: 2 / -1; display: flex; gap: 3px; min-height: 9px; align-items: center; }
+.t-subs small { font-size: 0.7rem; line-height: 1; color: var(--muted); }
+.t-subs i { width: 9px; height: 9px; border: 2px solid var(--muted); }
+.t-subs i.done { background: var(--accent); border-color: var(--accent); }
+.t-subs i.failed { border-color: var(--bad); border-style: dotted; }
+.task.over .t-subs { display: none; }
+.task.focus { box-shadow: 4px 0 0 var(--contest) inset; }
+.task.open { background: var(--mark); color: #26343b; }
+.task.open .t-subs i { border-color: #26343b; }
+.task.open .t-subs small { color: inherit; }
+.side-acts { display: grid; gap: 6px; }
+.side-acts button { font-size: 0.82rem; padding: 3px 8px; }
+.cms-main { padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cms-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.hall { border: 2px solid var(--edge); }
+.final-minutes .cms-main { background: color-mix(in srgb, var(--bad) 9%, transparent); }
+.log { max-height: 128px; overflow: auto; }
+.log > div { display: grid; grid-template-columns: 4em 1fr; border-bottom: 1px solid var(--line); padding: 2px 4px; }
+.log time { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.log > .good { background: color-mix(in srgb, var(--good) 13%, transparent); }
+.log > .bad { background: color-mix(in srgb, var(--bad) 11%, transparent); }
+.log > .elsewhere { opacity: 0.5; }
+.rules { margin-top: 8px; font-size: 0.82rem; color: var(--muted); }
+.rules summary { cursor: pointer; }
+.rules p { max-width: 75ch; margin: 6px 0; }
+
+.task-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--edge); margin-bottom: 8px; }
+.task-head h2 { font-size: 1.3rem; }
+.task-score { margin-left: auto; font-size: 1.4rem; }
+.task-page > p { margin: 6px 0; }
+.task-page .c-actions { justify-content: flex-start; margin-top: 10px; }
+.subtasks { max-width: 640px; margin-top: 8px; }
+/* The statement is never readable: just enough to feel like a problem. */
+.paper { padding: 4px 0; max-width: 560px; }
+.paper i { display: block; height: 6px; margin: 6px 0; background: var(--line); }
+.paper.sealed i { background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px); }
+
+.verdict { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; flex: none; padding: 0 12px; font-weight: 700; border: 2px solid var(--edge); background: var(--panel); }
+.verdict.good { background: var(--accent); color: var(--accent-ink); }
+.verdict.bad { background: var(--bad); color: var(--panel); }
+.verdict.none, .verdict.muted { font-weight: 400; }
+.verdict .outcome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verdict .time-over { flex: none; font-size: 1.5rem; letter-spacing: 0.04em; }
+.verdict .to-results { flex: none; margin-left: auto; background: var(--mark); color: #26343b; font-weight: 700; }
+.to-results b { display: inline-block; }
+.anim .to-results b { animation: nudge 0.8s steps(2, jump-none) infinite alternate; }
+@keyframes nudge { to { transform: translateX(6px); } }
+.verdict .judging { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; background: var(--shade); color: var(--ink); opacity: 0; pointer-events: none; }
+.fresh .verdict .judging { animation: judging 0.6s steps(1) both; }
+@keyframes judging { from { opacity: 1; } to { opacity: 0; } }
+/* While 「評測中」 shows, the result is held back everywhere else too. */
+.fresh .cms:has(.judged) :is(.log > div:first-child, .live-score, .hall) { animation: hold 0.6s steps(1) both; }
+@keyframes hold { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- results ---------- */
+.podium { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 20px; align-items: center; margin-bottom: 12px; }
+.podium svg.scene { border: 2px solid var(--edge); }
+.final-score strong { font-size: 1.5em; font-variant-numeric: tabular-nums; }
+.fresh .reveal .step1 { animation: hold 0.3s steps(1) both; }
+.fresh .reveal .step2 { animation: hold 0.9s steps(1) both; }
+.fresh .reveal .step3 { animation: hold 1.6s steps(1) both; }
+.fresh .reveal svg.scene { animation: hold 1.6s steps(1) both; }
+
+@media (max-width: 1100px) { .cms-bottom { grid-template-columns: 1fr; } .hall { display: none; } }
+@media (max-width: 800px) {
+  .cms { display: block; }
+  .cms-side { border-right: 0; border-bottom: 2px solid var(--edge); }
+  .tasks { flex-direction: row; overflow-x: auto; }
+  .task { width: auto; flex: none; border-bottom: 0; border-right: 1px solid var(--line); }
+  .task .t-name { display: none; }
+  .task.over .t-name { display: block; }
+  .side-acts { grid-template-columns: 1fr 1fr; }
+  .podium { grid-template-columns: 1fr; }
+}

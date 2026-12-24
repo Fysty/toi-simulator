@@ -33,13 +33,13 @@ export const ICONS = {
   calendar: ['..k......k..', 'kkkkkkkkkkkk', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwEwEwEwEwwk', 'kwwwwwwwwwwk', 'kwEwrwEwEwwk', 'kwwwwwwwwwwk', 'kwEwEwEwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk'],
 };
 
-/** Which icon goes with a message's `art` id (see say() in core/game.js). */
+/** Which icon goes with a message's `art` id (see say() in core/game/messages.js). */
 const ART_ICON = {
   exam: 'exam', mock_exam_clash: 'exam', science_credit: 'exam', apcs: 'judge', gsat: 'exam', vim: 'judge', april_fools: 'judge',
   award: 'medal', qualify: 'contest', national_team: 'flag', cut: 'sad', comeback: 'bulb', burnout: 'rest', tired: 'rest',
   typhoon: 'weather', earthquake: 'weather', bubble_tea: 'tea', night_market: 'tea', epiphany: 'bulb', stresstest_epiphany: 'bulb',
   parents: 'chat', hacked: 'stresstest', senpai_notes: 'book', senpai_admission: 'chat', discord_night: 'chat', pc_broken: 'stresstest',
-  training_invite: 'training', teacher_regional: 'chat', lunar_new_year: 'envelope', lounge: 'club',
+  training_invite: 'training', teacher_regional: 'chat', lunar_new_year: 'envelope', lounge: 'club', toi_final: 'exam',
 };
 export const artIcon = (art) => ART_ICON[art] ?? null;
 

@@ -28,7 +28,7 @@ export function sparkline(hist) {
   const X = (i) => 2 + (i / (pts.length - 1)) * 116;
   const Y = (r) => 24 - ((r - lo) / Math.max(40, hi - lo)) * 20;
   const last = pts.at(-1);
-  return `<svg class="spark" viewBox="0 0 122 28" aria-hidden="true"><polyline points="${pts.map((x, i) => `${X(i).toFixed(1)},${Y(x.rating).toFixed(1)}`).join(' ')}"/><circle cx="${X(pts.length - 1)}" cy="${Y(last.rating).toFixed(1)}" r="3"/></svg>`;
+  return `<svg class="rating-spark" viewBox="0 0 122 28" aria-hidden="true"><polyline points="${pts.map((x, i) => `${X(i).toFixed(1)},${Y(x.rating).toFixed(1)}`).join(' ')}"/><circle cx="${X(pts.length - 1)}" cy="${Y(last.rating).toFixed(1)}" r="3"/></svg>`;
 }
 
 export function ratingChart(hist, { L }) {

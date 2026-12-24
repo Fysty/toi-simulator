@@ -64,13 +64,13 @@ const checkTable = (where) => {
 // Enabled chips of subtasks that got stuck before (selectable again for a rethink).
 const failedChips = () => [...app.innerHTML.matchAll(/<button data-action="(c:sel:(\d+):\d+)"  class="sub failed( sel)?/g)].map(m => ({ a: m[1], i: m[2], sel: !!m[3] }));
 click('start');
-let rethinks = 0, rethinkTries = 0;
+let timeOvers = 0, rethinks = 0, rethinkTries = 0;
 // The pre-contest screen: the week screen with its journal and a 進入比賽
 // button, not the contest view.
 let banners = 0, dayBreaks = 0, endingBanners = 0;
 const checkBanner = (where) => {
   if (!app.innerHTML.includes('data-action="enter"')) return false;
-  if (app.innerHTML.includes('"c:') || /contest-bar|class="problems"/.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('contest view shown before entering: ' + where); }
+  if (app.innerHTML.includes('"c:') || /time-bar|class="problems"/.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('contest view shown before entering: ' + where); }
   if (!/週記|Journal/.test(app.innerHTML) || !/log-week/.test(app.innerHTML) || !/開始了|begins/.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('week log not visible before the contest: ' + where); }
   if (app.innerHTML.includes('data-action="next"')) throw new Error('plan controls shown with a contest pending: ' + where);
   banners++;
@@ -104,6 +104,18 @@ for (let i = 0; i < 400 && !over(); i++) {
         if (!/結束|done/.test(app.innerHTML) || !/累計|Total/.test(app.innerHTML)) throw new Error('bad day-end screen');
         dayBreaks++; click('c:nextday'); check('next day');
         if (app.innerHTML.includes('c:nextday')) throw new Error('下一天 did not start the next day');
+        continue;
+      }
+      if ((app.innerHTML.match(/class="verdict /g) ?? []).length !== 1 || !app.innerHTML.includes('time-bar')) throw new Error('verdict strip or time bar missing');
+      if (app.innerHTML.includes('c:results')) {
+        // Out of time: the screen stays, everything is disabled, and only the arrow leads on.
+        if (!/TIME OVER!/.test(app.innerHTML)) throw new Error('no TIME OVER');
+        const left = enabled().filter(a => a !== 'c:results');
+        if (left.length) throw new Error('still enabled after time over: ' + left);
+        const st = store['toi-sim-save'];
+        click('c:open:0'); check('look around after time over'); click('c:over'); click('c:rest');
+        if (store['toi-sim-save'] !== st) throw new Error('acting after time over changed the game');
+        click('c:results'); check('results'); timeOvers++;
         continue;
       }
       checkUnread('contest step ' + steps);
@@ -162,8 +174,9 @@ if (!singleReads || !bulkReads || !chipClicks || !multiSets || !unreadChecked) t
 if (!tablesChecked) throw new Error('live table never checked');
 // Rethinking needs the engine to allow failed subtasks again; until then, warn.
 if (!rethinks) console.log('WARNING: no rethink happened (failed subtasks not selectable?)');
+if (!timeOvers) throw new Error('never saw TIME OVER');
 if (!banners || !endingBanners) throw new Error('expected 進入比賽 and 看結局 screens');
-console.log({ banners, dayBreaks, endingBanners, interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked, rethinks, tablesChecked });
+console.log({ timeOvers, banners, dayBreaks, endingBanners, interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked, rethinks, tablesChecked });
 console.log(app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 600));
 
 // Phase 2: a staged contest (rounds dayGap weeks apart, e.g. TOI 一階 一模/二模).
@@ -190,7 +203,7 @@ if (staged) {
     for (let steps = 0; !app.innerHTML.includes('c:finish'); steps++) {
       const acts = enabled();
       checkUnread('staged step ' + steps);
-      click(acts.find(a => a === 'c:read') ?? acts.find(a => a.startsWith('c:attempt')) ?? acts.find(a => a.startsWith('c:optimize')) ?? acts.find(a => /^c:read:/.test(a)) ?? 'c:end');
+      click((app.innerHTML.includes('c:results') ? 'c:results' : null) ?? acts.find(a => a === 'c:read') ?? acts.find(a => a.startsWith('c:attempt')) ?? acts.find(a => a.startsWith('c:optimize')) ?? acts.find(a => /^c:read:/.test(a)) ?? 'c:end');
       check('staged step ' + steps);
       if (steps > 500) throw new Error('staged round did not end');
     }
@@ -229,8 +242,11 @@ if (staged) {
   expect(/<h3>第 1 場<\/h3>/, 'round headings on the result screen');
   if (/<h3>Day \d/.test(app.innerHTML)) throw new Error('Day N heading on a staged contest');
   click('c:finish'); check('after staged finish');
-  expect(/<h3>第 2 場<\/h3>/, 'round headings on the last-contest panel');
-  if (def.id === 'toi1') expect(/複選成績 = 模擬競試/, '複選 breakdown on the last-contest panel');
+  if (/<h3>第 2 場<\/h3>/.test(app.innerHTML)) throw new Error('contest details are back on the main screen');
+  click('history'); check('history after a staged contest');
+  expect(/<h3>第 2 場[ <]/, 'round headings in the history');
+  if (def.id === 'toi1') expect(/複選成績 = 模擬競試/, '複選 breakdown in the history');
+  click('history-back');
   console.log({ staged: def.id, rounds: def.days, reloads });
 
   // Phase 2b: 二階 → APIO → 決選 by hand (auto-played contests). A strong
@@ -298,9 +314,10 @@ if (staged) {
   const { slotsFor } = await import(new URL('../src/core/game.js', import.meta.url));
   const body = { tagName: 'BODY' };
   const key = (k, o = {}) => docListeners.keydown({ key: k, shiftKey: !!o.shift, ctrlKey: !!o.ctrl, metaKey: false, altKey: false, repeat: false, target: o.target ?? body, preventDefault() {} });
-  const change = (slot, value) => listeners.change({ target: { dataset: { slot: String(slot) }, value } });
-  const nSlots = () => (app.innerHTML.match(/<select data-slot=/g) ?? []).length;
-  const shown = () => Array.from({ length: nSlots() }, (_, i) => /<option value="(\w+)" selected>/.exec(new RegExp(`<select data-slot="${i}">([\\s\\S]*?)</select>`).exec(app.innerHTML)[1])?.[1]);
+  const change = (slot, value) => { click(`slot:${slot}`); click(`pick:${value}`); };
+  const shown = () => [...app.innerHTML.matchAll(/data-action="slot:\d+" data-act="(\w+)"/g)].map(m => m[1]);
+  const nSlots = () => shown().length;
+  const picked = () => Number(/aria-pressed="true"/.test(app.innerHTML) && /class="blk slot \w+ on" data-action="slot:(\d+)"/.exec(app.innerHTML)[1]);
   const saved = () => JSON.parse(store['toi-sim-save'] ?? 'null');
   const fail = (what) => { console.log(app.innerHTML.slice(0, 3000)); throw new Error('phase 3: ' + what); };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -342,15 +359,43 @@ if (staged) {
   change(0, 'games'); check('change slot');
   if (shown()[0] !== 'games') fail('slot change not shown');
   if (JSON.parse(store[PLAN_KEY]).plans[n0][0] !== 'games') fail('plan not written to storage');
-  // Arrow keys on a focused slot cycle its activity (and are remembered).
-  const sel0 = { tagName: 'SELECT', dataset: { slot: '0' } };
-  key('ArrowRight', { target: sel0 }); check('arrow');
+  if (picked() !== 1) fail('picking an activity did not move on to the next slot');
+  // A digit picks a slot; arrow keys cycle its activity (and are remembered).
+  key('1'); if (picked() !== 0) fail('1 did not pick slot 1');
+  key('ArrowRight', { target: { tagName: 'SELECT', dataset: { action: 'focus' } } });
+  if (shown()[0] !== 'games') fail('an arrow key in the topic list changed a slot');
+  // The slot row under the timetable picks slots too.
+  if ((app.innerHTML.match(/class="pslot slot /g) ?? []).length !== n0) fail('slot row');
+  // Up and down move by a row of five.
+  const ids = [...app.innerHTML.matchAll(/data-action="pick:(\w+)"/g)].map(m => m[1]);
+  const at0 = ids.indexOf('games');
+  key('ArrowUp'); if (shown()[0] !== ids[at0 - 5]) fail('ArrowUp'); key('ArrowDown'); if (shown()[0] !== 'games') fail('ArrowDown');
+  // Clicking a topic in the skill list focuses it.
+  click('focus:graph'); if (JSON.parse(store[PLAN_KEY]).focus !== 'graph' || !/class="skill on" title="圖論"/.test(app.innerHTML)) fail('clicking a topic');
+  click('focus:impl');
+  key('ArrowRight'); check('arrow');
   const next = shown()[0];
   if (next === 'games') fail('ArrowRight did not change slot 1');
-  key('ArrowLeft', { target: sel0 });
+  key('ArrowLeft');
   if (shown()[0] !== 'games') fail('ArrowLeft did not go back');
+  // Drawers: C / G open, Esc closes, and Enter does not play a week behind one.
+  for (const [k, id] of [['c', 'calendar'], ['g', 'rating']]) {
+    key(k); check('drawer ' + id);
+    if (!app.innerHTML.includes(`drawer panel ${id}`)) fail(`${k} did not open ${id}`);
+    const w = saved().week; key('Enter'); if (saved().week !== w) fail('Enter played a week behind a drawer');
+    if (k === 'c') { for (let m = 0; m < 40; m++) { click('month:1'); check('month ' + m); } key('ArrowLeft'); check('month back'); }
+    key('Escape'); if (app.innerHTML.includes('drawer panel')) fail('Esc did not close ' + id);
+  }
+  // Skills stay on the main screen, with the focus topic marked.
+  for (const t of TOPICS) if (!app.innerHTML.includes(`title="${t.zh}"`)) fail('skill missing: ' + t.zh);
+  listeners.change({ target: { dataset: { action: 'focus' }, value: 'dp' } });
+  if (!/class="skill on" title="動態規劃"/.test(app.innerHTML)) fail('focus topic not marked');
+  listeners.change({ target: { dataset: { action: 'focus' }, value: 'impl' } });
+  // The animation toggle is remembered.
+  click('anim'); const a0 = store['toi-sim-anim']; click('anim');
+  if (!['on', 'off'].includes(a0) || store['toi-sim-anim'] === a0) fail('animation toggle');
   // L toggles the language, ? the help panel (Esc closes it), Ctrl+key is ignored.
-  key('l'); if (!/Play week/.test(app.innerHTML)) fail('L did not switch to English'); key('L');
+  key('l'); if (!/Play the week/.test(app.innerHTML)) fail('L did not switch to English'); key('L');
   if (!/過完這週/.test(app.innerHTML)) fail('L did not switch back');
   key('?'); if (helpEl.hidden || !/快捷鍵/.test(helpEl.innerHTML)) fail('help did not open');
   check('help'); if (/undefined|NaN|\[object Object\]/.test(helpEl.innerHTML)) fail('bad help render');
@@ -410,6 +455,15 @@ if (staged) {
   const focusRow = () => rows().find(r => r.focus);
   const ev0 = nEvents();
   key('t'); key('Enter'); if (nEvents() !== ev0) fail('keys acted with no problem picked');
+  // An unread problem's page and its entry in the task list leak nothing either.
+  for (let i = 0; i < run().problems.length; i++) {
+    click(`c:open:${i}`); check('unread page');
+    const name = run().problems[i].name;
+    const html = /<div class="task-page unread-page">[\s\S]*?<details/.exec(app.innerHTML)?.[0] + /<nav class="tasks">[\s\S]*?<\/nav>/.exec(app.innerHTML)?.[0];
+    const text = run().problems.reduce((t, pr) => t.split(pr.name.zh).join('').split(pr.name.en).join(''), html);
+    if (!html.includes(name.zh) || /c:sel:|c:attempt|beliefs|≈|class="t-subs"><i/.test(html) || topicWords.some(w => text.includes(w))) fail('unread page leaks: ' + html);
+  }
+  click('c:over'); key('Escape');
   key('a'); check('focus a');
   if (focusRow()?.i !== 0 || !focusRow().unread) fail('a did not pick problem A');
   if (!/<kbd>R<\/kbd>/.test(focusRow().html)) fail('no key hint on the picked row');
@@ -436,6 +490,14 @@ if (staged) {
   key('B', { shift: true }); check('shift B');
   if (enabled().length && nEvents() <= e1 && !saved().pendingContest.finished) fail('Shift+B did not rest');
   key('b'); if (focusRow()?.i !== 1) fail('b did not pick problem B');
+  // Problem pages: the contest opens on the overview, V opens the picked problem.
+  if (!app.innerHTML.includes('class="problems"')) fail('the contest does not open on the overview');
+  key('v'); check('problem page');
+  if (app.innerHTML.includes('class="problems"') || !app.innerHTML.includes('task-page')) fail('v did not open the problem page');
+  key('a'); if (!/<h2>A\. /.test(app.innerHTML)) fail('a letter did not switch the open problem');
+  key('b'); key('Escape');
+  if (!app.innerHTML.includes('class="problems"') || focusRow()?.i !== 1) fail('Esc did not go back to the overview');
+  key('ArrowDown'); if (focusRow()?.i !== 2) fail('ArrowDown did not pick the next problem'); key('b');
   key('Escape'); if (focusRow()) fail('Esc did not unpick');
   // Finish with the mouse, then Enter continues past the result screen.
   for (let s = 0; s < 500 && !app.innerHTML.includes('c:finish'); s++) click('c:end');
@@ -629,4 +691,31 @@ if (staged) {
   if (!/還沒有紀錄/.test(app.innerHTML)) fail('empty history message');
   key('Escape');
   console.log({ phase5: 'ok', weekLabels: weekInfo(0).label.zh, ...stats });
+}
+
+// Phase 6: the week animation. The state is saved at once, the old screen stays
+// until the timer or any input, and that input does nothing else.
+{
+  const fail = (what) => { throw new Error('phase 6: ' + what); };
+  const { newGame: ng } = await import(new URL('../src/core/game.js', import.meta.url));
+  const added = [];
+  app.querySelectorAll = () => [];
+  app.querySelector = (q) => (q === '.main-screen' ? { classList: { add: (c) => added.push(c) } } : null);
+  const saved = () => JSON.parse(store['toi-sim-save']);
+  const key = (k, repeat = false) => docListeners.keydown({ key: k, repeat, target: { tagName: 'BODY' }, preventDefault() {} });
+  store['toi-sim-save'] = JSON.stringify(ng({ seed: 5, name: '測試', backgroundId: 'ordinary' }));
+  store['toi-sim-anim'] = 'on';
+  await import(new URL('../src/ui/app.js?reload=anim', import.meta.url));
+  const before = app.innerHTML;
+  key('Enter');
+  if (saved().week !== 1 || app.innerHTML !== before || !added.includes('playing')) fail('animation did not hold the old screen');
+  key('Enter', true); if (app.innerHTML !== before) fail('holding Enter skipped the animation');
+  key('Enter'); check('after animation');
+  if (app.innerHTML === before || saved().week !== 1) fail('Enter should only skip the animation');
+  key('Enter');
+  await new Promise((r) => setTimeout(r, 1200)); check('timer');
+  if (saved().week !== 2 || !/第 3 \/ 156 週/.test(app.innerHTML)) fail('the timer did not finish the week');
+  click('anim'); key('Enter');
+  if (saved().week !== 3 || !/第 4 \/ 156 週/.test(app.innerHTML)) fail('with animations off a week should show at once');
+  console.log({ phase6: 'ok' });
 }
