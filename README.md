@@ -26,6 +26,8 @@ src/core/   game rules: pure, JSON-serializable state, seeded RNG
 src/core/contest/  the contest engine (model, problems, a day run, subtask sets,
             topic beliefs, AI policy, sessions, player view); contest.js and
             contestSession.js re-export it
+src/core/game/  the week loop, calendar queries, contests in the loop, the TOI
+            selection glue, the ending; game.js re-exports it
 src/core/save.js  save version and migrations: old saves are upgraded on load
 src/data/   content: topics, contests, schedule, events, backgrounds, names
 src/ui/     DOM rendering only
