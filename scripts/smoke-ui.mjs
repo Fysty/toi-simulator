@@ -372,6 +372,11 @@ if (staged) {
   // Clicking a topic in the skill list focuses it.
   click('focus:graph'); if (JSON.parse(store[PLAN_KEY]).focus !== 'graph' || !/class="skill on" title="圖論"/.test(app.innerHTML)) fail('clicking a topic');
   click('focus:impl');
+  // Shift + up / down moves the focus topic (wrapping) and leaves the plan alone.
+  const foc = () => JSON.parse(store[PLAN_KEY]).focus;
+  key('ArrowDown', { shift: true }); if (foc() !== TOPICS[1].id) fail('Shift+ArrowDown');
+  key('ArrowUp', { shift: true }); key('ArrowUp', { shift: true }); if (foc() !== TOPICS.at(-1).id) fail('Shift+ArrowUp should wrap');
+  key('ArrowDown', { shift: true }); if (foc() !== 'impl' || shown()[0] !== 'games') fail('Shift+arrows changed the plan');
   key('ArrowRight'); check('arrow');
   const next = shown()[0];
   if (next === 'games') fail('ArrowRight did not change slot 1');

@@ -185,6 +185,7 @@ function renderHelp() {
       <tr><th colspan="2">${L('每週計畫', 'Weekly plan')}</th></tr>
       ${row(['1', '…', '6'], L('選第 N 個時段', 'Go to slot N'))}
       ${row(['←', '↑', '↓', '→'], L('換這個時段的活動', "Change the slot's activity"))}
+      ${row(['⇧↑', '⇧↓'], L('換專注主題', 'Change the focus topic'))}
       ${row(['C'], L('月曆', 'Calendar'))}
       ${row(['G'], L('Rating 折線圖', 'Rating graph'))}
       ${row(['H'], L('📜 紀錄：回顧整輪遊戲（結局畫面也可以）', '📜 History: look back over the run (also on the ending screen)'))}
@@ -432,6 +433,11 @@ function moveActivity([dx, dy]) {
   setSlot(ui.slot, ids[to]);
   render();
 }
+/** Focus the topic above (-1) or below (+1) in the skill list, wrapping around. */
+function moveFocus(d) {
+  const at = TOPICS.findIndex((t) => t.id === focus);
+  setFocus(TOPICS[(at + d + TOPICS.length) % TOPICS.length].id);
+}
 function setFocus(id) {
   if (!TOPICS.some((t) => t.id === id)) return;
   focus = prefs.focus = id;
@@ -468,6 +474,7 @@ function screenKey(ev, inSelect) {
   if (key === 'Enter') return s ? 'enter' : state.ending ? 'ending' : 'next';
   if (s || state.ending) return null;
   if (/^[1-9]$/.test(key) && Number(key) <= slotsFor(state)) return `slot:${Number(key) - 1}`;
+  if (!inSelect && ev.shiftKey && ARROWS[key]) return ARROWS[key][1] ? () => moveFocus(ARROWS[key][1]) : null;
   if (!inSelect && ARROWS[key]) return () => moveActivity(ARROWS[key]);
   return null;
 }

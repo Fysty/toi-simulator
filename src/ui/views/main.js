@@ -41,7 +41,7 @@ function skillList(p, h, delta, focus) {
   const { L, tr } = h;
   const topic = (t) => `<button class="skill ${t.id === focus ? 'on' : ''}" title="${tr(t)}" data-action="focus:${t.id}" aria-pressed="${t.id === focus}">${statRow(tr(t), p.skills[t.id], { delta: delta.skills?.[t.id] })}</button>`;
   const craft = (label, value, d) => `<div class="skill">${statRow(label, value, { delta: d })}</div>`;
-  return `<div class="skills"><h2>${L('能力', 'Skills')} <small>${L('點主題設為專注', 'click a topic to focus on it')}</small></h2>
+  return `<div class="skills"><h2>${L('能力', 'Skills')} <small>${L('點主題或按', 'click a topic or press')} ${h.kbd('⇧↑')}${h.kbd('⇧↓')} ${L('換專注', 'to focus')}</small></h2>
     ${TOPICS.map(topic).join('')}
     <hr>${craft(L('手速', 'Speed'), p.speed, delta.speed)}${craft(L('除錯', 'Debugging'), p.debug, delta.debug)}</div>`;
 }
@@ -120,10 +120,9 @@ function planner(state, h, events, ui) {
     .map((t, i) => `<button class="pslot slot ${groupOf(plan[i])} ${i === slot ? 'on' : ''}" data-action="slot:${i}" aria-pressed="${i === slot}" style="--i:${i}">
       <span class="ps-when">${kbd(i + 1)} ${L('週', '')}${DAY_NAMES[h.lang][t.day]} ${clock(t.from)}</span>${icon(plan[i])}<span>${tr(ACTIVITIES[plan[i]])}</span></button>`)
     .join('');
-  const signed = (x) => `${x < 0 ? '−' : '+'}${Math.abs(x)}`;
   const palette = Object.entries(ACTIVITIES)
     .filter(([id]) => isAvailable(p, id))
-    .map(([id, a]) => `<button class="act ${groupOf(id)} ${id === plan[slot] ? 'on' : ''}" data-action="pick:${id}" aria-pressed="${id === plan[slot]}" title="${h.esc(tr(a.desc))}">${icon(id)}<span>${tr(a)}<small>${L('體力', 'Energy')} ${signed(a.energy)}　${L('壓力', 'Stress')} ${signed(a.stress ?? 0)}</small></span></button>`)
+    .map(([id, a]) => `<button class="act ${groupOf(id)} ${id === plan[slot] ? 'on' : ''}" data-action="pick:${id}" aria-pressed="${id === plan[slot]}" title="${h.esc(tr(a.desc))}">${icon(id)}<span>${tr(a)}</span></button>`)
     .join('');
   return `<section class="plan panel">
     ${timetable(state, h, week, times, plan, slot)}

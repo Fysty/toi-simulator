@@ -24,6 +24,7 @@
 .skills { margin: 8px 10px 0; padding-top: 6px; border-top: 1px solid var(--line); }
 .skills h2 { margin: 0 0 3px; font-size: 0.95rem; }
 .skills h2 small { font-size: 0.74rem; font-weight: 400; color: var(--muted); }
+.skills h2 kbd { margin: 0 1px; }
 .skills hr { margin: 3px 0; border: 0; border-top: 1px dotted var(--muted); }
 button.skill { display: block; width: 100%; padding: 0; border: 0; box-shadow: none; background: none; text-align: left; }
 button.skill:hover { background: var(--shade); }
@@ -99,7 +100,6 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 .pick-desc strong { color: var(--ink); }
 .palette { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .act { display: flex; align-items: center; gap: 5px; padding: 3px 6px; font-size: 0.82rem; line-height: 1.2; text-align: left; }
-.act small { display: block; font-size: 0.68rem; font-variant-numeric: tabular-nums; }
 .act.on { outline: 3px solid var(--mark); outline-offset: -1px; }
 .burn { margin: 0; font-weight: 600; }
 .plan-foot { display: flex; align-items: center; gap: 12px; }
