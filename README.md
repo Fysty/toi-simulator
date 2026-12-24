@@ -23,3 +23,5 @@ test/       node:test suites
 ```
 
 Design notes, the brainstorm, and the roadmap are in [DESIGN.md](DESIGN.md).
+The blog posts and articles the design draws on are listed in
+[SOURCES.md](SOURCES.md).

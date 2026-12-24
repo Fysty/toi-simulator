@@ -266,6 +266,8 @@ Note: this blog mostly confirms camp texture. It does not confirm the
 
 ### Sources
 
+A reader-facing copy of this list, grouped by type, is in [SOURCES.md](SOURCES.md).
+
 * **The user's own notes (first-hand account, 2026-12)**, the top source:
   全國賽 has 9–11 problems; TOI 初選 has 5; 一階 and 二階 each have two
   contests a week apart, 4 problems each. These override the web sources below.
