@@ -39,6 +39,8 @@ import {
 } from '../core/history.js';
 
 const SAVE_KEY = 'toi-sim-save';
+// An unreadable save is copied here before a new game can overwrite it.
+const SAVE_BACKUP_KEY = 'toi-sim-save-backup';
 const LANG_KEY = 'toi-sim-lang';
 // Remembered weekly plans (per slot count), study focus, and the last name and
 // background picked on the start screen: UI preferences,
@@ -63,9 +65,16 @@ const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 // A save from an older version is migrated (src/core/save.js); one that
-// can't be read (corrupt, or from a newer version) starts a new game.
+// can't be read (corrupt, from a newer version, or a migration failed) starts
+// a new game; the unreadable save is kept under SAVE_BACKUP_KEY.
 function loadGame() {
-  return loadSave(localStorage.getItem(SAVE_KEY));
+  const raw = localStorage.getItem(SAVE_KEY);
+  const loaded = loadSave(raw);
+  if (raw != null && !loaded) {
+    localStorage.setItem(SAVE_BACKUP_KEY, raw);
+    console.warn(`toi-sim: could not load the save; a copy was kept in localStorage "${SAVE_BACKUP_KEY}"`);
+  }
+  return loaded;
 }
 const saveGame = () => localStorage.setItem(SAVE_KEY, JSON.stringify(state));
 

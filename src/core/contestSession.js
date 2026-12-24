@@ -37,7 +37,7 @@
 //   session.js   whole contests: days, staged rounds, day breaks, finalizing
 //   view.js      what the player may see (never true values for unread problems)
 //   review.js    賽後檢討
-//   migrate.js   old-save normalizing
+//   migrate.js   old contest shapes → current (used once on load by ../save.js)
 // This file re-exports the same names it always had, so importers don't change.
 export {
   SUBMIT_GAP,
@@ -54,7 +54,6 @@ export {
 } from './contest/rules.js';
 export { newRun, canAct, actRun, runSummary } from './contest/run.js';
 export { coverClosure, attemptInfo } from './contest/sets.js';
-export { normalizeRun } from './contest/migrate.js';
 export { autoAction, finishRunAuto, simulateRun } from './contest/policy.js';
 export {
   roundGap,

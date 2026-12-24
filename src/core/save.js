@@ -16,6 +16,8 @@ const MIGRATIONS = {
   // from before reading and subtask sets (progress.next, no covers), or from
   // before retries (no insight / failedAt). The 進入比賽 and 看結局 flags may
   // be missing.
+  // On a save already in the current shape this only stamps sessions with
+  // v: 2 (the engine used to do that lazily on the first action).
   1(state) {
     for (const s of [state.pendingContest, state.roundContest]) if (s) migrateSession(s);
     const pc = state.pendingContest;
@@ -46,22 +48,26 @@ export function migrateSession(s) {
 /**
  * Load a save: a JSON string or an already parsed object. Returns the state in
  * the current shape, or null if it isn't a save this version can read
- * (corrupt, not a game, or written by a newer version).
+ * (corrupt, not a game, written by a newer version, or so oddly shaped that a
+ * migration throws). The input is never mutated: an object is migrated as a
+ * copy, so a failed load leaves nothing half-migrated.
  */
 export function loadSave(raw) {
-  let state = raw;
-  if (typeof raw === 'string') {
-    try {
-      state = JSON.parse(raw);
-    } catch {
-      return null;
-    }
+  let state;
+  try {
+    state = typeof raw === 'string' ? JSON.parse(raw) : structuredClone(raw);
+  } catch {
+    return null;
   }
-  if (!state || typeof state !== 'object' || !Number.isInteger(state.version)) return null;
+  if (!state || typeof state !== 'object' || Array.isArray(state) || !Number.isInteger(state.version)) return null;
   if (state.version < 1 || state.version > SAVE_VERSION) return null;
-  while (state.version < SAVE_VERSION) {
-    MIGRATIONS[state.version](state);
-    state.version++;
+  try {
+    while (state.version < SAVE_VERSION) {
+      MIGRATIONS[state.version](state);
+      state.version++;
+    }
+  } catch {
+    return null;
   }
   return state;
 }

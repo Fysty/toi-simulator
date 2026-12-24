@@ -308,6 +308,15 @@ if (staged) {
   const reload = async () => { await import(new URL(`../src/ui/app.js?reload=${++reloads}`, import.meta.url)); check('phase 3 reload'); };
   const stats = { keyWeeks: 0, keyContestActs: 0 };
 
+  // A save that can't be loaded (a migration throws): a new game, the save backed up.
+  const broken = '{"version":1,"pendingContest":5}';
+  store['toi-sim-save'] = broken; delete store['toi-sim-save-backup'];
+  const warn = console.warn; let warned = 0; console.warn = () => warned++;
+  try { await reload(); } finally { console.warn = warn; }
+  if (!/開始高中生活/.test(app.innerHTML)) fail('broken save did not start a new game');
+  if (store['toi-sim-save-backup'] !== broken || warned !== 1) fail('broken save not backed up once');
+  delete store['toi-sim-save-backup'];
+
   // A first-ever player: no save, no remembered plan.
   delete store['toi-sim-save']; delete store[PLAN_KEY]; store['toi-sim-lang'] = 'zh';
   await reload();
