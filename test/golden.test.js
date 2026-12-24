@@ -64,7 +64,10 @@ for (const c of CASES) {
       : mode === 'save'
         ? play(loadFixture(bg), persona, scripted, traced)
         : interactive(persona, bg, seed, scripted, traced);
-    const got = { state: hash(s), results: hash(s.results), log: hash(s.log), rng: hash(s.rng), ending: s.ending?.id };
+    // The save-format version stamp is left out, so bumping SAVE_VERSION (with a
+    // migration) doesn't change the hashes: the game itself must not change.
+    const { version: _version, ...rest } = s;
+    const got = { state: hash(rest), results: hash(s.results), log: hash(s.log), rng: hash(s.rng), ending: s.ending?.id };
     if (mode !== 'headless') got.trace = trace.digest('hex').slice(0, 16);
     check(key, got);
   });

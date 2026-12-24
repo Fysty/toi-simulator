@@ -26,10 +26,12 @@ src/core/   game rules: pure, JSON-serializable state, seeded RNG
 src/core/contest/  the contest engine (model, problems, a day run, subtask sets,
             topic beliefs, AI policy, sessions, player view); contest.js and
             contestSession.js re-export it
+src/core/save.js  save version and migrations: old saves are upgraded on load
 src/data/   content: topics, contests, schedule, events, backgrounds, names
 src/ui/     DOM rendering only
 scripts/    dev server, balance simulator
-test/       node:test suites
+test/       node:test suites; test/fixtures/saves/ holds real saves from older
+            versions, replayed by the golden test
 ```
 
 Design notes, the brainstorm, and the roadmap are in [DESIGN.md](DESIGN.md).

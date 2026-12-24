@@ -13,7 +13,6 @@ import { rankContest, cutoffGap } from './ranking.js';
 import { DAY_EVENT_CHANCE } from './rules.js';
 import { newRun, actRun, runSummary } from './run.js';
 import { autoAction, simulateRun } from './policy.js';
-import { normalizeSession } from './migrate.js';
 import { contestReview } from './review.js';
 
 // ---------- whole contests ----------
@@ -208,7 +207,6 @@ export function roundStanding(s, def = CONTESTS[s.contestId]) {
  */
 export function act(s, action, rng) {
   if (s.finished || s.awaitingRound || s.dayOver) return false;
-  normalizeSession(s);
   const ok = actRun(s.run, action, rng);
   if (s.run.over) endDay(s, rng);
   return ok;

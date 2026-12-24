@@ -5,7 +5,7 @@ import {
   advanceWeek,
   slotsFor,
   upcomingEvents,
-  SAVE_VERSION,
+  loadSave,
   isContestEntered,
   enterPendingContest,
   endingShown,
@@ -62,13 +62,10 @@ const L = (zh, en) => (lang === 'zh' ? zh : en);
 const esc = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+// A save from an older version is migrated (src/core/save.js); one that
+// can't be read (corrupt, or from a newer version) starts a new game.
 function loadGame() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-    return s && s.version === SAVE_VERSION ? s : null;
-  } catch {
-    return null;
-  }
+  return loadSave(localStorage.getItem(SAVE_KEY));
 }
 const saveGame = () => localStorage.setItem(SAVE_KEY, JSON.stringify(state));
 

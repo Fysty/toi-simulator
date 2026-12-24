@@ -15,6 +15,7 @@ import {
   finishPendingContest,
   enterPendingContest,
   isContestEntered,
+  loadSave,
   nextContestDay,
   endingShown,
   seeEnding,
@@ -83,13 +84,18 @@ test('a week that triggers a contest leaves it un-entered until enterPendingCont
   });
 });
 
-test('old saves without the entered flag: entered once anything happened', () => {
+test('old saves without the entered flag: entered on load once anything happened', () => {
   withContest(def(), () => {
     const s = toOurContest(newGame({ seed: 52, backgroundId: 'ordinary' }));
-    delete s.pendingContest.entered;
-    assert.equal(isContestEntered(s.pendingContest), false);
+    const old = (x) => {
+      const o = JSON.parse(JSON.stringify(x));
+      delete o.pendingContest.entered;
+      o.version = 1;
+      return JSON.stringify(o);
+    };
+    assert.equal(isContestEntered(loadSave(old(s)).pendingContest), false);
     act(s.pendingContest, { type: 'read' }, s.rng);
-    assert.equal(isContestEntered(s.pendingContest), true);
+    assert.equal(isContestEntered(loadSave(old(s)).pendingContest), true);
   });
 });
 
@@ -178,5 +184,5 @@ test('the last week waits for 看結局; old saves show the ending', () => {
   seeEnding(copy);
   assert.equal(endingShown(copy), true);
   delete s.endingSeen; // a save from before the flag
-  assert.equal(endingShown(s), true);
+  assert.equal(endingShown(loadSave(JSON.stringify({ ...s, version: 1 }))), true);
 });

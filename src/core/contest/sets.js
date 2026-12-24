@@ -12,7 +12,6 @@ import {
   isOpen,
   retryBonus,
 } from './rules.js';
-import { normalizeRun } from './migrate.js';
 
 /** S ∪ everything the subtasks in S cover, as a sorted index array (full or view subtasks). */
 export function coverClosure(problem, subtasks) {
@@ -104,4 +103,4 @@ export function actionInfo(run, i, subtasks, view) {
 }
 
 /** Attempt info for set S on problem i with the TRUE values (the engine; NPC policy). */
-export const attemptInfo = (run, i, subtasks) => actionInfo(normalizeRun(run), i, subtasks, trueView(run.problems[i]));
+export const attemptInfo = (run, i, subtasks) => actionInfo(run, i, subtasks, trueView(run.problems[i]));

@@ -3,7 +3,6 @@
 import { TOPIC_IDS } from '../../data/topics.js';
 import { clamp, round2 } from '../util.js';
 import { NOISE_READ, INSIGHT_CAP } from './rules.js';
-import { normalizeRun } from './migrate.js';
 import { actionInfo, hardestOf } from './sets.js';
 
 /**
@@ -11,7 +10,7 @@ import { actionInfo, hardestOf } from './sets.js';
  * or null before the problem is read. It sharpens with work on the problem.
  */
 export function estimatedDifficulty(s, i) {
-  const run = normalizeRun(s.run);
+  const run = s.run;
   const st = run?.progress[i];
   if (!st?.read) return null;
   const sd = NOISE_READ / Math.sqrt(1 + (st.obs ?? 0)) + Math.max(0, run.me.stress - 50) / 5;
@@ -36,7 +35,7 @@ function perceivedView(s, i) {
  * subtasks omitted: the subtask that looks quickest. null if not possible.
  */
 export function perceivedAttempt(s, i, subtasks) {
-  const run = normalizeRun(s?.run);
+  const run = s?.run;
   if (!run || run.over || !run.progress[i]?.read) return null;
   const info = actionInfo(run, i, subtasks, perceivedView(s, i));
   if (!info) return null;
@@ -64,7 +63,7 @@ export function perceivedInfo(s, i, subtasks) {
  * only the label and the title.
  */
 export function problemView(s, i) {
-  const run = normalizeRun(s?.run);
+  const run = s?.run;
   if (!run || !run.problems[i]) return null;
   const pr = run.problems[i];
   const st = run.progress[i];

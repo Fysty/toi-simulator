@@ -14,7 +14,7 @@ export function contestReview(s) {
   s.days.forEach((d, di) => {
     s.problemsByDay[di].forEach((pr, i) => {
       const st = d.detail[i];
-      const solved = Array.isArray(st.solved) ? st.solved : pr.subtasks.map((_, j) => j < (Number(st.next) || 0));
+      const { solved } = st;
       const open = pr.subtasks.reduce((a, sub, j) => a + (solved[j] ? 0 : sub.points), 0);
       // Hack points shrink every unsolved subtask's share evenly.
       const keep = open > 0 ? Math.max(0, 1 - (st.hack || 0) / open) : 0;

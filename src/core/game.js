@@ -24,7 +24,8 @@ import {
 } from './selection.js';
 import { selectionCut } from '../data/hooks.js';
 
-export const SAVE_VERSION = 1;
+import { SAVE_VERSION } from './save.js';
+export { SAVE_VERSION, loadSave } from './save.js';
 const RANDOM_EVENT_CHANCE = 0.35;
 const MISS_SCHOOL_GRADES = 3; // grades lost to a multi-week camp (spread over the rounds if staged)
 
@@ -205,8 +206,8 @@ export function seeEnding(state) {
   if (state.ending) state.endingSeen = true;
 }
 
-/** Whether the ending screen is due (old saves without the flag: yes). */
-export const endingShown = (state) => !!state.ending && state.endingSeen !== false;
+/** Whether the ending screen is due (the player pressed 看結局). */
+export const endingShown = (state) => !!state.ending && state.endingSeen === true;
 
 function weeklyDrift(p, info) {
   p.energy += info.vacation ? 25 : 15;
@@ -386,15 +387,8 @@ function playNextRound(state, info, ctx) {
   afterRound(state, def, autoFinish(s, state.rng), info, ctx);
 }
 
-/**
- * Whether the player has gone into the pending contest (pressed 進入比賽).
- * Old saves without the flag: entered once anything has happened in it.
- */
-export function isContestEntered(s) {
-  if (!s) return false;
-  if (typeof s.entered === 'boolean') return s.entered;
-  return s.days?.length > 0 || !!s.finished || !!s.awaitingRound || !!s.run?.events?.length || (s.run?.t ?? 0) > 0;
-}
+/** Whether the player has gone into the pending contest (pressed 進入比賽). */
+export const isContestEntered = (s) => s?.entered === true;
 
 /** The player pressed 進入比賽: show the contest screen from now on. */
 export function enterPendingContest(state) {

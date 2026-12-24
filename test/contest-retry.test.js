@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { createPlayer } from '../src/core/player.js';
 import { generateProblems } from '../src/core/contest.js';
+import { migrateSession } from '../src/core/save.js';
 import {
   startContest,
   act,
@@ -195,7 +196,7 @@ test('a player who only ever retries still cannot exceed the time limit', () => 
   }
 });
 
-test('an old session without insight fields still plays', () => {
+test('an old session without insight fields is migrated on load and plays', () => {
   const rng = createRng(12);
   const p = createPlayer({ rng: createRng(12) });
   for (const k of Object.keys(p.skills)) p.skills[k] = 50;
@@ -208,6 +209,7 @@ test('an old session without insight fields still plays', () => {
     delete st.insight;
     delete st.failedAt;
   }
+  migrateSession(old);
   const v = problemView(old, 0);
   assert.ok(v.subtasks.every((x) => x.insight === 0));
   assert.ok(perceivedAttempt(old, 0));

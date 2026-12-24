@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { createPlayer } from '../src/core/player.js';
 import { generateProblems } from '../src/core/contest.js';
+import { migrateSession } from '../src/core/save.js';
 import {
   startContest,
   act,
@@ -253,7 +254,7 @@ test('mid-contest events fire when the clock gets there', () => {
   assert.ok(seen > 0);
 });
 
-test('an old-format session (subtasks in order, `next`) still plays', () => {
+test('an old-format session (subtasks in order, `next`) is migrated on load and plays', () => {
   const rng = createRng(10);
   const s = startContest(CONTESTS.toi1, player(), rng);
   act(s, { type: 'read' }, rng);
@@ -271,6 +272,7 @@ test('an old-format session (subtasks in order, `next`) still plays', () => {
     st.next = next < 0 ? st.solved.length : next;
     for (const k of ['solved', 'failed', 'read', 'pending', 'belief', 'ev', 'obs']) delete st[k];
   }
+  migrateSession(old);
   const v = problemView(old, 0);
   assert.equal(v.read, true);
   assert.equal(v.subtasks.filter((x) => x.solved).length, old.run.progress[0].solved.filter(Boolean).length);

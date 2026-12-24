@@ -1,5 +1,6 @@
 // Old saves: bring runs and sessions saved by earlier versions up to the
-// current shape (called lazily wherever a run or session is used).
+// current shape. Called once when a save is loaded (src/core/save.js); the
+// engine itself assumes the current shape.
 import { TOPIC_IDS } from '../../data/topics.js';
 import { trueWeights, beliefList } from './beliefs.js';
 import { refreshStuck } from './rules.js';

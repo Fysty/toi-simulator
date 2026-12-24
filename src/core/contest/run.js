@@ -29,7 +29,6 @@ import {
 } from './rules.js';
 import { coverClosure, validSet, isRetry, hardestOf, attemptInfo } from './sets.js';
 import { initBelief, observe } from './beliefs.js';
-import { normalizeRun } from './migrate.js';
 
 /**
  * A single contest day for one contestant.
@@ -112,7 +111,6 @@ function submit(run, what) {
 /** Which actions are legal (for buttons and validation). */
 export function canAct(run, action) {
   if (!run || run.over || !action) return false;
-  normalizeRun(run);
   const i = action.problem;
   const hasI = i !== undefined && i !== null;
   const st = hasI ? run.progress[i] : undefined;

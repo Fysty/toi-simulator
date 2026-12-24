@@ -12,6 +12,7 @@ import {
   finishPendingContest,
   nextContestDay,
   seeEnding,
+  loadSave,
 } from '../../src/core/game.js';
 import { makeAutoPlanner } from '../../src/core/autoplay.js';
 import { canAct, problemView, autoAction, newRun, actRun } from '../../src/core/contestSession.js';
@@ -22,7 +23,9 @@ import { createRng } from '../../src/core/rng.js';
 // A stored save from an older version of the game (test/fixtures/saves/),
 // loaded the way the game loads a save.
 export function loadFixture(name) {
-  return JSON.parse(readFileSync(new URL(`../fixtures/saves/${name}.json`, import.meta.url), 'utf8'));
+  const state = loadSave(readFileSync(new URL(`../fixtures/saves/${name}.json`, import.meta.url), 'utf8'));
+  if (!state) throw new Error(`fixture ${name} did not load`);
+  return state;
 }
 
 export const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
@@ -122,7 +125,8 @@ const worked = (run, shape) =>
     : run.progress.some((st) => st.failed.some(Boolean));
 
 // Save and load (the UI stores the state as JSON).
-const reload = (s) => JSON.parse(JSON.stringify(s));
+// Save and load, the way the game does (localStorage holds the JSON).
+const reload = (s) => loadSave(JSON.stringify(s));
 
 /**
  * A seeded game with interactive contests. scripted: how many scripted actions
@@ -170,8 +174,12 @@ export function play(state, persona, scripted = 14, opts = {}) {
         const mine = perDay++ < scripted;
         if (mine && todo.old && k >= opts.oldSave.at && worked(pc.run, opts.oldSave.shape)) {
           todo.old = false;
+          // Rewrite the contest into an old shape, stamp the save as version 1
+          // (every save before migrations existed) and load it.
           s = reload(s);
-          pc = toOldSave(s.pendingContest, opts.oldSave.shape);
+          toOldSave(s.pendingContest, opts.oldSave.shape);
+          s = loadSave(JSON.stringify({ ...s, version: 1 }));
+          pc = s.pendingContest;
         }
         const action = mine ? scriptedAction(pc, k++, memo) : autoAction(pc.run);
         const { run } = pc;

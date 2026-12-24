@@ -1,7 +1,6 @@
 // The greedy contest AI (NPCs, 自動打完, headless play), on true values.
 import { isDone } from './rules.js';
 import { setInfo, trueView, attemptInfo } from './sets.js';
-import { normalizeRun } from './migrate.js';
 import { newRun, actRun, runSummary } from './run.js';
 
 // ---------- the greedy policy ----------
@@ -14,7 +13,6 @@ import { newRun, actRun, runSummary } from './run.js';
  */
 export function autoAction(run) {
   if (run.over) return null;
-  normalizeRun(run);
   if (run.progress.some((p) => !p.read)) return { type: 'read' };
   let best = null;
   for (let i = 0; i < run.problems.length; i++) {
