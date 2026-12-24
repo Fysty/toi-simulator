@@ -2,7 +2,18 @@
 // and are reached through the game.js wrappers.
 import { TOPIC_BY_ID } from '../data/topics.js';
 import { CONTESTS } from '../data/contests.js';
-import { canAct, perceivedInfo, estimatedDifficulty, currentScore, finalizeContest, roundStanding, roundGap, FINAL_WINDOW } from '../core/contestSession.js';
+import {
+  canAct,
+  problemView,
+  perceivedAttempt,
+  coverClosure,
+  readMinutes,
+  currentScore,
+  finalizeContest,
+  roundStanding,
+  roundGap,
+  FINAL_WINDOW,
+} from '../core/contestSession.js';
 import { contestAction, autoPlayPendingContest, finishPendingContest } from '../core/game.js';
 
 /**
@@ -28,7 +39,11 @@ export const fmtClock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:$
  */
 export function formatEvent(e, problems, L, tr) {
   const pr = e.problem !== undefined ? problems[e.problem] : null;
-  const where = pr ? ` ${pr.label}${e.subtask !== undefined ? L(` 子任務 ${e.subtask + 1}`, ` subtask ${e.subtask + 1}`) : ''}` : '';
+  // An AC lists every subtask it passed (the set and what it covers).
+  const set = e.kind === 'ac' && Array.isArray(e.solved) && e.solved.length ? e.solved : e.subtasks;
+  const subs = Array.isArray(set) && set.length ? set : e.subtask !== undefined ? [e.subtask] : [];
+  const subText = subs.length ? L(` 子任務 ${subs.map((j) => j + 1).join('、')}`, ` subtask${subs.length > 1 ? 's' : ''} ${subs.map((j) => j + 1).join(', ')}`) : '';
+  const where = pr ? ` ${pr.label}${subText}` : '';
   const pts = e.points !== undefined ? ` (+${e.points})` : '';
   const kinds = {
     ac: [`✅ AC${where}${pts}`, 'good'],
@@ -40,7 +55,7 @@ export function formatEvent(e, problems, L, tr) {
     optfail: [`🐢${where} ${L('壓常失敗，還是太慢', 'optimization failed, still too slow')}`, 'bad'],
     test: [`🔁${where} ${L('對拍完成', 'stress-tested')}`, 'muted'],
     hack: [`🎲${where} ${L('唬爛', 'heuristic hack')}${pts}`, e.points ? 'good' : 'muted'],
-    read: [`📖 ${L('把所有題目讀過一遍', 'read every problem')}`, 'muted'],
+    read: [pr ? `📖 ${L(`讀了${where}`, `read${where}`)}` : `📖 ${L('把剩下的題目讀過一遍', 'read the remaining problems')}`, 'muted'],
     rest: [`🧋 ${L('休息一下、喝口飲料', 'took a break and a drink')}`, 'muted'],
     wait: [`⏳${where} ${L(`上傳間隔限制，等了 ${e.minutes} 分鐘`, `submission interval: waited ${e.minutes} min`)}`, 'muted'],
     blocked: [`⛔${where} ${L('上傳間隔限制，來不及交了！', 'submission interval: no time left to submit!')}`, 'bad'],
@@ -52,13 +67,14 @@ export function formatEvent(e, problems, L, tr) {
   return { text: `${fmtClock(e.t)} ${text}`, cls };
 }
 
-function statusOf(st, pr, L) {
-  if (st.next >= pr.subtasks.length) return [L('滿分', 'Full'), 'good'];
-  if (st.hacked) return [L(`唬爛 +${st.hack}`, `Hacked +${st.hack}`), 'muted'];
-  if (st.stuck) return [L('卡住', 'Stuck'), 'muted'];
-  if (st.status === 'wa') return ['WA', 'bad'];
-  if (st.status === 'tle') return ['TLE', 'bad'];
-  if (st.next > 0) return [L('部分分', 'Partial'), ''];
+function statusOf(v, L) {
+  if (!v.read) return [L('未讀', 'Unread'), 'muted'];
+  if (v.subtasks.length && v.subtasks.every((x) => x.solved)) return [L('滿分', 'Full'), 'good'];
+  if (v.hacked) return [L(`唬爛 +${v.hack}`, `Hacked +${v.hack}`), 'muted'];
+  if (v.stuck) return [L('卡住', 'Stuck'), 'muted'];
+  if (v.status === 'wa') return ['WA', 'bad'];
+  if (v.status === 'tle') return ['TLE', 'bad'];
+  if (v.score > 0) return [L('部分分', 'Partial'), ''];
   return [L('未開始', 'Not started'), 'muted'];
 }
 
@@ -66,8 +82,132 @@ function statusOf(st, pr, L) {
 const feel = (p, L) =>
   p >= 0.85 ? L('穩', 'easy') : p >= 0.55 ? L('應該可以', 'likely') : p >= 0.25 ? L('有機會', 'maybe') : p >= 0.08 ? L('很難', 'hard') : L('沒頭緒', 'no clue');
 
-const btn = (action, label, enabled, cls = '') =>
-  `<button data-action="${action}" ${enabled ? '' : 'disabled'} class="${cls}">${label}</button>`;
+const btn = (action, label, enabled, cls = '', title = '') =>
+  `<button data-action="${action}" ${enabled ? '' : 'disabled'} class="${cls}"${title ? ` title="${title}"` : ''}>${label}</button>`;
+
+// ---------- subtask selection (UI-only, never saved) ----------
+// Which subtasks the player has ticked for the next attempt, per contest day and
+// problem. Lives in this module, so it survives re-renders but not a reload.
+const selections = new Map();
+const selKey = (s, i) => `${s.contestId}|${s.startWeek ?? s.week}|${s.day}|${i}`;
+const openSubtasks = (v) => (v.subtasks ?? []).map((x, j) => (x.solved || x.failed ? -1 : j)).filter((j) => j >= 0);
+
+// Default: the subtask that looks quickest to write.
+function defaultSelection(s, i, v) {
+  let best = null;
+  for (const j of openSubtasks(v)) {
+    const info = perceivedAttempt(s, i, [j]);
+    const m = Number.isFinite(info?.minutes) ? info.minutes : Infinity;
+    if (!best || m < best.m) best = { j, m };
+  }
+  return best ? [best.j] : [];
+}
+
+/** The current selection for problem i: the player's own picks, else the default. */
+function selectionFor(s, i, v = problemView(s, i)) {
+  const open = new Set(openSubtasks(v));
+  const mine = selections.get(selKey(s, i));
+  if (mine) return mine.filter((j) => open.has(j));
+  return defaultSelection(s, i, v);
+}
+
+function toggleSelection(s, i, j) {
+  const v = problemView(s, i);
+  if (!v.read || !openSubtasks(v).includes(j)) return;
+  const key = selKey(s, i);
+  // The first click replaces the default pick instead of adding to it.
+  let sel = selections.has(key) ? selectionFor(s, i, v) : [];
+  if (!selections.has(key) && selectionFor(s, i, v).includes(j)) sel = [j];
+  if (sel.includes(j)) sel = sel.filter((k) => k !== j);
+  else {
+    // A subtask this one already covers no longer needs its own pick.
+    const covers = new Set(v.subtasks[j].covers ?? []);
+    sel = [...sel.filter((k) => !covers.has(k)), j].sort((a, b) => a - b);
+  }
+  selections.set(key, sel);
+}
+
+const closureOf = (v, sel) => new Set(sel.length ? coverClosure(v, sel) : []);
+const subLabel = (j, L) => L(`子題 ${j + 1}`, `subtask ${j + 1}`);
+
+// Topic guesses: 「你的猜測：動態規劃 70%・圖論 35%」 with a small bar per guess.
+function beliefLine(v, { L, tr, esc }) {
+  const guesses = (v.belief ?? [])
+    .filter((b) => Number.isFinite(b.conf) && b.conf > 0.005)
+    .slice()
+    .sort((a, b) => b.conf - a.conf)
+    .slice(0, 3);
+  const body = guesses.length
+    ? guesses
+        .map((b) => {
+          const pct = Math.round(Math.max(0, Math.min(1, b.conf)) * 100);
+          return `<span class="guess"><span class="gbar"><i style="width:${pct}%"></i></span>${esc(tr(TOPIC_BY_ID[b.id] ?? { zh: b.id, en: b.id }))} ${pct}%</span>`;
+        })
+        .join('')
+    : `<span class="muted">${L('還看不出來', 'no idea yet')}</span>`;
+  return `<div class="small beliefs"><span class="muted">${L('你的猜測', 'Your guess')}：</span>${body}</div>`;
+}
+
+function liveRow(s, i, h) {
+  const { L, tr, esc } = h;
+  const run = s.run;
+  const v = problemView(s, i);
+  const [status, scls] = statusOf(v, L);
+  if (!v.read) {
+    return `<tr class="unread" data-problem="${i}">
+      <td><strong>${esc(v.label)}</strong></td>
+      <td class="pcell">${esc(tr(v.name))}<div class="muted small">${L('還沒讀題：子題、難度、類型都不知道', 'Not read yet: subtasks, difficulty and type unknown')}</div></td>
+      <td class="num muted">?</td>
+      <td class="${scls}">${status}</td>
+      <td class="num"><strong>${v.score}</strong></td>
+      <td class="c-actions">${btn(`c:read:${i}`, `📖 ${L('讀題', 'Read')} <small>~${Math.round(readMinutes(run, i))}′</small>`, canAct(run, { type: 'read', problem: i }), 'primary')}</td>
+    </tr>`;
+  }
+  const editable = v.status === 'idle' && !v.stuck && !v.hacked;
+  const sel = editable ? selectionFor(s, i, v) : [];
+  const shown = v.status === 'wa' && v.pending?.length ? v.pending : sel;
+  const cover = closureOf(v, shown);
+  const chips = v.subtasks
+    .map((sub, j) => {
+      const state = sub.solved ? 'done' : sub.failed ? 'failed' : v.pending?.includes(j) ? 'pend' : sel.includes(j) ? 'sel' : cover.has(j) ? 'covered' : '';
+      const also = (sub.covers ?? []).filter((k) => k !== j);
+      const tip = [
+        `${subLabel(j, L)}: ${sub.points}${L(' 分', ' pts')}`,
+        also.length ? L(`也會通過子題 ${also.map((k) => k + 1).join('、')}`, `also passes subtask${also.length > 1 ? 's' : ''} ${also.map((k) => k + 1).join(', ')}`) : '',
+        sub.solved ? L('已通過', 'solved') : sub.failed ? L('卡住了', 'stuck') : '',
+      ].filter(Boolean).join(L('；', '; '));
+      return btn(`c:sel:${i}:${j}`, `${sub.points}${sub.failed ? '✗' : ''}`, editable && !sub.solved && !sub.failed, `sub ${state}`, esc(tip));
+    })
+    .join('');
+  let main = '';
+  const info = perceivedAttempt(s, i, v.status === 'idle' ? sel : undefined);
+  if (info?.kind === 'optimize') {
+    main = btn(`c:optimize:${i}`, `${L('壓常', 'Optimize')} <small>~${Math.round(info.minutes)}′</small>`, canAct(run, { type: 'optimize', problem: i }), 'primary');
+  } else if (info?.kind === 'debug') {
+    main = btn(`c:attempt:${i}`, `${L('除錯重交', 'Debug & resubmit')} <small>~${Math.round(info.minutes)}′</small>`, canAct(run, { type: 'attempt', problem: i }), 'primary');
+  } else if (info?.kind === 'attempt' && sel.length) {
+    main = btn(
+      `c:attempt:${i}`,
+      `${L('寫這些子題', 'Write these')} <small>~${Math.round(info.minutes)}′ · ${feel(info.p, L)} · +${Math.round(info.gain)}</small>`,
+      canAct(run, { type: 'attempt', problem: i, subtasks: sel }),
+      'primary',
+    );
+  } else if (editable && openSubtasks(v).length) {
+    main = btn(`c:attempt:${i}`, `${L('寫這些子題', 'Write these')} <small>${L('先選子題', 'pick subtasks')}</small>`, false, 'primary');
+  }
+  const test = btn(`c:test:${i}`, L('對拍', 'Stress-test'), canAct(run, { type: 'test', problem: i }));
+  const hack = btn(`c:hack:${i}`, L('唬爛', 'Hack it'), canAct(run, { type: 'hack', problem: i }));
+  const est = Number.isFinite(v.difficultyEst) ? `≈${Math.round(v.difficultyEst)}` : '?';
+  return `<tr data-problem="${i}">
+    <td><strong>${esc(v.label)}</strong></td>
+    <td class="pcell">${esc(tr(v.name))}${beliefLine(v, h)}
+      <div class="subs">${chips}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div></td>
+    <td class="num">${est}</td>
+    <td class="${scls}">${status}</td>
+    <td class="num"><strong>${v.score}</strong></td>
+    <td class="c-actions">${main}${test}${hack}</td>
+  </tr>`;
+}
 
 export function renderContestView(state, h) {
   const s = state.pendingContest;
@@ -75,7 +215,8 @@ export function renderContestView(state, h) {
   return s.finished ? renderFinal(state, h) : renderLive(state, h);
 }
 
-function renderLive(state, { L, tr, esc, langButton }) {
+function renderLive(state, h) {
+  const { L, tr, esc, langButton } = h;
   const s = state.pendingContest;
   const def = CONTESTS[s.contestId];
   const run = s.run;
@@ -83,34 +224,8 @@ function renderLive(state, { L, tr, esc, langButton }) {
   const final = left <= FINAL_WINDOW;
   const score = currentScore(s);
   const prev = s.days.map((d, i) => `${roundLabel(def, i, L)}: ${d.run.score}`).join(' · ');
-  const rows = run.problems.map((pr, i) => {
-    const st = run.progress[i];
-    const [status, scls] = statusOf(st, pr, L);
-    const info = perceivedInfo(s, i);
-    const est = Math.round(perceivedDifficulty(s, i));
-    const subs = pr.subtasks
-      .map((sub, j) => `<span class="sub ${j < st.next ? 'done' : j === st.next && !st.stuck ? 'cur' : ''}">${sub.points}</span>`)
-      .join('');
-    let main = '';
-    if (info?.kind === 'attempt') {
-      main = btn(`c:attempt:${i}`, `${L('寫下一個子任務', 'Next subtask')} <small>~${Math.round(info.minutes)}′ · ${feel(info.p, L)}</small>`, canAct(run, { type: 'attempt', problem: i }), 'primary');
-    } else if (info?.kind === 'debug') {
-      main = btn(`c:attempt:${i}`, `${L('除錯重交', 'Debug & resubmit')} <small>~${Math.round(info.minutes)}′</small>`, canAct(run, { type: 'attempt', problem: i }), 'primary');
-    } else if (info?.kind === 'optimize') {
-      main = btn(`c:optimize:${i}`, `${L('壓常', 'Optimize')} <small>~${Math.round(info.minutes)}′</small>`, canAct(run, { type: 'optimize', problem: i }), 'primary');
-    }
-    const test = btn(`c:test:${i}`, L('對拍', 'Stress-test'), canAct(run, { type: 'test', problem: i }));
-    const hack = btn(`c:hack:${i}`, L('唬爛', 'Hack it'), canAct(run, { type: 'hack', problem: i }));
-    return `<tr>
-      <td><strong>${pr.label}</strong></td>
-      <td>${esc(tr(pr.name))}<div class="muted small topics">${esc(topicNames(pr, L, tr))}</div></td>
-      <td class="num">≈${est}${run.readAll ? '' : '<span class="muted">?</span>'}</td>
-      <td>${subs}${st.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</td>
-      <td class="${scls}">${status}</td>
-      <td class="num"><strong>${st.score}</strong></td>
-      <td class="c-actions">${main}${test}${hack}</td>
-    </tr>`;
-  });
+  const rows = run.problems.map((_, i) => liveRow(s, i, h));
+  const unread = run.problems.filter((_, i) => !problemView(s, i).read).length;
   const log = run.events
     .slice()
     .reverse()
@@ -136,15 +251,15 @@ function renderLive(state, { L, tr, esc, langButton }) {
     </div>
     <div class="panel">
       <table class="problems">
-        <tr><th>#</th><th>${L('題目', 'Problem')}</th><th class="num">${L('估計難度', 'Est. diff.')}</th><th>${L('子任務', 'Subtasks')}</th><th>${L('狀態', 'Status')}</th><th class="num">${L('得分', 'Score')}</th><th></th></tr>
+        <tr><th>#</th><th>${L('題目 / 子題', 'Problem / subtasks')}</th><th class="num">${L('估計難度', 'Est. diff.')}</th><th>${L('狀態', 'Status')}</th><th class="num">${L('得分', 'Score')}</th><th></th></tr>
         ${rows.join('')}
       </table>
       <p class="muted small">${L(
-        '難度是你讀題後的估計，可能看錯。按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。',
-        'Difficulty is your own estimate and may be wrong; the feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points.',
+        '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。',
+        'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points.',
       )}</p>
       <div class="row">
-        ${btn('c:read', `📖 ${L('先把所有題目讀完', 'Read all problems')} <small>~${4 + 2 * run.problems.length}′</small>`, canAct(run, { type: 'read' }))}
+        ${btn('c:read', `📖 ${unread === run.problems.length ? L('先把所有題目讀完', 'Read all problems') : L('讀完剩下的題目', 'Read the rest')} <small>~${Math.round(readMinutes(run))}′</small>`, canAct(run, { type: 'read' }))}
         ${btn('c:rest', `🧋 ${L('休息、喝飲料', 'Break & a drink')} <small>~8′</small>`, canAct(run, { type: 'rest' }))}
         ${btn('c:end', `🏳️ ${moreDays ? (roundGap(def) > 0 ? L('結束這一場', 'End this round') : L('結束今天', 'End this day')) : L('提早交卷', 'End contest early')}`, true)}
         ${btn('c:auto', `🤖 ${L('自動打完這場', 'Auto-play this contest')}`, true)}
@@ -152,14 +267,8 @@ function renderLive(state, { L, tr, esc, langButton }) {
     </div>
     <div class="panel">
       <h2>${L('評測紀錄', 'Verdicts')}</h2>
-      <div class="timeline">${log || `<div class="muted">${L('比賽開始！先決定要從哪一題下手。', 'The contest begins! Pick where to start.')}</div>`}</div>
+      <div class="timeline">${log || `<div class="muted">${L('比賽開始！先決定要讀哪一題。', 'The contest begins! Pick a problem to read.')}</div>`}</div>
     </div>`;
-}
-
-// Rounded perceived difficulty (kept separate so the table cell never shows NaN).
-function perceivedDifficulty(s, i) {
-  const v = estimatedDifficulty(s, i);
-  return Number.isFinite(v) ? v : s.run.problems[i].difficulty;
 }
 
 /** The big "差 N 分晉級" line, shared with the game screen. */
@@ -190,16 +299,33 @@ function renderFinal(state, h) {
       ${r.review ? `<p class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</p>` : ''}
       ${r.days.map((d, di) => `
         ${r.days.length > 1 ? `<h3>${roundLabel(def, di, L)}</h3>` : ''}
-        ${problemTable(d, h)}`).join('')}
+        ${problemTable(d, h, s.days[di]?.detail)}`).join('')}
       <button class="primary" data-action="c:finish">${L('繼續', 'Continue')} →</button>
     </div>`;
 }
 
-/** Shared per-round problem table (final and interim screens). */
-function problemTable(d, { L, tr, esc }) {
+/**
+ * Shared per-round problem table (final and interim screens). detail (optional):
+ * the round's progress, to show your topic guesses next to the true topics.
+ */
+function problemTable(d, { L, tr, esc }, detail = null) {
+  const guesses = (i) => {
+    const st = detail?.[i];
+    if (!st) return null;
+    if (!st.read || !st.belief?.length) return `<span class="muted">${L('沒讀', 'not read')}</span>`;
+    const truth = new Set((d.problems[i].topics ?? []).map((t) => t.id).concat(d.problems[i].primary ?? []));
+    return st.belief
+      .slice(0, 3)
+      .map((b) => {
+        const hit = truth.has(b.id);
+        return `<span class="${hit ? 'good' : 'bad'}">${hit ? '✓' : '✗'} ${esc(tr(TOPIC_BY_ID[b.id] ?? { zh: b.id, en: b.id }))} ${Math.round(b.conf * 100)}%</span>`;
+      })
+      .join(L('・', ' · '));
+  };
+  const showGuess = !!detail;
   return `<table>
-    <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th><th class="num">${L('難度', 'Difficulty')}</th><th class="num">${L('得分', 'Score')}</th></tr>
-    ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${esc(tr(pr.name))}</td><td class="topics">${esc(topicNames(pr, L, tr))}</td><td class="num">${pr.difficulty}</td><td class="num">${d.run.perProblem[i]}</td></tr>`).join('')}
+    <tr><th>#</th><th>${L('題目', 'Problem')}</th><th>${L('主題', 'Topic')}</th>${showGuess ? `<th>${L('你的猜測', 'Your guess')}</th>` : ''}<th class="num">${L('難度', 'Difficulty')}</th><th class="num">${L('得分', 'Score')}</th></tr>
+    ${d.problems.map((pr, i) => `<tr><td>${pr.label}</td><td>${esc(tr(pr.name))}</td><td class="topics">${esc(topicNames(pr, L, tr))}</td>${showGuess ? `<td class="guess-vs">${guesses(i) ?? ''}</td>` : ''}<td class="num">${pr.difficulty}</td><td class="num">${d.run.perProblem[i]}</td></tr>`).join('')}
   </table>`;
 }
 
@@ -223,7 +349,7 @@ function renderInterim(state, h) {
         `The standing is an estimate: the final ranking is on the total over ${st.rounds} rounds. Round ${st.round + 1} is in ${n} week${n === 1 ? '' : 's'}; life goes on until then.`,
       )}</p>
       <h3>${roundLabel(def, st.round - 1, L)}</h3>
-      ${problemTable(d, h)}
+      ${problemTable(d, h, d.detail)}
       <button class="primary" data-action="c:finish">${L('繼續', 'Continue')} →</button>
     </div>`;
 }
@@ -231,12 +357,23 @@ function renderInterim(state, h) {
 /** Handle a data-action starting with "c:". Returns true if it was a contest action. */
 export function handleContestClick(state, action, L = (zh) => zh) {
   if (!action?.startsWith('c:') || !state?.pendingContest) return false;
-  const [, type, arg] = action.split(':');
+  const s = state.pendingContest;
+  const [, type, a, b] = action.split(':');
+  const i = a === undefined ? undefined : Number(a);
   if (type === 'auto') autoPlayPendingContest(state);
   else if (type === 'finish') finishPendingContest(state);
   else if (type === 'end') {
     if (typeof confirm === 'function' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return true;
     contestAction(state, { type: 'end' });
-  } else contestAction(state, { type, problem: arg === undefined ? undefined : Number(arg) });
+  } else if (!s.run) return true;
+  else if (type === 'sel') toggleSelection(s, i, Number(b));
+  else if (type === 'read') contestAction(state, i === undefined ? { type: 'read' } : { type: 'read', problem: i });
+  else if (type === 'attempt') {
+    const v = problemView(s, i);
+    const key = selKey(s, i); // before acting: the day may roll over
+    const subtasks = v.status === 'idle' ? selectionFor(s, i, v) : undefined;
+    contestAction(state, subtasks ? { type, problem: i, subtasks } : { type, problem: i });
+    selections.delete(key);
+  } else contestAction(state, { type, problem: i });
   return true;
 }

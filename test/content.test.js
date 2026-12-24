@@ -186,9 +186,10 @@ test('every event, ending, background and contest-day event is bilingual', () =>
   for (const a of Object.values(ACTIVITIES)) assert.ok(bilingual(a) && bilingual(a.desc), a.zh);
   for (const c of Object.values(CONTESTS)) assert.ok(bilingual(c), c.id);
   for (const ev of SCHEDULE) if (ev.type !== 'contest') assert.ok(bilingual(ev), ev.id ?? ev.type);
-  const keys = new Set(['id', 'weight', 'zh', 'en', 'minutesLost', 'stress', 'extraMinutes']);
+  const keys = new Set(['id', 'weight', 'zh', 'en', 'minutesLost', 'stress', 'extraMinutes', 'at']);
   for (const e of CONTEST_DAY_EVENTS) {
     assert.ok(bilingual(e), e.id);
+    if (e.at !== undefined) assert.ok(Number.isFinite(e.at) || (Array.isArray(e.at) && e.at.length === 2 && e.at.every(Number.isFinite)), e.id);
     assert.ok(Object.keys(e).every((k) => keys.has(k)), e.id);
     assert.ok(e.weight > 0);
   }

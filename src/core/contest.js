@@ -98,6 +98,37 @@ export function pickProblemName(rng, topics, used, pool = PROBLEM_NAMES) {
   }
 }
 
+// Subtask coverage, like the constraints in a real TOI statement: a solution
+// for a subtask also passes the subtasks it `covers` (indices, transitively
+// closed, never itself). Subtask 0 is the brute force. Every middle subtask is
+// either the next step of a chain (N ≤ 100 ⊂ N ≤ 5000 ⊂ …: it covers every
+// earlier chain step, and sometimes an earlier special case) or a special case
+// ("the tree is a line") that covers nothing. The last subtask is the full
+// solution and covers all others. Requirements rise with the index, so a
+// subtask never covers one that is harder.
+const CHAIN_ODDS = 0.6;
+const SPECIAL_IN_CHAIN = 0.35;
+export function subtaskCovers(rng, k) {
+  const covers = Array.from({ length: k }, () => new Set());
+  const chain = [0];
+  const special = [];
+  const absorb = (j, c) => {
+    covers[j].add(c);
+    for (const x of covers[c]) covers[j].add(x);
+  };
+  for (let j = 1; j < k - 1; j++) {
+    if (chance(rng, CHAIN_ODDS)) {
+      for (const c of chain) absorb(j, c);
+      for (const c of special) if (chance(rng, SPECIAL_IN_CHAIN)) absorb(j, c);
+      chain.push(j);
+    } else {
+      special.push(j);
+    }
+  }
+  for (let j = 0; j < k - 1; j++) covers[k - 1].add(j);
+  return covers.map((c) => [...c].sort((a, b) => a - b));
+}
+
 /**
  * Generate one day's problems.
  * opts.used: Set (or array) of zh titles already used in this contest; it is
@@ -120,6 +151,7 @@ export function generateProblems(def, rng, day = 0, opts = {}) {
     const total = weights.reduce((a, b) => a + b, 0);
     const points = weights.map((w) => Math.floor((w / total) * 100));
     points[k - 1] += 100 - points.reduce((a, b) => a + b, 0);
+    const covers = subtaskCovers(rng, k);
     problems.push({
       label: String.fromCharCode(65 + i),
       day,
@@ -132,6 +164,7 @@ export function generateProblems(def, rng, day = 0, opts = {}) {
         points: pts,
         req: difficulty - (SUBTASK_SPREAD * (k - 1 - j)) / (k - 1),
         brute: j === 0, // first subtask is usually brute force → leans on implementation
+        covers: covers[j],
       })),
     });
   }
@@ -255,6 +288,7 @@ export const compactProblem = (pr) => ({
   topics: problemTopics(pr).map((t) => ({ id: t.id, w: t.w })),
   difficulty: Math.round(pr.difficulty),
   subtasks: pr.subtasks.map((s) => s.points),
+  covers: pr.subtasks.map((s) => s.covers ?? []),
 });
 
 // Rank a final score against the NPC field and resolve awards/qualification.

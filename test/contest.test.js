@@ -39,7 +39,7 @@ function scriptedAction(s) {
   for (let i = 0; i < run.problems.length; i++) {
     if (canAct(run, { type: 'optimize', problem: i })) return { type: 'optimize', problem: i };
     if (canAct(run, { type: 'hack', problem: i })) return { type: 'hack', problem: i };
-    if (canAct(run, { type: 'test', problem: i }) && run.progress[i].next > 0) return { type: 'test', problem: i };
+    if (canAct(run, { type: 'test', problem: i }) && run.progress[i].solved.some(Boolean)) return { type: 'test', problem: i };
   }
   return autoAction(run) ?? { type: 'end' };
 }
@@ -84,7 +84,10 @@ test('the session result has the runContest shape plus a review', () => {
   if (r.score < r.maxScore) assert.ok(r.review && r.review.topic && r.review.zh.includes('輸在'));
 });
 
-test('the auto policy is about as strong as the old simulateRun', () => {
+// Failed ideas no longer lock a whole problem and one solution can cover several
+// subtasks, so the session AI is somewhat stronger than the old one; field
+// means in contests.js are tuned for that.
+test('the auto policy is in the same range as the old simulateRun', () => {
   for (const id of ['regional', 'nhspc', 'toi1', 'ioi']) {
     const def = CONTESTS[id];
     const rng = createRng(11);
@@ -97,7 +100,7 @@ test('the auto policy is about as strong as the old simulateRun', () => {
       session += simulateRun(npc, problems, def.duration, rng).score;
     }
     const ratio = session / legacy;
-    assert.ok(ratio > 0.9 && ratio < 1.1, `${id}: session=${session} legacy=${legacy}`);
+    assert.ok(ratio > 0.85 && ratio < 1.6, `${id}: session=${session} legacy=${legacy}`);
   }
 });
 
@@ -113,16 +116,15 @@ test('the cutoff gap is computed correctly', () => {
   assert.equal(cutoffGap(rankContest({ ...def, qualifies: undefined }, 10, [20])), null);
 });
 
-test('reading all problems narrows the difficulty estimate', () => {
+test('reading all problems reveals difficulty estimates and costs time', () => {
   const rng = createRng(8);
   const s = startContest(CONTESTS.nhspc, strongPlayer(), rng);
   s.run.me.stress = 20;
-  const err = () => s.run.problems.reduce((a, pr, i) => a + Math.abs(estimatedDifficulty(s, i) - pr.difficulty), 0);
-  const before = err();
+  assert.ok(s.run.problems.every((_, i) => estimatedDifficulty(s, i) === null));
   const t = s.run.t;
   act(s, { type: 'read' }, rng);
   assert.ok(s.run.t > t);
-  assert.ok(err() < before);
+  assert.ok(s.run.problems.every((_, i) => typeof estimatedDifficulty(s, i) === 'number'));
   assert.equal(canAct(s.run, { type: 'read' }), false);
 });
 
@@ -139,16 +141,17 @@ test('stress-testing lowers the WA rate; TLE is fixed by optimizing', () => {
   for (let i = 0; i < 300; i++) {
     for (const mode of ['plain', 'tested']) {
       const run = newRun({ ...p, form: 0 }, generateProblems(def, rng), 1000);
-      run.progress[0].next = run.problems[0].subtasks.length - 1; // a non-brute-force subtask
+      actRun(run, { type: 'read' }, rng);
+      const last = run.problems[0].subtasks.length - 1; // the full solution: not brute force
       if (mode === 'tested') actRun(run, { type: 'test', problem: 0 }, rng);
-      actRun(run, { type: 'attempt', problem: 0 }, rng);
+      actRun(run, { type: 'attempt', problem: 0, subtasks: [last] }, rng);
       const st = run.progress[0];
       if (st.status === 'wa') wa[mode]++;
       if (st.status === 'tle') {
         tle++;
         assert.equal(canAct(run, { type: 'attempt', problem: 0 }), false);
         for (let k = 0; k < 5 && st.status === 'tle'; k++) actRun(run, { type: 'optimize', problem: 0 }, rng);
-        if (st.status === 'idle' && st.next === run.problems[0].subtasks.length) fixed++;
+        if (st.status === 'idle' && st.solved.every(Boolean)) fixed++;
       }
     }
   }
@@ -162,7 +165,9 @@ test('a rushed submission in the last minutes can be blocked', () => {
   const run = newRun({ ...p, form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
   run.t = 95;
   run.lastSubmit = 94;
+  run.progress[0].read = true;
   run.progress[0].status = 'wa';
+  run.progress[0].pending = [0];
   run.me.debug = 120; // fix takes 8 minutes → overtime anyway
   actRun(run, { type: 'attempt', problem: 0 }, rng);
   assert.ok(run.over);
@@ -170,7 +175,8 @@ test('a rushed submission in the last minutes can be blocked', () => {
   const run2 = newRun({ ...p, form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
   run2.t = 90;
   run2.lastSubmit = 89;
-  run2.progress[0].stuck = true;
+  run2.progress[0].read = true;
+  run2.progress[0].failed[0] = true;
   actRun(run2, { type: 'hack', problem: 0 }, rng); // 10 minutes of hacking, then submit at t=100
   assert.ok(run2.events.some((e) => e.kind === 'hack' || e.kind === 'blocked' || e.kind === 'wait'));
   assert.ok(FINAL_GAP > 3);
@@ -181,6 +187,8 @@ test('hacking a stuck problem gives a few partial points at most', () => {
   let total = 0;
   for (let i = 0; i < 100; i++) {
     const run = newRun({ ...strongPlayer(), form: 0 }, generateProblems(CONTESTS.nhspc, rng), 300);
+    run.progress[3].read = true;
+    run.progress[3].failed = run.progress[3].failed.map(() => true);
     run.progress[3].stuck = true;
     assert.ok(actRun(run, { type: 'hack', problem: 3 }, rng));
     assert.ok(run.progress[3].score <= 30);

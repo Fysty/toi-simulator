@@ -1,8 +1,10 @@
 // UI smoke test without a browser: stubs the DOM, imports src/ui/app.js and
 // clicks through a whole game. Contests alternate between being played by hand
-// (read / 對拍 / rest / attempt / optimize / hack / end) and auto-played. Fails
-// on any "undefined", "NaN" or "[object Object]" in the rendered HTML, or if the
-// game never reaches its ending.   npm run smoke
+// (read one / read the rest / pick subtask chips / attempt a set / 對拍 / rest /
+// debug / optimize / hack / end) and auto-played. Fails on any "undefined",
+// "NaN" or "[object Object]" in the rendered HTML, if an unread problem's row
+// shows subtasks, guesses or topic names, or if the game never reaches its
+// ending.   npm run smoke
 const listeners = {};
 const app = { innerHTML: '', addEventListener: (t, f) => (listeners[t] = f) };
 const store = {};
@@ -16,8 +18,26 @@ const check = (where) => {
   if (/undefined|NaN|\[object Object\]/.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 4000)); throw new Error('bad render: ' + where); }
 };
 const enabled = () => [...app.innerHTML.matchAll(/<button data-action="(c:[^"]+)" (disabled)?/g)].filter(m => !m[2]).map(m => m[1]);
+const { TOPICS } = await import(new URL('../src/data/topics.js', import.meta.url));
+const topicWords = TOPICS.flatMap(t => [t.zh, t.en]);
+const rows = () => [...app.innerHTML.matchAll(/<tr( class="unread")? data-problem="(\d+)">([\s\S]*?)<\/tr>/g)].map(m => ({ unread: !!m[1], i: Number(m[2]), html: m[3] }));
+// An unread problem shows its label, title and a read button, nothing else.
+let unreadChecked = 0;
+const checkUnread = (where) => {
+  const run = JSON.parse(store['toi-sim-save']).pendingContest?.run;
+  for (const r of rows()) {
+    if (!r.unread) continue;
+    const name = run.problems[r.i].name;
+    const text = r.html.split(name.zh).join('').split(name.en).join('');
+    const leak = topicWords.find(w => text.includes(w));
+    if (/c:sel:|c:attempt|c:test|c:hack|class="sub|beliefs|≈/.test(r.html) || leak || !r.html.includes(`c:read:${r.i}`)) {
+      console.log(r.html); throw new Error(`unread row leaks info (${leak ?? 'chips/actions'}): ${where}`);
+    }
+    unreadChecked++;
+  }
+};
 click('start');
-let interactive = 0, auto = 0, finals = 0, sawGap = 0, sawReview = 0, sawWait = 0;
+let interactive = 0, auto = 0, finals = 0, sawGap = 0, sawReview = 0, sawWait = 0, singleReads = 0, bulkReads = 0, multiSets = 0, chipClicks = 0;
 const over = () => /再玩一次|Play again/.test(app.innerHTML);
 for (let i = 0; i < 400 && !over(); i++) {
   if (i === 30) click('lang');
@@ -28,12 +48,30 @@ for (let i = 0; i < 400 && !over(); i++) {
     interactive++;
     let steps = 0;
     while (!app.innerHTML.includes('c:finish')) {
+      checkUnread('contest step ' + steps);
       const acts = enabled();
-      const pref = acts.find(a => a === 'c:read') ?? acts.find(a => a.startsWith('c:optimize')) ?? acts.find(a => a.startsWith('c:attempt'))
-        ?? acts.find(a => a.startsWith('c:hack')) ?? 'c:end';
-      if (steps % 7 === 3 && acts.includes('c:rest')) click('c:rest');
-      else if (steps % 5 === 2) { const t = acts.find(a => a.startsWith('c:test')); click(t ?? pref); }
-      else click(pref);
+      const single = acts.find(a => /^c:read:\d+$/.test(a));
+      // Read one problem first, then sometimes read the rest in bulk.
+      if (single && (steps === 0 || (interactive % 3 === 0 && steps < 6))) { click(single); singleReads++; }
+      else if (acts.includes('c:read') && steps < 6) { click('c:read'); bulkReads++; }
+      else if (single) { click(single); singleReads++; }
+      else if (steps % 7 === 3 && acts.includes('c:rest')) click('c:rest');
+      else if (steps % 5 === 2 && acts.some(a => a.startsWith('c:test'))) click(acts.find(a => a.startsWith('c:test')));
+      else {
+        const pref = acts.find(a => a.startsWith('c:optimize')) ?? acts.find(a => a.startsWith('c:attempt')) ?? acts.find(a => a.startsWith('c:hack')) ?? 'c:end';
+        const m = /^c:attempt:(\d+)$/.exec(pref);
+        const chips = m ? acts.filter(a => a.startsWith(`c:sel:${m[1]}:`)) : [];
+        if (chips.length >= 2 && steps % 2 === 0) {
+          // Build a set by hand: drop the default pick, add two others.
+          const before = app.innerHTML;
+          for (const c of [chips[0], chips[chips.length - 1], chips[1]]) { click(c); chipClicks++; check('chip ' + c); }
+          if (app.innerHTML === before) throw new Error('chip clicks did not re-render');
+          const sel = (app.innerHTML.match(new RegExp(`data-action="c:sel:${m[1]}:\\d+" +class="sub sel"`, 'g')) ?? []).length;
+          if (sel >= 2) multiSets++;
+          const a = enabled().find(x => x === pref);
+          click(a ?? enabled().find(x => x.startsWith('c:attempt')) ?? 'c:end');
+        } else click(pref);
+      }
       check('contest step ' + steps);
       if (/上傳間隔|submission interval/.test(app.innerHTML)) sawWait++;
       if (++steps > 500) throw new Error('contest did not end');
@@ -48,7 +86,8 @@ for (let i = 0; i < 400 && !over(); i++) {
 }
 if (!over()) throw new Error('game did not reach its ending');
 if (!interactive || !auto) throw new Error('expected both interactive and auto contests');
-console.log({ interactive, auto, finals, sawGap, sawReview, sawWait });
+if (!singleReads || !bulkReads || !chipClicks || !multiSets || !unreadChecked) throw new Error('expected single reads, bulk reads, chip clicks, a multi-subtask set and unread rows');
+console.log({ interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked });
 console.log(app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 600));
 
 // Phase 2: a staged contest (rounds dayGap weeks apart, e.g. TOI 一階 一模/二模).
@@ -74,7 +113,8 @@ if (staged) {
   const playRound = () => {
     for (let steps = 0; !app.innerHTML.includes('c:finish'); steps++) {
       const acts = enabled();
-      click(acts.find(a => a === 'c:read') ?? acts.find(a => a.startsWith('c:attempt')) ?? acts.find(a => a.startsWith('c:optimize')) ?? 'c:end');
+      checkUnread('staged step ' + steps);
+      click(acts.find(a => a === 'c:read') ?? acts.find(a => a.startsWith('c:attempt')) ?? acts.find(a => a.startsWith('c:optimize')) ?? acts.find(a => /^c:read:/.test(a)) ?? 'c:end');
       check('staged step ' + steps);
       if (steps > 500) throw new Error('staged round did not end');
     }
