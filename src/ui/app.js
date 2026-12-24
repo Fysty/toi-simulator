@@ -242,6 +242,8 @@ function dispatch(action) {
     if (!state.pendingContest) collectCards(messagesOf(week).slice(seen)); // the contest is over
     fresh = JUDGED.test(action) || arg === 'finish' || arg === 'results' || arg === 'nextday' || arg === 'auto' || arg === 'end';
     render();
+    // On a phone the page scrolls: opening a problem shows its top, going back shows its card again.
+    if (arg === 'open' || arg === 'over') app.querySelector?.('.task-head, tr.focus')?.scrollIntoView?.({ block: 'nearest' });
   } else if (!state) {
     return;
   } else if (action === 'history' || action === 'history-back') {

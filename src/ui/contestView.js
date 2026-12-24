@@ -257,7 +257,8 @@ function problemParts(s, i, h) {
   return { ...base, chipList, main, test, hack, est, cover, sel };
 }
 
-const nameButton = (i, v, { tr, esc }) => `<button class="link" data-action="c:open:${i}">${esc(tr(v.name))}</button>`;
+// The second button is for phones, which have no task list on the side.
+const nameButton = (i, v, { L, tr, esc }) => `<button class="link" data-action="c:open:${i}">${esc(tr(v.name))}</button><button class="detail" data-action="c:open:${i}">${L('詳細資訊', 'Details')}</button>`;
 
 function liveRow(s, i, h) {
   const { L, esc } = h;
@@ -289,7 +290,7 @@ function problemPage(s, i, h) {
   const { L, tr, esc } = h;
   const { v, status, scls, chipList, main, test, hack, est, cover, sel } = problemParts(s, i, h);
   const paper = `<div class="paper ${v.read ? '' : 'sealed'}" aria-hidden="true">${[92, 78, 85, 40].map((w) => `<i style="width:${w}%"></i>`).join('')}</div>`;
-  const head = `<div class="task-head"><h2>${esc(v.label)}. ${esc(tr(v.name))}</h2><span class="${scls}">${status}</span><strong class="task-score">${v.score}</strong></div>`;
+  const head = `<button class="back" data-action="c:over">‹ ${L('返回總覽', 'Back to overview')}</button><div class="task-head"><h2>${esc(v.label)}. ${esc(tr(v.name))}</h2><span class="${scls}">${status}</span><strong class="task-score">${v.score}</strong></div>`;
   if (!v.read) {
     return `<div class="task-page unread-page">${head}${paper}<p class="muted">${L('還沒讀題：子題、難度、類型都不知道。', 'Not read yet: subtasks, difficulty and type unknown.')}</p><div class="c-actions">${main}</div></div>`;
   }
@@ -394,14 +395,18 @@ function renderLive(state, h, ended = null) {
     </header>
     <div class="time-bar" role="progressbar" aria-label="${L('已過時間', 'Time used')}" aria-valuenow="${Math.round(passed)}"><i style="width:${passed.toFixed(1)}%"></i><b style="width:${((FINAL_WINDOW / run.duration) * 100).toFixed(1)}%"></b></div>
     <aside class="cms-side">
+      <div class="side-info">
       <div class="clock ${final ? 'final' : ''}"><small>${L('剩餘時間', 'Time left')}</small>${fmtClock(Math.max(0, left))}</div>
       <p class="small ${final ? 'bad' : 'muted'}">${final ? L('最後 15 分鐘：沒有上傳間隔限制', 'Final 15 min: no submission interval') : L(`已過 ${fmtClock(run.t)}，共 ${fmtClock(run.duration)}`, `${fmtClock(run.t)} of ${fmtClock(run.duration)} used`)}</p>
       <div class="side-line"><span>${L('總分', 'Score')}</span><span><strong class="live-score">${score}</strong> / ${s.maxScore}</span></div>
       <div class="side-line"><span>${L('緊張度', 'Nerves')}</span><span class="bar ${run.me.stress > 70 ? 'warn' : ''}"><i style="width:${Math.round(run.me.stress)}%"></i></span><span>${Math.round(run.me.stress)}</span></div>
+      </div>
       ${taskNav(s, h)}
       <div class="side-acts">
         ${btn('c:read', `📖 ${unread === run.problems.length ? L('先把所有題目讀完', 'Read all problems') : L('讀完剩下的題目', 'Read the rest')} <small>~${Math.round(readMinutes(run))}′</small>${kb('⇧R')}`, canAct(run, { type: 'read' }))}
         ${btn('c:rest', `🧋 ${L('休息、喝飲料', 'Break & a drink')} <small>~8′</small>${kb('⇧B')}`, canAct(run, { type: 'rest' }))}
+      </div>
+      <div class="side-acts leave">
         ${btn('c:end', `${moreDays ? (roundGap(def) > 0 ? L('結束這一場', 'End this round') : L('結束今天', 'End this day')) : L('提早交卷', 'End contest early')}`, !run.over)}
         ${btn('c:auto', `${L('自動打完這場', 'Auto-play this contest')}`, !run.over)}
       </div>
@@ -412,13 +417,13 @@ function renderLive(state, h, ended = null) {
         <details class="rules"><summary>${L('怎麼玩', 'How it works')}</summary><p>${L(
         '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
         'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
-      )}</p><p>${L(
+      )}</p><p class="keys">${L(
         '按題號字母選題，V 打開單題頁，R 讀題、數字鍵勾子題、Enter 寫；按 ? 看全部快捷鍵。',
         'Press a problem letter to pick it, V to open its page, R to read, digits to tick subtasks, Enter to write; ? lists every shortcut.',
       )}</p></details></section>
       <div class="cms-bottom">
         <section class="panel"><h2>${L('評測紀錄', 'Submissions')}</h2>
-          <div class="timeline log" data-scroll="log">${log || `<div class="muted">${L('比賽開始！先決定要讀哪一題。', 'The contest begins! Pick a problem to read.')}</div>`}</div></section>
+          <div class="timeline log" data-scroll="log">${log || `<div class="muted empty">${L('比賽開始！先決定要讀哪一題。', 'The contest begins! Pick a problem to read.')}</div>`}</div></section>
         <div class="hall">${contestScene(s.contestId, { bg: state.player.backgroundId, mood, left: Math.max(0, left) / run.duration })}</div>
       </div>
     </main></div>`;

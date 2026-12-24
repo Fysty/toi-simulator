@@ -28,20 +28,7 @@ button small { opacity: 0.8; font-weight: 400; }
 .timeline > div { padding: 1px 0; }
 .final .final-score { font-size: 1.4rem; margin-bottom: 6px; }
 .interim .gap { font-size: 1.4rem; }
-@media (max-width: 800px) {
-  .c-actions { justify-content: flex-start; }
-}
-/* Narrow screens: each problem becomes a small card (label, name + chips, score; actions below). */
-@media (max-width: 640px) {
-  table.problems, table.problems tbody { display: block; }
-  table.problems tr:first-child { display: none; }
-  table.problems tr { display: grid; grid-template-columns: 2em 1fr auto auto; gap: 2px 6px; border-bottom: 1px solid var(--line); padding: 6px 0; }
-  table.problems td { border: 0; padding: 0 2px; align-self: center; }
-  table.problems td:nth-child(3) { display: none; }
-  table.problems td.acts { grid-column: 1 / -1; }
-}
-
-table.problems tr.focus > td { background: color-mix(in srgb, var(--contest) 12%, transparent); }
+/* The problem the keyboard acts on. */
 table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) inset; }
 
 /* ---------- the judge ---------- */
@@ -62,6 +49,8 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
 .anim .clock.final { animation: tick 1s steps(2, jump-none) infinite; }
 @keyframes tick { to { opacity: 0.5; } }
 .cms-side p { margin: 0; }
+.side-info { display: contents; }
+.detail, .back { display: none; }
 .side-line { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
 .side-line > :first-child { width: 4em; }
 .side-line .bar { flex: 1; }
@@ -89,6 +78,7 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
 .final-minutes .cms-main { background: color-mix(in srgb, var(--bad) 9%, transparent); }
 .log { max-height: 128px; overflow: auto; }
 .log > div { display: grid; grid-template-columns: 4em 1fr; border-bottom: 1px solid var(--line); padding: 2px 4px; }
+.log > .empty { display: block; border: 0; }
 .log time { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .log > .good { background: color-mix(in srgb, var(--good) 13%, transparent); }
 .log > .bad { background: color-mix(in srgb, var(--bad) 11%, transparent); }
@@ -135,13 +125,55 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
 .fresh .reveal svg.scene { animation: hold 1.6s steps(1) both; }
 
 @media (max-width: 1100px) { .cms-bottom { grid-template-columns: 1fr; } .hall { display: none; } }
+/* ---------- phones: time and score stay on top, problems are cards, the verdict stays at the bottom ---------- */
 @media (max-width: 800px) {
-  .cms { display: block; }
-  .cms-side { border-right: 0; border-bottom: 2px solid var(--edge); }
-  .tasks { flex-direction: row; overflow-x: auto; }
-  .task { width: auto; flex: none; border-bottom: 0; border-right: 1px solid var(--line); }
-  .task .t-name { display: none; }
-  .task.over .t-name { display: block; }
-  .side-acts { grid-template-columns: 1fr 1fr; }
+  .cms { display: flex; flex-direction: column; }
+  .cms .cms-top { padding: 6px 10px; flex-wrap: nowrap; }
+  .cms-top h1 { font-size: 1rem; }
+  .cms-top .row { flex: none; flex-wrap: nowrap; gap: 6px; }
+  .cms-top .row > span { display: none; }
+  .cms-top button { font-size: 0.75rem; padding: 3px 6px; }
+  .cms-side { display: contents; }
+  .tasks { display: none; }
+  .side-info { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: center; padding: 6px 12px; background: var(--shade); background: color-mix(in srgb, var(--bar) 60%, var(--panel)); border-bottom: 2px solid var(--edge); }
+  .side-info .clock { grid-row: 1 / span 2; font-size: 1.7rem; }
+  .side-info > p { display: none; }
+  .side-acts { grid-template-columns: 1fr 1fr; padding: 10px 10px 0; }
+  .side-acts button, .c-actions button { min-height: 40px; }
+  .side-acts.leave { order: 1; padding: 2px 10px 14px; }
+  .cms-main { padding: 10px; gap: 10px; flex: 1; }
+  .cms-main > .panel { padding: 0 10px 10px; }
+
+  /* Each problem is a card: name, status, score and 詳細資訊; guesses; subtasks; actions. */
+  table.problems, table.problems tbody { display: block; }
+  table.problems tr:first-child { display: none; }
+  table.problems tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 6px 8px; align-items: center; padding: 12px 0; border-bottom: 2px solid var(--line); }
+  table.problems td { border: 0; padding: 0; }
+  table.problems tr.focus > td:first-child { box-shadow: none; }
+  table.problems td:nth-child(3) { display: none; }
+  table.problems td.pcell { display: contents; }
+  .pcell > .link { grid-area: 1 / 2; }
+  .pcell > .detail { grid-area: 1 / 5; }
+  .pcell > div { grid-column: 1 / -1; margin: 0; }
+  table.problems td:nth-child(1) { grid-area: 1 / 1; }
+  table.problems td:nth-child(4) { grid-area: 1 / 3; font-size: 0.8rem; }
+  table.problems td:nth-child(5) { grid-area: 1 / 4; font-size: 1.1rem; }
+  table.problems td.acts { grid-column: 1 / -1; }
+  .detail { display: block; font-size: 0.8rem; padding: 4px 8px; }
+  .subs { gap: 6px; }
+  button.sub { min-width: 44px; min-height: 34px; font-size: 0.86rem; }
+  .c-actions, .task-page .c-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .c-actions .primary { grid-column: 1 / -1; }
+
+  .task-page { padding-top: 10px; }
+  .back { display: block; margin-bottom: 8px; }
+  .task-head { flex-wrap: wrap; }
+  .task-head h2 { font-size: 1.15rem; margin: 0; }
+  /* What sticks to the top and bottom must not cover what is scrolled to. */
+  .task-head, table.problems tr { scroll-margin: 130px 0 60px; }
+
+  .verdict { order: 1; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
+  .verdict:has(.to-results) .outcome { display: none; }
+  .rules .keys { display: none; }
   .podium { grid-template-columns: 1fr; }
 }
