@@ -36,6 +36,11 @@ export const SCHEDULE = [
   { week: 37, type: 'contest', id: 'toi2' },
   { week: 40, type: 'exam', zh: '第二次段考', en: '2nd midterm' },
   { week: 41, type: 'contest', id: 'apio' },
+  // 決選 (國手 = top 4 of 複選 40% + 第二階段 60%) is decided right after
+  // APIO's result, listed after it so APIO goes first. type 'selection': game.js
+  // decides it here only if it is still pending (a 二階 member with no APIO
+  // result), and lists it in the calendar only while it is pending.
+  { week: 41, type: 'selection', id: 'toi_final', zh: 'TOI 決選結果公布', en: 'TOI final selection results' },
   { week: 45, type: 'apcs', zh: 'APCS 檢測（6月）', en: 'APCS exam (Jun)' },
   { week: 44, type: 'custom', id: 'science_qual_exam', grades: [11], zh: '科學班資格考', en: 'Science-class qualifying exam', run: scienceQualExam, eligible: isScienceClass },
   { week: 46, type: 'exam', zh: '期末考', en: 'Final exam' },

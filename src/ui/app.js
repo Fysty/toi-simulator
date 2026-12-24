@@ -15,7 +15,7 @@ import { ACTIVITIES, isAvailable } from '../core/activities.js';
 import { weekInfo } from '../core/calendar.js';
 import { TOPICS } from '../data/topics.js';
 import { BACKGROUNDS } from '../data/backgrounds.js';
-import { CONTESTS } from '../data/contests.js';
+import { CONTESTS, contestName } from '../data/contests.js';
 import {
   renderContestView,
   handleContestClick,
@@ -24,6 +24,7 @@ import {
   gapLine,
   roundLabel,
   topicNames,
+  selectionBlock,
 } from './contestView.js';
 import {
   historyByTerm,
@@ -246,6 +247,7 @@ function renderGame() {
       <main>
         ${renderPlanOrBanner(planHtml)}
         ${renderLastContest()}
+        ${renderLastFinal()}
         <div class="panel">
           <h2>${L('近期行事曆', 'Coming up')}</h2>
           <ul class="plain">
@@ -296,17 +298,30 @@ function renderLog() {
     .join('');
 }
 
+// The TOI 決選 announced last week (a results entry, not a contest).
+function renderLastFinal() {
+  const r = (state.results ?? []).find((x) => x.contestId === 'toiFinal' && x.week === state.week - 1);
+  if (!r?.selection) return '';
+  return `<div class="panel">
+    <h2>📋 ${tr(contestName('toiFinal'))}</h2>
+    ${gapLine(r, { L, tr })}
+    ${selectionBlock(r.selection, { L, tr, esc })}
+  </div>`;
+}
+
 function renderLastContest() {
   const r = state.lastContest;
   if (!r || r.week !== state.week - 1) return '';
   const def = CONTESTS[r.contestId];
+  const sel = r.selection;
   return `<div class="panel">
     <h2>🏁 ${tr(def)}</h2>
     <p>${L('總分', 'Score')} <strong>${r.score}</strong> / ${r.maxScore} ·
-       ${L('排名', 'Rank')} <strong>${r.rank}</strong> / ${r.fieldSize} ·
+       ${sel?.stage === 'prelim' ? L('複選排名', 'Stage-1 rank') : L('排名', 'Rank')} <strong>${r.rank}</strong> / ${r.fieldSize} ·
        ${L('最高分', 'Top')} ${r.topScore} · ${L('中位數', 'Median')} ${r.median}
-       ${r.cutoff !== null ? ` · ${L('晉級線', 'Cutoff')} ${r.cutoff}` : ''}</p>
+       ${r.cutoff !== null && !sel ? ` · ${L('晉級線', 'Cutoff')} ${r.cutoff}` : ''}</p>
     ${gapLine(r, { L, tr })}
+    ${selectionBlock(sel, { L, tr, esc })}
     ${r.review ? `<p class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</p>` : ''}
     ${r.days.map((d, di) => `
       ${r.days.length > 1 ? `<h3>${roundLabel(def, di, L)}</h3>` : ''}
@@ -332,7 +347,7 @@ function renderEnding() {
       <h2>${L('三年的成績', 'Three years in review')}</h2>
       <table>
         <tr><th>${L('比賽', 'Contest')}</th><th>${L('年級', 'Grade')}</th><th class="num">${L('分數', 'Score')}</th><th class="num">${L('排名', 'Rank')}</th><th>${L('結果', 'Result')}</th></tr>
-        ${state.results.map((r) => `<tr><td>${tr(CONTESTS[r.contestId])}</td><td>${10 + r.year}</td>
+        ${state.results.map((r) => `<tr><td>${tr(contestName(r.contestId))}</td><td>${10 + r.year}</td>
           <td class="num">${r.score}/${r.maxScore}</td><td class="num">${r.rank}/${r.fieldSize}</td>
           <td>${r.award ? tr(r.award) : ''} ${r.qualified ? `→ ${tr(CONTESTS[r.qualified])}` : ''}</td></tr>`).join('')}
       </table>
@@ -381,7 +396,7 @@ function renderHistoryWeek(w) {
   const focusTopic = e.focus ? TOPICS.find((t) => t.id === e.focus) : null;
   const cls = ['hweek', w.contests.length ? 'has-contest' : ''].filter(Boolean).join(' ');
   return `<details class="${cls}">
-    <summary><span class="when">${tr(e.label)}</span>${w.contests.map((r) => ` <span class="contest">🏁 ${esc(tr(CONTESTS[r.contestId] ?? { zh: r.contestId, en: r.contestId }))} ${r.score}/${r.maxScore}</span>`).join('')}${deltas ? ` <span class="muted small">${esc(deltas)}</span>` : ''}</summary>
+    <summary><span class="when">${tr(e.label)}</span>${w.contests.map((r) => ` <span class="contest">${r.contestId === 'toiFinal' ? '📋' : '🏁'} ${esc(tr(contestName(r.contestId)))} ${r.score}/${r.maxScore}</span>`).join('')}${deltas ? ` <span class="muted small">${esc(deltas)}</span>` : ''}</summary>
     <div class="hbody">
       ${e.plan?.length ? `<div class="small">${L('計畫', 'Plan')}：${esc(planText(e.plan, lang))}${focusTopic ? ` · ${L('專注', 'focus')} ${esc(tr(focusTopic))}` : ''}</div>` : ''}
       ${e.messages.length ? e.messages.map((m) => `<div class="${m.tone}">${esc(tr(m))}</div>`).join('') : `<div class="muted">${L('平凡的一週。', 'An uneventful week.')}</div>`}
@@ -391,10 +406,11 @@ function renderHistoryWeek(w) {
 }
 
 function renderHistoryContest(r) {
-  const def = CONTESTS[r.contestId];
+  const def = contestName(r.contestId);
   const days = r.days ?? [];
   return `<div class="hcontest">
-    <div><strong>🏁 ${esc(contestLine(r, lang))}</strong></div>
+    <div><strong>${r.contestId === 'toiFinal' ? '📋' : '🏁'} ${esc(contestLine(r, lang))}</strong></div>
+    ${selectionBlock(r.selection, { L, tr, esc })}
     ${r.dayEvent ? `<div class="muted">📢 ${esc(tr(r.dayEvent))}</div>` : ''}
     ${r.review ? `<div class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</div>` : ''}
     ${days.length ? `<details><summary>${L('題目與評測紀錄', 'Problems and verdicts')}</summary>

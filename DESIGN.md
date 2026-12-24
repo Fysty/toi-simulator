@@ -109,6 +109,16 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 * Contest-day events have a time (`at` in contestDayEvents.js): 「不存在的
   bug」 and bad test data happen mid-contest, the upload-interval mishap near
   the end, and travel mishaps before the start.
+* **TOI selection** (official 遴選作業要點, revised 2026-11-13; user's notes:
+  「二階沒算一階成績，要加權」): the 一階 camp is a persistent cohort of 29
+  NPCs plus you. 二階's field is exactly the NPCs in the 複選 top 12, and the
+  same people sit APIO. Every part is converted to a 0–100 scale first.
+  複選 = mocks 80% + 平時 20%; 第二階段 = mocks 75% + 平時 15% + APIO 10%
+  (80/20 without APIO); 決選 = 複選 40% + 第二階段 60%, top 4 are the 國手,
+  announced after APIO. Ties: more 100-point problems first, then the smaller
+  variance between mocks. 平時成績 comes from your mock performance against
+  the camp, your practice share in the camp weeks, motivation, condition and
+  a little luck (`src/core/selection.js`).
 * NPC fields are sampled from `{size, mean, sd}` per contest; rank and cutoff
   are real outcomes of the simulation, not dice rolls.
 * The player sees a per-problem table and a timeline (`01:23 ✅ AC B 子任務 2 (+30)`).
@@ -117,11 +127,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 21/36/49 | 97% | 90% | 35% | 5.2% | <0.5% | 0 |
-| balanced | 19/32/44 | 88% | 45% | 6% | 0.2% | <0.5% | 0 |
+| grinder | 21/36/49 | 97% | 90% | 36% | 6.2% | <0.5% | 0 |
+| balanced | 19/32/44 | 88% | 45% | 6% | 0.4% | <0.5% | 0 |
 | casual | 16/26/33 | 25% | 0.4% | 0 | 0 | 0 | 0 |
 | gradesFirst | 13/21/27 | 12% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 15/24/32 | 64% | 16% | 0.2% | 0 | 0 | 13.3 |
+| reckless | 15/24/32 | 64% | 16% | 0.4% | 0 | 0 | 13.3 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -133,7 +143,10 @@ failures no longer lock a whole problem, which made the field about 1.4×
 stronger on TOI problems).
 Re-measured again after making failed subtasks retryable (before retuning,
 retries pushed grinder to 56% 二階 and 16% 國手).
-Field means after retuning: 區賽 31 · NHSPC 48 · 初選 40 · 一階 60 · 二階 70 · IOI 62.
+Re-measured after the weighted selection (before retuning: grinder 44% 二階,
+12% 國手).
+Field means after retuning: 區賽 31 · NHSPC 48 · 初選 40 · 一階 62 (29 NPCs) ·
+二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62.
 Field means are strengths on the game's scoring curve; they sit somewhat above
 the literal skill scale in §3.1 because more partial credit is now available.
 
@@ -154,9 +167,9 @@ structure come from those notes, which outrank the web sources.
 | Oct | **區賽** 分區複賽 | open (real: 校內初賽 first) | Top 12 → 全國賽 |
 | Dec | **全國賽** NHSPC final | via 區賽 | 9–11 problems (varies by year), 5 h. 一/二/三等獎, 佳作. **一、二等獎 → straight to TOI 一階 (免初選)** |
 | early Mar | **TOI 初選** | APCS 實作 ≥3, or NHSPC finalist | 5 problems, 3 h, online, C++ only, 4–7 subtasks each. Top 24 → 一階 |
-| mid–late Mar | **TOI 一階選訓營** | 24 from 初選 + 10 from NHSPC = 34 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each (4–7 subtasks per problem), ranked on the sum. Top 12 → 二階. Misses school; 二模 lands on 段考 week. |
-| mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each (4–7 subtasks per problem), ranked on the sum. Top 4 → IOI. Finishing 二階 → 推薦入大學 |
-| May | **APIO** | 二階 members | Medals (role in selection unconfirmed) |
+| mid–late Mar | **TOI 一階選訓營** | ~30 (official: 28–30), from 初選 plus NHSPC 一、二等獎 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each (4–7 subtasks per problem). Ranked on **複選 = mocks 80% + 平時成績 20%**. Top 12 → 二階. Misses school; 二模 lands on 段考 week. |
+| mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each (4–7 subtasks per problem), the same people as 一階's top 12. **第二階段 = mocks 75% + 平時 15% + APIO 10%**. The team is picked after APIO: **決選 = 複選 40% + 第二階段 60%**, top 4 → IOI. Finishing 二階 → 推薦入大學 |
+| May | **APIO** | 二階 members | Medals; **10% of 第二階段**. Without an APIO result by June 1, its 10% goes 5% to mocks and 5% to 平時 |
 | Jan (高三) | **學測** | — | Score /60 from grades |
 | Jul–Aug | **IOI** | 4 國手 | 2 days × 5 h × 3 problems. Medal → 保送 / 推薦 |
 
@@ -164,7 +177,6 @@ structure come from those notes, which outrank the web sources.
 
 * 區賽 quotas per region; NHSPC award ratios
 * whether the NHSPC final also has a practice day (模擬賽) before the real contest, as write-ups suggest
-* APIO's role in selection, which none of the sources mentioned
 * whether 高三 students can still be selected for that summer's IOI (a 2026 IOI silver medalist made the team in 高三, so probably yes)
 
 We should keep the real *structure* and contest names, but keep every person

@@ -9,12 +9,13 @@ import {
   coverClosure,
   readMinutes,
   currentScore,
-  finalizeContest,
   roundStanding,
   roundGap,
   FINAL_WINDOW,
 } from '../core/contestSession.js';
-import { contestAction, autoPlayPendingContest, finishPendingContest, nextContestDay } from '../core/game.js';
+import { contestAction, autoPlayPendingContest, finishPendingContest, nextContestDay, pendingResult } from '../core/game.js';
+import { finalPending } from '../core/selection.js';
+import { selectionLines } from '../core/history.js';
 
 /**
  * Label of round/day i (0-based): 第 N 場 / Round N for contests whose rounds are
@@ -325,9 +326,22 @@ function renderLive(state, h) {
 
 /** The big "差 N 分晉級" line, shared with the game screen. */
 export function gapLine(r, { L, tr }) {
+  const sel = r.selection;
   if (r.qualified) {
     const next = CONTESTS[r.qualified];
+    if (sel?.stage === 'final') return `<div class="gap good">🇹🇼 ${L(`入選國手！取得「${tr(next)}」資格`, `National team! You are going to the ${tr(next)}`)}</div>`;
     return `<div class="gap good">🎉 ${L(`晉級！取得「${tr(next)}」資格`, `Advanced to ${tr(next)}!`)}</div>`;
+  }
+  if (sel?.stage === 'stage2') {
+    return `<div class="gap">${L('國手名單：APIO 之後的決選公布', 'The team is picked in the final selection after APIO')}</div>`;
+  }
+  if (sel && r.gap != null && r.gap > 0) {
+    const gap = r.gap.toFixed(1);
+    const fin = sel.stage === 'final';
+    return `<div class="gap bad">${fin ? L(`差 ${gap} 分入選國手`, `${gap} short of the national team`) : L(`差 ${gap} 分晉級`, `${gap} short of advancing`)}</div>
+      <div class="muted">${fin
+        ? L(`國手線 ${sel.cutoff.toFixed(1)} 分，你的決選成績 ${sel.score.toFixed(1)} 分`, `Team line ${sel.cutoff.toFixed(1)}, your final score ${sel.score.toFixed(1)}`)
+        : L(`錄取線 ${sel.cutoff.toFixed(1)} 分，你的複選成績 ${sel.score.toFixed(1)} 分`, `Line ${sel.cutoff.toFixed(1)}, your stage-1 score ${sel.score.toFixed(1)}`)}</div>`;
   }
   if (r.gap != null && r.gap > 0) {
     return `<div class="gap bad">${L(`差 ${r.gap} 分晉級`, `${r.gap} point${r.gap === 1 ? '' : 's'} short of advancing`)}</div>
@@ -336,18 +350,56 @@ export function gapLine(r, { L, tr }) {
   return '';
 }
 
+/**
+ * The weighted selection scores of a result (複選 / 第二階段 / 決選): the
+ * formula lines and, for the 決選, the cohort table.
+ */
+export function selectionBlock(sel, h) {
+  if (!sel) return '';
+  const lines = selectionLines(sel, h.L('zh', 'en'));
+  return `<div class="selection">
+    ${lines.map((x, i) => `<div class="${i === 0 ? 'sel-main' : 'muted'}">${h.esc(x)}</div>`).join('')}
+    ${sel.stage === 'final' ? finalTable(sel, h) : ''}
+  </div>`;
+}
+
+/** The 決選 table: the 二階 cohort ranked, your row highlighted, a line under the team. */
+export function finalTable(sel, { L }) {
+  const f = (x) => (typeof x === 'number' ? x.toFixed(1) : '—');
+  const rows = (sel.rows ?? []).map((x) => {
+    const cls = [x.you ? 'you' : '', x.rank === sel.topK ? 'team-line' : ''].filter(Boolean).join(' ');
+    return `<tr${cls ? ` class="${cls}"` : ''}><td class="num">${x.rank}</td><td>${x.you ? L('你', 'You') : L('營隊同學', 'Camper')}${x.rank <= sel.topK ? ' 🇹🇼' : ''}</td>
+      <td class="num">${f(x.prelim)}</td><td class="num">${f(x.mockPct)}</td><td class="num">${f(x.daily)}</td>${sel.apio ? `<td class="num">${f(x.apioPct)}</td>` : ''}<td class="num">${f(x.stage2)}</td><td class="num"><strong>${f(x.final)}</strong></td></tr>`;
+  });
+  return `<table class="final-table">
+    <tr><th class="num">#</th><th></th><th class="num">${L('複選', 'Stage 1')}</th><th class="num">${L('二階模擬競試', 'Stage-2 mocks')}</th><th class="num">${L('平時', 'Homework')}</th>${sel.apio ? '<th class="num">APIO</th>' : ''}<th class="num">${L('第二階段', 'Stage 2')}</th><th class="num">${L('決選', 'Final')}</th></tr>
+    ${rows.join('')}
+  </table>
+  <p class="muted small">${L(
+    `決選 = 複選 40% + 第二階段 60%；第二階段 = 模擬競試 ${sel.apio ? '75% + 平時 15% + APIO 10%' : '80% + 平時 20%（沒有 APIO 成績）'}。各項先換算成 100 分。前 ${sel.topK} 名入選國手；同分時滿分題數多者優先，再比四次模擬競試較穩定者。`,
+    `Final = stage 1 40% + stage 2 60%; stage 2 = mocks ${sel.apio ? '75% + homework 15% + APIO 10%' : '80% + homework 20% (no APIO result)'}. Every part is scaled to 100 first. The top ${sel.topK} make the team; ties go to more full-score problems, then the steadier four mocks.`,
+  )}</p>`;
+}
+
 function renderFinal(state, h) {
   const { L, tr, esc, langButton } = h;
   const s = state.pendingContest;
   const def = CONTESTS[s.contestId];
-  const r = finalizeContest(s, def);
+  const r = pendingResult(state);
+  const sel = r.selection;
+  const rankLabel = sel?.stage === 'prelim' ? L('複選第', 'Stage-1 rank ') : sel?.stage === 'stage2' ? L('模擬競試第', 'Mock rank ') : L('第', 'Rank ');
+  const apioNote = def.id === 'apio' && finalPending(state, s.year)
+    ? `<p class="review">📋 ${L('按「繼續」公布 TOI 決選結果：APIO 佔第二階段 10%。', 'Press Continue for the TOI final selection: APIO is 10% of stage 2.')}</p>`
+    : '';
   return `
     <header class="top"><h1>🏁 ${tr(def)} · ${L('成績揭曉', 'Results')}</h1><div class="row">${langButton()}</div></header>
     <div class="panel final">
-      <div class="final-score"><strong>${r.score}</strong> / ${r.maxScore} · ${L('第', 'Rank ')}<strong>${r.rank}</strong>${L(` / ${r.fieldSize} 名`, ` / ${r.fieldSize}`)}</div>
+      <div class="final-score"><strong>${r.score}</strong> / ${r.maxScore} · ${rankLabel}<strong>${r.rank}</strong>${L(` / ${r.fieldSize} 名`, ` / ${r.fieldSize}`)}</div>
       ${gapLine(r, h)}
       ${r.award ? `<div class="gap good">🏅 ${tr(r.award)}</div>` : ''}
-      <p>${L('最高分', 'Top')} ${r.topScore} · ${L('中位數', 'Median')} ${r.median}${r.cutoff !== null ? ` · ${L('晉級線', 'Cutoff')} ${r.cutoff}` : ''}</p>
+      ${selectionBlock(sel, h)}
+      ${apioNote}
+      <p>${sel ? L('模擬競試最高分', 'Top mock total') : L('最高分', 'Top')} ${r.topScore} · ${L('中位數', 'Median')} ${r.median}${r.cutoff !== null && !sel ? ` · ${L('晉級線', 'Cutoff')} ${r.cutoff}` : ''}</p>
       ${r.review ? `<p class="review">🔍 ${L('賽後檢討', 'Review')}：${esc(tr(r.review))}</p>` : ''}
       ${r.days.map((d, di) => `
         ${r.days.length > 1 ? `<h3>${roundLabel(def, di, L)}</h3>` : ''}
@@ -396,10 +448,20 @@ function renderInterim(state, h) {
       <div class="final-score">${L('這一場', 'This round')} <strong>${st.roundScore}</strong> · ${L('累計', 'Total')} <strong>${st.total}</strong> / ${st.maxSoFar}</div>
       <div class="gap">${L(`暫列第 ${st.rank} / ${st.fieldSize} 名左右`, `Roughly rank ${st.rank} / ${st.fieldSize} so far`)}</div>
       ${st.cutoff !== null ? `<p>${L(`目前晉級線約 ${st.cutoff} 分`, `Current cutoff about ${st.cutoff}`)}${st.total >= st.cutoff ? ` · <span class="good">${L('暫時在線上', 'above the line for now')}</span>` : ` · <span class="bad">${L(`還差約 ${st.cutoff - st.total} 分`, `about ${st.cutoff - st.total} short`)}</span>`}</p>` : ''}
-      <p class="muted">${L(
-        `排名只是估計：最後依 ${st.rounds} 場的總分排名。第 ${st.round + 1} 場在 ${n} 週後，這段期間照常過日子。`,
-        `The standing is an estimate: the final ranking is on the total over ${st.rounds} rounds. Round ${st.round + 1} is in ${n} week${n === 1 ? '' : 's'}; life goes on until then.`,
-      )}</p>
+      <p class="muted">${s.cohort?.stage === 'toi1'
+        ? L(
+          `排名只是估計：最後依複選成績排名（${st.rounds} 場模擬競試 80% + 平時成績 20%），前 ${def.qualifies?.topK ?? 12} 名進二階。平時成績看營隊這幾週的練習、動力和狀態。第 ${st.round + 1} 場在 ${n} 週後，這段期間照常過日子。`,
+          `The standing is an estimate: the final ranking is the stage-1 score (${st.rounds} mocks 80% + homework & practice 20%), and the top ${def.qualifies?.topK ?? 12} go on. Homework counts your practice, motivation and condition in the camp weeks. Round ${st.round + 1} is in ${n} week${n === 1 ? '' : 's'}; life goes on until then.`,
+        )
+        : s.cohort?.stage === 'toi2'
+          ? L(
+            `排名只是模擬競試的估計。國手在 APIO 之後的決選決定：複選 40% + 第二階段 60%（模擬競試 75% + 平時 15% + APIO 10%）。第 ${st.round + 1} 場在 ${n} 週後。`,
+            `The standing is a mock-only estimate. The team is picked after APIO: stage 1 40% + stage 2 60% (mocks 75% + homework 15% + APIO 10%). Round ${st.round + 1} is in ${n} week${n === 1 ? '' : 's'}.`,
+          )
+          : L(
+            `排名只是估計：最後依 ${st.rounds} 場的總分排名。第 ${st.round + 1} 場在 ${n} 週後，這段期間照常過日子。`,
+            `The standing is an estimate: the final ranking is on the total over ${st.rounds} rounds. Round ${st.round + 1} is in ${n} week${n === 1 ? '' : 's'}; life goes on until then.`,
+          )}</p>
       <h3>${roundLabel(def, st.round - 1, L)}</h3>
       ${problemTable(d, h, d.detail)}
       <button class="primary" data-action="c:finish">${L('繼續', 'Continue')} →${h.kbd ? h.kbd('↵') : ''}</button>

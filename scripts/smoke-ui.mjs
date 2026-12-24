@@ -221,11 +221,72 @@ if (staged) {
     if (i + 1 < def.days) click('c:finish');
   }
   expect(/成績揭曉/, 'final results');
+  if (def.id === 'toi1') {
+    expect(/複選成績 = 模擬競試 [\d.]+（\d+ \+ \d+ \/ \d+）× 80% \+ 平時 [\d.]+ × 20% = [\d.]+ 分/, '複選 breakdown on the result screen');
+    expect(/平時成績 [\d.]+ = 基本/, '平時 explanation');
+    expect(/錄取線 [\d.]+ 分/, 'weighted cutoff');
+  }
   expect(/<h3>第 1 場<\/h3>/, 'round headings on the result screen');
   if (/<h3>Day \d/.test(app.innerHTML)) throw new Error('Day N heading on a staged contest');
   click('c:finish'); check('after staged finish');
   expect(/<h3>第 2 場<\/h3>/, 'round headings on the last-contest panel');
+  if (def.id === 'toi1') expect(/複選成績 = 模擬競試/, '複選 breakdown on the last-contest panel');
   console.log({ staged: def.id, rounds: def.days, reloads });
+
+  // Phase 2b: 二階 → APIO → 決選 by hand (auto-played contests). A strong
+  // player is played headless through 一階 until one makes 二階, then the
+  // save is loaded just before 二階.
+  {
+    const { advanceWeek } = await import(new URL('../src/core/game.js', import.meta.url));
+    const { autoPlan } = await import(new URL('../src/core/autoplay.js', import.meta.url));
+    const week = (id) => SCHEDULE.find(e => e.id === id).week;
+    let g = null;
+    for (let seed = 1; seed < 80 && !g; seed++) {
+      const t = newGame({ seed, name: '測試', backgroundId: 'ordinary' });
+      t.week = week('toi1');
+      t.player.qualifications.push('toi1@0');
+      for (const k of Object.keys(t.player.skills)) t.player.skills[k] = 80;
+      t.player.speed = t.player.debug = 80;
+      while (t.week < week('toi2')) advanceWeek(t, autoPlan(t));
+      if (t.player.qualifications.includes('toi2@0')) g = t;
+    }
+    if (!g) throw new Error('phase 2b: no player made 二階');
+    store['toi-sim-save'] = JSON.stringify(g);
+    await reload();
+    const autoContest = (where) => { enter(where); click('c:auto'); check(where + ' auto'); };
+    // 二階: two rounds, the team is not decided yet.
+    for (let w = 0; w < 6 && !app.innerHTML.includes('data-action="enter"'); w++) { click('next'); check('to 二階'); }
+    autoContest('二階 round 1'); click('c:finish'); check('二階 interim');
+    for (let w = 0; w < 3 && !app.innerHTML.includes('data-action="enter"'); w++) { click('next'); check('to 二階 round 2'); }
+    autoContest('二階 round 2');
+    expect(/第二階段（目前）= 模擬競試 [\d.]+（\d+ \+ \d+ \/ \d+）× 75% \+ 平時 [\d.]+ × 15% \+ APIO（待公布）× 10%/, '第二階段 so far');
+    expect(/國手名單：APIO 之後的決選公布/, 'team pending');
+    expect(/暫列第 \d+ \/ 12 名/, 'estimated 決選 standing');
+    await reload();
+    click('c:finish'); check('after 二階');
+    expect(/TOI 決選結果公布/, '決選 in the calendar');
+    if (JSON.parse(store['toi-sim-save']).player.qualifications.some(q => q.startsWith('ioi@'))) throw new Error('IOI flag before APIO');
+    // APIO, then the 決選 on the week screen.
+    for (let w = 0; w < 6 && !app.innerHTML.includes('data-action="enter"'); w++) { click('next'); check('to APIO'); }
+    autoContest('APIO');
+    expect(/公布 TOI 決選結果/, 'APIO result points at the 決選');
+    click('c:finish'); check('after APIO');
+    expect(/📋 TOI 決選/, '決選 panel');
+    expect(/決選成績 = 複選 [\d.]+ × 40% \+ 第二階段 [\d.]+ × 60% = [\d.]+ 分/, '決選 formula');
+    expect(/<table class="final-table">/, '決選 table');
+    expect(/<tr class="you( team-line)?">/, 'your row highlighted');
+    expect(/class="[^"]*team-line/, 'top-4 line');
+    expect(/入選國手|差 [\d.]+ 分入選國手/, '決選 gap line');
+    const saved = JSON.parse(store['toi-sim-save']);
+    const fin = saved.results.find(r => r.contestId === 'toiFinal');
+    if (!fin || fin.selection.rows.length !== 12) throw new Error('決選 not recorded');
+    if (saved.player.qualifications.includes('ioi@0') !== fin.rank <= 4) throw new Error('IOI flag does not match the 決選');
+    click('lang'); expect(/TOI Final Selection/, 'English 決選 panel'); expect(/Final = stage 1/, 'English formula'); click('lang');
+    click('history'); check('history with 決選');
+    expect(/📋 TOI 決選/, '決選 in the history');
+    click('history-back');
+    console.log({ phase2b: 'ok', finalRank: fin.rank, team: fin.rank <= 4 });
+  }
 } else {
   console.log('no staged contest in the data yet; phase 2 skipped');
 }

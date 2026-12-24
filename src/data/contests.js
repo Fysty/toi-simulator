@@ -121,7 +121,10 @@ const defs = {
     duration: 240,
     difficulty: [40, 90],
     subtasks: [4, 7],
-    field: { size: 33, mean: 60, sd: 8 },
+    // ~30 campers incl. the player (要點 五(1): 28–30). These NPCs are the
+    // year's selection cohort (see core/selection.js): ranked on the 複選
+    // (mocks 80% + 平時 20%), the top 12 go on to 二階.
+    field: { size: 29, mean: 62, sd: 8 },
     awards: [],
     qualifies: { id: 'toi2', topK: 12 },
   },
@@ -138,6 +141,12 @@ const defs = {
     duration: 240,
     difficulty: [50, 98],
     subtasks: [4, 7],
+    // With a cohort (the normal case) the field is the 11 other 複選 top-12
+    // campers, each `cohortGrowth` skill points stronger after a month of
+    // training, and the team is picked in the 決選 after APIO (第二階段 =
+    // mocks 75% + 平時 15% + APIO 10%; 決選 = 複選 40% + 第二階段 60%, top 4).
+    // `field` and `qualifies` are the fallback for old saves without a cohort.
+    cohortGrowth: 4,
     field: { size: 11, mean: 70, sd: 6 },
     awards: [],
     qualifies: { id: 'ioi', topK: 4 },
@@ -175,6 +184,14 @@ const defs = {
     ],
   },
 };
+
+// Results that are not contests of their own (state.results entries).
+export const RESULT_NAMES = {
+  toiFinal: { id: 'toiFinal', zh: 'TOI 決選', en: 'TOI Final Selection' },
+};
+
+/** {zh, en} name of a contest or result id (unknown ids: the id itself). */
+export const contestName = (id) => CONTESTS[id] ?? RESULT_NAMES[id] ?? { id, zh: id, en: id };
 
 export const CONTESTS = Object.fromEntries(
   Object.entries(defs).map(([id, d]) => [id, { id, ...d }]),

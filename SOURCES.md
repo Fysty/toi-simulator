@@ -40,6 +40,7 @@ Blog home: <https://omeletwithoutegg.github.io/>
 
 | Source | Topic |
 |---|---|
+| [國際資訊奧林匹亞競賽國家代表隊遴選作業要點](https://tpmso.k12ea.gov.tw/toi/index.php/ioi/) (TOI, revised 2026-11-13, PDF) | Official selection rules: 選訓營 size, 複選 = 一階 mocks 80% + 平時 20%, 決選 = 複選 40% + 二階 60% (mocks 75%, 平時 15%, APIO 10%) |
 | [資奧完整指南: 選訓流程、資格與升學 (2026)](https://aacpschool.com/guide/toi-guide/) | Selection pipeline and entry rules. A commercial site; its numbers are treated as secondary. |
 | [IOI 2026 1金2銀1榮譽獎](https://news.ltn.com.tw/news/life/breakingnews/5541501) (自由時報) | IOI 2026 results |
 | [IOI 2026](https://www.educatorfocus.com.tw/News/Detail/0E8913938AF06A4B) (教育人傳媒) | IOI 2026 results |

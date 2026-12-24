@@ -10,6 +10,19 @@ import { CONTESTS } from '../data/contests.js';
 import { RANDOM_EVENTS } from '../data/events.js';
 import { HOOKS } from '../data/hooks.js';
 import { statsSnapshot, contestDetail } from './history.js';
+import {
+  createCohort,
+  cohortField,
+  recordPractice,
+  computePrelim,
+  commitPrelim,
+  computeStage2,
+  commitStage2,
+  finalPending,
+  cohortApio,
+  decideFinal,
+} from './selection.js';
+import { selectionCut } from '../data/hooks.js';
 
 export const SAVE_VERSION = 1;
 const RANDOM_EVENT_CHANCE = 0.35;
@@ -32,6 +45,7 @@ export function newGame({ seed, name, backgroundId } = {}) {
     results: [],
     lastContest: null,
     pendingContest: null, // an interactive contest session waiting for the player
+    selection: null, // this year's TOI selection cohort (一階 → 二階 → APIO → 決選), see selection.js
     roundContest: null, // a staged (dayGap > 0) contest between rounds; see playNextRound()
     ending: null,
     endingSeen: null, // false: the game is over but the player has not pressed 看結局 yet
@@ -97,8 +111,10 @@ export function upcomingEvents(state, horizon = 10) {
         }
         continue;
       }
-      const eligible = isEligible({ ...state.player, grade: info.grade }, ev, info.year);
-      if (ev.type === 'custom' && !eligible) continue;
+      const eligible = ev.type === 'selection'
+        ? finalPending(state, info.year)
+        : isEligible({ ...state.player, grade: info.grade }, ev, info.year);
+      if ((ev.type === 'custom' || ev.type === 'selection') && !eligible) continue;
       if (offsets.length > 1) {
         // A staged contest: list round 1 and the later rounds inside the horizon.
         const def = CONTESTS[ev.id];
@@ -141,6 +157,7 @@ export function advanceWeek(state, { plan, focus }, opts = {}) {
     say('你燃燒殆盡了，這週什麼都做不了，只能休息。', 'You are burned out. All you can do this week is rest.', 'bad');
   }
   for (const id of actions) performActivity(p, id, ctx);
+  ctx.plan = actions; // camp weeks: 平時成績 counts the practice in the plan
 
   weeklyDrift(p, info);
   maybeRandomEvent(state, info, ctx);
@@ -254,6 +271,12 @@ function handleScheduled(state, ev, info, ctx) {
     case 'custom':
       if (isEligible(p, ev, info.year)) ev.run(state, info, ctx);
       break;
+    case 'selection':
+      // 決選結果公布: normally decided right after APIO; this is the fallback
+      // for a 二階 member without an APIO result (80% / 20%).
+      // An APIO still being played interactively decides it when it finishes.
+      if (finalPending(state, info.year) && state.pendingContest?.contestId !== 'apio') announceFinal(state, info, ctx, state.week);
+      break;
     case 'contest':
       handleContest(state, ev, info, ctx);
       break;
@@ -275,12 +298,15 @@ function handleContest(state, ev, info, ctx) {
     return;
   }
   const staged = roundGap(def) > 0;
-  if (staged) campWeek(p, def, 0, ctx);
+  // TOI 一階 starts this year's selection cohort; 二階 plays against its top 12.
+  if (def.id === 'toi1') createCohort(state, def, info.year);
+  const field = cohortField(state, def, info.year) ?? {};
+  if (staged) campWeek(state, def, 0, ctx, info);
   if (ctx.interactive && !state.pendingContest) {
     // The player plays it after this week resolves; see finishPendingContest().
     // entered: false until the player presses 進入比賽 (enterPendingContest), so
     // the week's log stays on screen first. pauseDays: stop at each day break.
-    const meta = { week: state.week, year: info.year, focus: ctx.focus ?? null, entered: false, pauseDays: true };
+    const meta = { week: state.week, year: info.year, focus: ctx.focus ?? null, entered: false, pauseDays: true, ...field };
     state.pendingContest = startContest(def, p, state.rng, staged ? { ...meta, startWeek: state.week, staged: true } : meta);
     if (staged) {
       ctx.say(`🏁 ${def.zh}第 1 場開始了！`, `🏁 The ${def.en} begins: round 1!`, 'contest');
@@ -290,11 +316,11 @@ function handleContest(state, ev, info, ctx) {
     return;
   }
   if (!staged) {
-    const session = autoFinish(startContest(def, p, state.rng), state.rng);
-    applyContestResult(state, def, finalizeContest(session, def), info, ctx);
+    const session = autoFinish(startContest(def, p, state.rng, field), state.rng);
+    finishSession(state, def, session, info, ctx);
     return;
   }
-  const meta = { week: state.week, startWeek: state.week, year: info.year, focus: ctx.focus ?? null, staged: true };
+  const meta = { week: state.week, startWeek: state.week, year: info.year, focus: ctx.focus ?? null, staged: true, ...field };
   afterRound(state, def, autoFinish(startContest(def, p, state.rng, meta), state.rng), info, ctx);
 }
 
@@ -304,8 +330,11 @@ function alreadyRunning(state, def, ctx) {
   return ctx.roundContestId === def.id || state.roundContest?.contestId === def.id || state.pendingContest?.contestId === def.id;
 }
 
-// One week of a staged camp: the missSchool grades cost is spread over the rounds.
-function campWeek(p, def, k, ctx) {
+// One week of a staged camp: the missSchool grades cost is spread over the
+// rounds, and the week's plan counts toward the camp's 平時成績.
+function campWeek(state, def, k, ctx, info) {
+  const p = state.player;
+  if (ctx.plan) recordPractice(state, def.id, k, ctx.plan, info.year);
   if (!def.missSchool) return;
   p.grades -= MISS_SCHOOL_GRADES / def.days;
   ctx.say(
@@ -319,7 +348,7 @@ function campWeek(p, def, k, ctx) {
 // wait for the next round, or finalize on the sum of all rounds.
 function afterRound(state, def, s, info, ctx) {
   if (!s.awaitingRound) {
-    applyContestResult(state, def, finalizeContest(s, def), info, ctx, s.week, s.startWeek ?? null);
+    finishSession(state, def, s, info, ctx, s.week, s.startWeek ?? null);
     return null;
   }
   s.nextWeek = s.week + s.dayGap;
@@ -347,7 +376,7 @@ function playNextRound(state, info, ctx) {
   state.roundContest = null;
   ctx.roundContestId = def.id;
   startNextRound(s, p, state.rng, { week: state.week });
-  campWeek(p, def, s.day, ctx);
+  campWeek(state, def, s.day, ctx, info);
   if (ctx.interactive) {
     s.entered = false;
     state.pendingContest = s;
@@ -419,11 +448,124 @@ export function finishPendingContest(state) {
     if (state.week >= TOTAL_WEEKS && !state.ending) endGame(state);
     return { interim: true, contestId: def.id, week: s.week, ...st };
   }
-  const r = finalizeContest(s, def);
-  applyContestResult(state, def, r, info, ctx, s.week, s.startWeek ?? null);
+  const r = finishSession(state, def, s, info, ctx, s.week, s.startWeek ?? null);
   clampPlayer(state.player);
   if (entry?.stats) entry.stats = statsSnapshot(state.player);
   if (state.week >= TOTAL_WEEKS && !state.ending) endGame(state);
+  return r;
+}
+
+// ---------- TOI selection (複選 / 第二階段 / 決選), see selection.js ----------
+
+/**
+ * Finalize a finished session, with the selection scores of a cohort camp
+ * (一階: 複選 rank and the top-12 cut; 二階: the 第二階段 parts so far, the
+ * team waits for the 決選). Pure: the result screen previews it.
+ * @returns { r, res } res: the selection computation (null for other contests)
+ */
+function finalizeWithSelection(state, s, def) {
+  const r = finalizeContest(s, def);
+  const stage = s.cohort?.stage;
+  if (stage === 'toi1') {
+    const res = computePrelim(state, s, state.player, def);
+    if (res) {
+      const sum = res.summary;
+      Object.assign(r, {
+        mockRank: r.rank,
+        rank: sum.rank,
+        fieldSize: sum.size,
+        cutoff: sum.cutoff,
+        gap: sum.gap,
+        qualified: res.inside ? def.qualifies.id : null,
+        selection: sum,
+      });
+      return { r, res };
+    }
+  }
+  if (stage === 'toi2') {
+    const res = computeStage2(state, s, state.player);
+    if (res) {
+      Object.assign(r, { cutoff: null, gap: null, qualified: null, pendingFinal: true, selection: res.summary });
+      return { r, res };
+    }
+  }
+  return { r, res: null };
+}
+
+/** The finished pending contest's result as it will be applied (pure; for the result screen). */
+export function pendingResult(state) {
+  const s = state.pendingContest;
+  if (!s?.finished) throw new Error('Contest is not finished');
+  return finalizeWithSelection(state, s, CONTESTS[s.contestId]).r;
+}
+
+// Apply a finished session: selection bookkeeping, the result, and the 決選
+// right after APIO for this year's 二階 members.
+function finishSession(state, def, s, info, ctx, week = state.week, startWeek = null) {
+  const { r, res } = finalizeWithSelection(state, s, def);
+  if (res && s.cohort.stage === 'toi1') commitPrelim(state, res);
+  if (res && s.cohort.stage === 'toi2') commitStage2(state, res);
+  applyContestResult(state, def, r, info, ctx, week, startWeek);
+  if (def.id === 'apio' && finalPending(state, info.year)) {
+    cohortApio(state, s, r.score, state.rng, CONTESTS.toi2.cohortGrowth ?? 0);
+    announceFinal(state, info, ctx, week);
+  }
+  return r;
+}
+
+const fmt1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+
+/** 決選: rank this year's 二階 cohort, pick the team, record and announce it. */
+function announceFinal(state, info, ctx, week) {
+  const p = state.player;
+  const f = decideFinal(state);
+  const qualified = f.inside ? 'ioi' : null;
+  const r = {
+    contestId: 'toiFinal',
+    score: f.score,
+    maxScore: 100,
+    rank: f.rank,
+    fieldSize: f.size,
+    cutoff: f.cutoff,
+    gap: f.gap,
+    qualified,
+    award: null,
+    selection: f,
+  };
+  state.results.push({
+    week,
+    year: info.year,
+    contestId: 'toiFinal',
+    score: f.score,
+    maxScore: 100,
+    rank: f.rank,
+    fieldSize: f.size,
+    award: null,
+    qualified,
+    gap: f.gap,
+    review: null,
+    selection: f,
+  });
+  const me = f.rows.find((x) => x.you);
+  ctx.say(
+    `📋 TOI 決選結果公布：複選 ${fmt1(me.prelim)} × 40% + 第二階段 ${fmt1(me.stage2)} × 60% = ${fmt1(f.score)} 分，第 ${f.rank} / ${f.size} 名${f.apio ? '' : '（沒有 APIO 成績，第二階段以模擬競試 80%、平時 20% 計）'}。`,
+    `📋 TOI final selection: stage 1 ${fmt1(me.prelim)} × 40% + stage 2 ${fmt1(me.stage2)} × 60% = ${fmt1(f.score)}, rank ${f.rank} / ${f.size}${f.apio ? '' : ' (no APIO result: stage 2 is mocks 80%, homework 20%)'}.`,
+    'contest',
+  );
+  if (qualified) {
+    addQual(p, 'ioi', info.year);
+    p.motivation += 15;
+    ctx.say(`🇹🇼 入選國手！取得「${CONTESTS.ioi.zh}」資格。`, `🇹🇼 You made the national team: you are going to the ${CONTESTS.ioi.en}!`, 'good');
+  } else {
+    p.motivation -= 6;
+    ctx.say(
+      `前 ${f.topK} 名入選國手，國手線 ${fmt1(f.cutoff)} 分，你差 ${fmt1(f.gap)} 分。`,
+      `The top ${f.topK} make the team. The line was ${fmt1(f.cutoff)}: you were ${fmt1(f.gap)} short.`,
+      'bad',
+    );
+    selectionCut(state, info, ctx);
+  }
+  clampPlayer(p);
   return r;
 }
 
@@ -444,6 +586,8 @@ function applyContestResult(state, def, r, info, ctx, week = state.week, startWe
     qualified: r.qualified,
     gap: r.gap ?? null,
     review: r.review ? { topic: r.review.topic, zh: r.review.zh, en: r.review.en } : null,
+    ...(r.selection ? { selection: r.selection } : {}),
+    ...(r.pendingFinal ? { pendingFinal: true } : {}),
     ...contestDetail(r, def, startWeek), // history: problems, scores, verdicts per day/round
   });
   if (r.dayEvent) ctx.say(`📢 ${r.dayEvent.zh}`, `📢 ${r.dayEvent.en}`, 'muted');
@@ -453,11 +597,32 @@ function applyContestResult(state, def, r, info, ctx, week = state.week, startWe
     p.grades -= MISS_SCHOOL_GRADES;
     ctx.say('在選訓營待了兩週，學校的課落後了。', 'Two weeks at camp: you fell behind at school.', 'muted');
   }
-  ctx.say(
-    `🏁 ${def.zh}：${r.score} / ${r.maxScore} 分，第 ${r.rank} / ${r.fieldSize} 名。`,
-    `🏁 ${def.en}: ${r.score} / ${r.maxScore}, rank ${r.rank} / ${r.fieldSize}.`,
-    'contest',
-  );
+  const sel = r.selection;
+  if (sel?.stage === 'prelim') {
+    ctx.say(
+      `🏁 ${def.zh}：模擬競試 ${r.score} / ${r.maxScore} 分。複選成績 = 模擬競試 ${fmt1(sel.mockPct)} × 80% + 平時 ${fmt1(sel.daily)} × 20% = ${fmt1(sel.score)} 分，第 ${sel.rank} / ${sel.size} 名（前 ${sel.topK} 名進二階，錄取線 ${fmt1(sel.cutoff)} 分）。`,
+      `🏁 ${def.en}: mocks ${r.score} / ${r.maxScore}. Stage-1 score = mocks ${fmt1(sel.mockPct)} × 80% + homework ${fmt1(sel.daily)} × 20% = ${fmt1(sel.score)}, rank ${sel.rank} / ${sel.size} (top ${sel.topK} go on; the line is ${fmt1(sel.cutoff)}).`,
+      'contest',
+    );
+  } else if (sel?.stage === 'stage2') {
+    const est = sel.estimate;
+    ctx.say(
+      `🏁 ${def.zh}：模擬競試 ${r.score} / ${r.maxScore} 分，第 ${r.rank} / ${r.fieldSize} 名。第二階段目前：模擬競試 ${fmt1(sel.mockPct)} × 75% + 平時 ${fmt1(sel.daily)} × 15%，APIO（10%）待公布。`,
+      `🏁 ${def.en}: mocks ${r.score} / ${r.maxScore}, rank ${r.rank} / ${r.fieldSize}. Stage 2 so far: mocks ${fmt1(sel.mockPct)} × 75% + homework ${fmt1(sel.daily)} × 15%; APIO (10%) still to come.`,
+      'contest',
+    );
+    ctx.say(
+      `國手名單在 APIO 之後的決選公布。不算 APIO 的話，你暫列第 ${est.rank} / ${est.size} 名左右（國手線約 ${fmt1(est.cutoff)} 分，你約 ${fmt1(est.score)} 分）。`,
+      `The team is picked in the final selection after APIO. Without APIO you would be about rank ${est.rank} / ${est.size} (team line about ${fmt1(est.cutoff)}, you about ${fmt1(est.score)}).`,
+      'muted',
+    );
+  } else {
+    ctx.say(
+      `🏁 ${def.zh}：${r.score} / ${r.maxScore} 分，第 ${r.rank} / ${r.fieldSize} 名。`,
+      `🏁 ${def.en}: ${r.score} / ${r.maxScore}, rank ${r.rank} / ${r.fieldSize}.`,
+      'contest',
+    );
+  }
   if (r.award) {
     p.awards.push({ contestId: def.id, year: info.year, tier: r.award.tier, zh: r.award.zh, en: r.award.en });
     p.motivation += 10;
@@ -469,7 +634,14 @@ function applyContestResult(state, def, r, info, ctx, week = state.week, startWe
     const next = CONTESTS[r.qualified];
     ctx.say(`🎉 晉級！取得「${next.zh}」資格。`, `🎉 Advanced! You qualified for ${next.en}.`, 'good');
   }
-  if (!r.award && !r.qualified && def.qualifies) {
+  if (sel?.stage === 'prelim' && !r.qualified) {
+    p.motivation -= 6;
+    ctx.say(
+      `差了一點⋯⋯複選錄取線是 ${fmt1(sel.cutoff)} 分，差 ${fmt1(sel.gap)} 分晉級。`,
+      `Not this time... the stage-1 line was ${fmt1(sel.cutoff)}: ${fmt1(sel.gap)} short.`,
+      'bad',
+    );
+  } else if (!r.award && !r.qualified && def.qualifies && !r.pendingFinal) {
     p.motivation -= 6;
     ctx.say(
       `差了一點⋯⋯晉級線是 ${r.cutoff} 分，差 ${r.gap} 分晉級。`,

@@ -227,7 +227,8 @@ test('interactive contests wait for the player and apply results + hooks', () =>
     const before = calls.length;
     const { s, contests } = play(true);
     assert.ok(contests > 0);
-    assert.equal(calls.length - before, s.results.length);
+    // Every contest result ran the hooks; 決選 entries (toiFinal) are not contests.
+    assert.equal(calls.length - before, s.results.filter((r) => r.contestId !== 'toiFinal').length);
     assert.ok(s.ending);
   } finally {
     HOOKS.afterContest.splice(HOOKS.afterContest.indexOf(hook), 1);

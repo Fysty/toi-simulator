@@ -698,7 +698,12 @@ export const roundGap = (def) => ((def.days ?? 1) > 1 ? Math.max(0, Math.floor(N
  *   result; resume with nextDay(). Headless play never sets it, and the pause
  *   draws no randomness, so the rng sequence is the same either way.
  */
-export function startContest(def, player, rng, meta = {}) {
+export function startContest(def, player, rng, metaIn = {}) {
+  // meta.npcs (optional): the NPC entities to play against instead of sampling
+  // def.field (a selection camp cohort, see selection.js). Not stored on the
+  // session; meta.cohort (stored) says who they are, and per-round 100-point
+  // counts are kept for the tie-breaks.
+  const { npcs: given, ...meta } = metaIn;
   const nDays = def.days ?? 1;
   const dayGap = meta.staged ? roundGap(def) : 0;
   const dayEvent = chance(rng, DAY_EVENT_CHANCE) && CONTEST_DAY_EVENTS.length
@@ -711,9 +716,12 @@ export function startContest(def, player, rng, meta = {}) {
   }
   const extra = Math.max(0, Number(dayEvent?.extraMinutes) || 0);
   const durations = Array.from({ length: nDays }, (_, d) => def.duration + (d === 0 ? extra : 0));
-  const npcs = Array.from({ length: def.field.size }, () => makeNpc(rng, def.field));
+  const npcs = given
+    ? given.map((e) => ({ ...e, skills: { ...e.skills } }))
+    : Array.from({ length: def.field.size }, () => makeNpc(rng, def.field));
   const npcTotals = new Array(npcs.length).fill(0);
   const npcByDay = []; // per-round NPC scores, kept only for staged contests (interim standings)
+  const npcPerfect = []; // per-round NPC counts of 100-point problems (cohort sessions only)
   const problemsByDay = [];
   // Titles are unique across all days/rounds of one contest (a camp's 一模 and
   // 二模 included: every round's problems are generated here, up front).
@@ -722,13 +730,16 @@ export function startContest(def, player, rng, meta = {}) {
     const problems = generateProblems(def, rng, d, { used });
     problemsByDay.push(problems);
     const day = [];
+    const perfect = [];
     npcs.forEach((npc, k) => {
       npc.form = normal(rng, 0, 4);
-      const sc = simulateRun(npc, problems, durations[d], rng).score;
-      npcTotals[k] += sc;
-      day.push(sc);
+      const sum = simulateRun(npc, problems, durations[d], rng);
+      npcTotals[k] += sum.score;
+      day.push(sum.score);
+      perfect.push(sum.perProblem.filter((x) => x >= 100).length);
     });
     npcByDay.push(day);
+    npcPerfect.push(perfect);
   }
   const noise = problemsByDay.map((ps) => ps.map(() => normal(rng, 0, 1)));
   const s = {
@@ -749,6 +760,7 @@ export function startContest(def, player, rng, meta = {}) {
     run: null,
     finished: false,
     ...(dayGap > 0 ? { dayGap, npcByDay, awaitingRound: false, nextWeek: null } : {}),
+    ...(meta.cohort ? { npcByDay, npcPerfect } : {}),
   };
   beginDay(s, rng);
   return s;
@@ -842,7 +854,8 @@ export function roundStanding(s, def = CONTESTS[s.contestId]) {
   const field = (s.npcByDay ?? []).slice(0, k);
   const running = s.npcTotals.map((_, j) => field.reduce((a, day) => a + day[j], 0));
   const sorted = [...running, total].sort((a, b) => b - a);
-  const topK = def?.qualifies?.topK;
+  // A 二階 cohort's team is decided later (決選, after APIO): no cutoff here.
+  const topK = s.cohort?.stage === 'toi2' ? null : def?.qualifies?.topK;
   return {
     round: k,
     rounds: s.nDays,

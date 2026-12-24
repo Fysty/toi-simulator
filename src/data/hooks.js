@@ -77,20 +77,25 @@ function campSocial(state, r, def, info, ctx) {
   p.flags.blues = randInt(ctx.rng, 1, 2);
   p.flags.bluesFrom = state.week + 1;
 
-  // Elimination at a selection camp.
-  if (SELECTION_CAMPS.has(def.id) && !r.qualified) {
-    p.motivation -= 8;
-    p.stress += 6;
-    if (p.flags.firstCutYear === undefined) p.flags.firstCutYear = info.year;
-    p.flags.comeback = true;
-    ctx.say(
-      '名單公布，你沒有在上面。回程的接駁車上，你一個人靠著窗哭了。',
-      'The list is out and your name is not on it. On the shuttle bus back, you cry alone against the window.',
-      'bad',
-    );
-    if (info.grade < 12) {
-      ctx.say('「明年再來。」你在心裡對自己說。', '"Next year," you tell yourself.', 'muted');
-    }
+  // Elimination at a selection camp. After 二階 the team is only picked in the
+  // 決選 after APIO (r.pendingFinal); game.js calls selectionCut() then.
+  if (SELECTION_CAMPS.has(def.id) && !r.qualified && !r.pendingFinal) selectionCut(state, info, ctx);
+}
+
+/** Cut from the TOI selection (一階, or the 決選 after 二階 and APIO). */
+export function selectionCut(state, info, ctx) {
+  const p = state.player;
+  p.motivation -= 8;
+  p.stress += 6;
+  if (p.flags.firstCutYear === undefined) p.flags.firstCutYear = info.year;
+  p.flags.comeback = true;
+  ctx.say(
+    '名單公布，你沒有在上面。回程的接駁車上，你一個人靠著窗哭了。',
+    'The list is out and your name is not on it. On the shuttle bus back, you cry alone against the window.',
+    'bad',
+  );
+  if (info.grade < 12) {
+    ctx.say('「明年再來。」你在心裡對自己說。', '"Next year," you tell yourself.', 'muted');
   }
 }
 

@@ -8,7 +8,7 @@
 //   state.results[i]            { …summary, days?, dayEvent?, weeks? } (see contestDetail)
 // Old saves miss the optional fields: helpers treat missing as "not shown".
 import { TOPICS, TOPIC_IDS, TOPIC_BY_ID } from '../data/topics.js';
-import { CONTESTS } from '../data/contests.js';
+import { CONTESTS, contestName } from '../data/contests.js';
 import { BUG_REASONS } from '../data/bugs.js';
 import { BACKGROUND_BY_ID } from '../data/backgrounds.js';
 import { ACTIVITIES } from './activities.js';
@@ -290,12 +290,96 @@ export function planText(plan, lang = 'zh') {
 /** 「NHSPC：240 / 500 分 · 第 12 / 80 名 · 🏅 二等獎 · 差 3 分晉級」 */
 export function contestLine(r, lang = 'zh') {
   const { L, tr } = helpers(lang);
-  const def = CONTESTS[r.contestId] ?? { zh: r.contestId, en: r.contestId };
+  const def = contestName(r.contestId);
   const parts = [`${tr(def)}${L('：', ': ')}${r.score} / ${r.maxScore}${L(' 分', '')}`, L(`第 ${r.rank} / ${r.fieldSize} 名`, `rank ${r.rank} / ${r.fieldSize}`)];
   if (r.award) parts.push(`🏅 ${tr(r.award)}`);
   if (r.qualified) parts.push(`🎉 ${L('晉級', 'advanced to')} ${tr(CONTESTS[r.qualified] ?? { zh: r.qualified, en: r.qualified })}`);
-  else if (r.gap != null && r.gap > 0) parts.push(L(`差 ${r.gap} 分晉級`, `${r.gap} short of advancing`));
+  else if (r.gap != null && r.gap > 0) {
+    // Selection results: weighted points, one decimal (「差 1.8 分」).
+    const g = r.selection ? r.gap.toFixed(1) : r.gap;
+    if (r.selection?.stage === 'final') parts.push(L(`差 ${g} 分入選國手`, `${g} short of the national team`));
+    else parts.push(L(`差 ${g} 分晉級`, `${g} short of advancing`));
+  } else if (r.pendingFinal) parts.push(L('國手名單待決選公布', 'team picked after APIO'));
   return parts.join(' · ');
+}
+
+// ---------- TOI selection (複選 / 第二階段 / 決選) ----------
+
+const f1 = (x) => (typeof x === 'number' ? (Math.round(x * 10) / 10).toFixed(1) : '—');
+const DAILY_PARTS = [
+  ['skill', { zh: '實力', en: 'skill' }],
+  ['practice', { zh: '營隊練習', en: 'camp practice' }],
+  ['motivation', { zh: '動力', en: 'motivation' }],
+  ['condition', { zh: '狀態', en: 'condition' }],
+  ['luck', { zh: '其他表現', en: 'other' }],
+];
+
+/** 「平時成績 65.7 = 基本 70 · 實力 −5.2 · 動力 +2.9 · 其他表現 +1.8」 (zero parts left out). */
+export function dailyLine(daily, parts, lang = 'zh') {
+  const { L, tr } = helpers(lang);
+  const bits = [`${L('基本', 'base')} ${parts?.base ?? 70}`];
+  for (const [k, name] of DAILY_PARTS) {
+    const v = parts?.[k];
+    if (typeof v === 'number' && Math.abs(v) >= 0.05) bits.push(`${tr(name)} ${v < 0 ? '−' : '+'}${f1(Math.abs(v))}`);
+  }
+  return `${L('平時成績', 'Homework & practice')} ${f1(daily)} = ${bits.join(' · ')}`;
+}
+
+/**
+ * The weighted selection scores of a result (r.selection) as text lines:
+ * 複選 after 一階, the 第二階段 so far after 二階, the 決選 after APIO.
+ * Old results without them: [].
+ */
+export function selectionLines(sel, lang = 'zh') {
+  const { L } = helpers(lang);
+  if (!sel) return [];
+  const mocks = (sel.mocks ?? []).join(' + ');
+  if (sel.stage === 'prelim') {
+    return [
+      L(
+        `複選成績 = 模擬競試 ${f1(sel.mockPct)}（${mocks} / ${sel.mockMax}）× 80% + 平時 ${f1(sel.daily)} × 20% = ${f1(sel.score)} 分`,
+        `Stage-1 score = mocks ${f1(sel.mockPct)} (${mocks} / ${sel.mockMax}) × 80% + homework ${f1(sel.daily)} × 20% = ${f1(sel.score)}`,
+      ),
+      dailyLine(sel.daily, sel.dailyParts, lang),
+      L(
+        `營隊第 ${sel.rank} / ${sel.size} 名 · 前 ${sel.topK} 名進二階 · 錄取線 ${f1(sel.cutoff)} 分`,
+        `Camp rank ${sel.rank} / ${sel.size} · top ${sel.topK} go on to stage 2 · line ${f1(sel.cutoff)}`,
+      ),
+    ];
+  }
+  if (sel.stage === 'stage2') {
+    const e = sel.estimate ?? {};
+    return [
+      L(
+        `第二階段（目前）= 模擬競試 ${f1(sel.mockPct)}（${mocks} / ${sel.mockMax}）× 75% + 平時 ${f1(sel.daily)} × 15% + APIO（待公布）× 10%`,
+        `Stage 2 so far = mocks ${f1(sel.mockPct)} (${mocks} / ${sel.mockMax}) × 75% + homework ${f1(sel.daily)} × 15% + APIO (to come) × 10%`,
+      ),
+      dailyLine(sel.daily, sel.dailyParts, lang),
+      L(
+        `複選成績 ${f1(sel.prelim)}（佔決選 40%）· 不算 APIO 估計：決選約 ${f1(e.score)} 分，暫列第 ${e.rank} / ${e.size} 名，國手線（前 ${e.topK} 名）約 ${f1(e.cutoff)} 分`,
+        `Stage-1 score ${f1(sel.prelim)} (40% of the final) · estimate without APIO: final about ${f1(e.score)}, rank ${e.rank} / ${e.size}, team line (top ${e.topK}) about ${f1(e.cutoff)}`,
+      ),
+    ];
+  }
+  if (sel.stage === 'final') {
+    const me = (sel.rows ?? []).find((x) => x.you) ?? {};
+    return [
+      L(
+        `決選成績 = 複選 ${f1(me.prelim)} × 40% + 第二階段 ${f1(me.stage2)} × 60% = ${f1(sel.score)} 分 · 第 ${sel.rank} / ${sel.size} 名 · 前 ${sel.topK} 名入選國手 · 國手線 ${f1(sel.cutoff)} 分`,
+        `Final = stage 1 ${f1(me.prelim)} × 40% + stage 2 ${f1(me.stage2)} × 60% = ${f1(sel.score)} · rank ${sel.rank} / ${sel.size} · top ${sel.topK} make the team · line ${f1(sel.cutoff)}`,
+      ),
+      sel.apio
+        ? L(
+            `第二階段 = 模擬競試 ${f1(me.mockPct)} × 75% + 平時 ${f1(me.daily)} × 15% + APIO ${f1(me.apioPct)} × 10% = ${f1(me.stage2)} 分`,
+            `Stage 2 = mocks ${f1(me.mockPct)} × 75% + homework ${f1(me.daily)} × 15% + APIO ${f1(me.apioPct)} × 10% = ${f1(me.stage2)}`,
+          )
+        : L(
+            `第二階段 = 模擬競試 ${f1(me.mockPct)} × 80% + 平時 ${f1(me.daily)} × 20% = ${f1(me.stage2)} 分（沒有 APIO 成績）`,
+            `Stage 2 = mocks ${f1(me.mockPct)} × 80% + homework ${f1(me.daily)} × 20% = ${f1(me.stage2)} (no APIO result)`,
+          ),
+    ];
+  }
+  return [];
 }
 
 const dayName = (r, k, L) => {
@@ -307,7 +391,8 @@ const dayName = (r, k, L) => {
 /** Contest detail as text lines (problems, scores, verdicts). */
 export function contestTextLines(r, lang = 'zh') {
   const { L, tr } = helpers(lang);
-  const lines = [`🏁 ${contestLine(r, lang)}`];
+  const lines = [`${r.contestId === 'toiFinal' ? '📋' : '🏁'} ${contestLine(r, lang)}`];
+  for (const x of selectionLines(r.selection, lang)) lines.push(`  ${x}`);
   if (r.dayEvent) lines.push(`  📢 ${tr(r.dayEvent)}`);
   if (r.review) lines.push(`  🔍 ${L('賽後檢討', 'Review')}${L('：', ': ')}${tr(r.review)}`);
   (r.days ?? []).forEach((d, k) => {
