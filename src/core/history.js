@@ -134,7 +134,8 @@ export function formatEvent(e, problems, L, tr) {
     read: [pr ? `📖 ${L(`讀了${where}`, `read${where}`)}` : `📖 ${L('把剩下的題目讀過一遍', 'read the remaining problems')}`, 'muted'],
     rest: [`🧋 ${L('休息一下、喝口飲料', 'took a break and a drink')}`, 'muted'],
     wait: [`⏳${where} ${L(`上傳間隔限制，等了 ${e.minutes} 分鐘`, `submission interval: waited ${e.minutes} min`)}`, 'muted'],
-    blocked: [`⛔${where} ${L('上傳間隔限制，來不及交了！', 'submission interval: no time left to submit!')}`, 'bad'],
+    // Only in saves from when the last minutes had a longer interval.
+    blocked: [`⌛${where} ${L('時間到了，來不及交', "time's up before you could submit")}`, 'bad'],
     timeout: [`⌛${where} ${L('時間到了，沒寫完', "time's up before you finished")}`, 'bad'],
     end: [`🏁 ${L('提早結束', 'ended early')}`, 'muted'],
     event: [`📢 ${tr(e)}`, 'contest'],

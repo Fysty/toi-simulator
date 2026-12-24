@@ -395,7 +395,7 @@ function renderLive(state, h, ended = null) {
     <div class="time-bar" role="progressbar" aria-label="${L('已過時間', 'Time used')}" aria-valuenow="${Math.round(passed)}"><i style="width:${passed.toFixed(1)}%"></i><b style="width:${((FINAL_WINDOW / run.duration) * 100).toFixed(1)}%"></b></div>
     <aside class="cms-side">
       <div class="clock ${final ? 'final' : ''}"><small>${L('剩餘時間', 'Time left')}</small>${fmtClock(Math.max(0, left))}</div>
-      <p class="small ${final ? 'bad' : 'muted'}">${final ? L('最後 15 分鐘：上傳間隔變長！', 'Final 15 min: longer interval!') : L(`已過 ${fmtClock(run.t)}，共 ${fmtClock(run.duration)}`, `${fmtClock(run.t)} of ${fmtClock(run.duration)} used`)}</p>
+      <p class="small ${final ? 'bad' : 'muted'}">${final ? L('最後 15 分鐘：沒有上傳間隔限制', 'Final 15 min: no submission interval') : L(`已過 ${fmtClock(run.t)}，共 ${fmtClock(run.duration)}`, `${fmtClock(run.t)} of ${fmtClock(run.duration)} used`)}</p>
       <div class="side-line"><span>${L('總分', 'Score')}</span><span><strong class="live-score">${score}</strong> / ${s.maxScore}</span></div>
       <div class="side-line"><span>${L('緊張度', 'Nerves')}</span><span class="bar ${run.me.stress > 70 ? 'warn' : ''}"><i style="width:${Math.round(run.me.stress)}%"></i></span><span>${Math.round(run.me.stress)}</span></div>
       ${taskNav(s, h)}

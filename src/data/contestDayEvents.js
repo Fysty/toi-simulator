@@ -18,7 +18,7 @@ export const CONTEST_DAY_EVENTS = [
   { id: 'alarm', weight: 1, zh: '鬧鐘只設了平日，差點睡過頭。', en: 'Your alarm only rings on weekdays; you nearly overslept.', stress: 8 },
   { id: 'coffee', weight: 1, zh: '在高鐵上把咖啡打翻了。', en: 'You spilled coffee on the high-speed rail.', stress: 3 },
   { id: 'bad_data', weight: 1, zh: '某題測資有誤，重測後全場延長時間。', en: 'One problem had bad test data; after a rejudge everyone gets extra time.', extraMinutes: 15, at: [40, 150] },
-  { id: 'upload_interval', weight: 1, zh: '最後一分鐘改好了 bug，但上傳間隔限制還沒過，只能眼睜睜看著時間結束。', en: 'You fix the bug in the last minute, but the upload-interval limit has not expired yet; you watch the clock run out.', minutesLost: 3, stress: 6, at: [-10, -3] },
+  { id: 'judge_queue', weight: 1, zh: '最後幾分鐘大家都在狂傳，評測排隊塞車，你只能盯著「評測中」乾著急。', en: 'Everyone is submitting in the last minutes and the judge queue is jammed; all you can do is stare at "Evaluating".', minutesLost: 3, stress: 6, at: [-10, -3] },
   { id: 'hsr_delay', weight: 1, zh: '高鐵誤點，你衝進考場時大家已經在測機了。', en: 'The high-speed rail is late; when you rush in, everyone is already testing their machines.', stress: 6 },
   { id: 'keyboard', weight: 1, zh: '考場鍵盤的配置很怪，打錯好幾次字。', en: 'The contest keyboard has a weird layout; you keep mistyping.', minutesLost: 4 },
   { id: 'ghost_bug', weight: 1, zh: '找了五十分鐘「不存在的 bug」，最後宣布測資有誤，重測並延長時間。', en: 'You hunt a "nonexistent bug" for fifty minutes; then the judges announce bad test data, rejudge, and extend the contest.', minutesLost: 10, extraMinutes: 20, stress: 5, at: [60, 160] },

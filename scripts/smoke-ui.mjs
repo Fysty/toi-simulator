@@ -77,7 +77,7 @@ const checkBanner = (where) => {
   return true;
 };
 const enter = (where) => { if (!checkBanner(where)) { console.log(app.innerHTML.slice(0, 3000)); throw new Error('expected 進入比賽: ' + where); } click('enter'); check('enter ' + where); };
-let interactive = 0, auto = 0, finals = 0, sawGap = 0, sawReview = 0, sawWait = 0, singleReads = 0, bulkReads = 0, multiSets = 0, chipClicks = 0;
+let interactive = 0, auto = 0, finals = 0, sawGap = 0, sawReview = 0, singleReads = 0, bulkReads = 0, multiSets = 0, chipClicks = 0;
 const over = () => /再玩一次|Play again/.test(app.innerHTML);
 const seeEnding = (where) => {
   if (!app.innerHTML.includes('data-action="ending"')) return false;
@@ -156,7 +156,6 @@ for (let i = 0; i < 400 && !over(); i++) {
         } else click(pref);
       }
       check('contest step ' + steps);
-      if (/上傳間隔|submission interval/.test(app.innerHTML)) sawWait++;
       if (++steps > 500) throw new Error('contest did not end');
     }
   } else { auto++; click('c:auto'); check('auto'); }
@@ -176,7 +175,7 @@ if (!tablesChecked) throw new Error('live table never checked');
 if (!rethinks) console.log('WARNING: no rethink happened (failed subtasks not selectable?)');
 if (!timeOvers) throw new Error('never saw TIME OVER');
 if (!banners || !endingBanners) throw new Error('expected 進入比賽 and 看結局 screens');
-console.log({ timeOvers, banners, dayBreaks, endingBanners, interactive, auto, finals, sawGap, sawReview, sawWait, singleReads, bulkReads, chipClicks, multiSets, unreadChecked, rethinks, tablesChecked });
+console.log({ timeOvers, banners, dayBreaks, endingBanners, interactive, auto, finals, sawGap, sawReview, singleReads, bulkReads, chipClicks, multiSets, unreadChecked, rethinks, tablesChecked });
 console.log(app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 600));
 
 // Phase 2: a staged contest (rounds dayGap weeks apart, e.g. TOI 一階 一模/二模).

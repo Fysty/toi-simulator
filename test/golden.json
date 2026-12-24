@@ -14,9 +14,9 @@
     "ending": "camp_friends"
   },
   "headless:casual:gifted_math:4102": {
-    "state": "366514a55ca84ca6",
-    "results": "90108634f6a5546e",
-    "log": "6fd3d25dc5b0c6bf",
+    "state": "8e6b04b4ccf3c4b3",
+    "results": "1e11580052d7e334",
+    "log": "6bc7ad463499915c",
     "rng": "0d4e2d0a51709c07",
     "ending": "ordinary"
   },
@@ -35,8 +35,8 @@
     "ending": "burned_out"
   },
   "headless:grinder:science_class:4200": {
-    "state": "03a31f93df9d9242",
-    "results": "f520fc74b8dd4143",
+    "state": "29a3aa9744e6b3c1",
+    "results": "173fd1fc853c8e3c",
     "log": "2c4c4c67ca6f836e",
     "rng": "0d201eeae6a9c6ea",
     "ending": "nhspc_top"
@@ -50,20 +50,20 @@
     "trace": "9eb881ad3549fc97"
   },
   "interactive:balanced:science_class:4301:6": {
-    "state": "40f1eff9a849b06d",
-    "results": "0993f01436f50615",
+    "state": "285f2a40ed26b4b8",
+    "results": "f16d2f4f86018eea",
     "log": "da057b1025e43edf",
     "rng": "49501ba5ab5eb20f",
     "ending": "gsat_star",
-    "trace": "93234b136cbb07ba"
+    "trace": "a6998a3b794571b8"
   },
   "interactive:grinder:gifted_math:4307:4": {
-    "state": "20b06c3a22a7eb70",
-    "results": "f6aedce3f7076d67",
-    "log": "f223791c018199b2",
+    "state": "b0fd67b4bd40c2b2",
+    "results": "9e6e2aebd4e4439b",
+    "log": "e4da2dcd74dbe627",
     "rng": "5bb981e17ab58259",
     "ending": "toi_camp",
-    "trace": "3cfe8cb09abc4731"
+    "trace": "f3e129d8a5ce3504"
   },
   "interactive:grinder:gifted_math:4307:0": {
     "state": "46f844b35c8b3303",
@@ -90,20 +90,20 @@
     "trace": "2f52ed4ee86e81c8"
   },
   "interactive:grinder:gifted_math:4307:4:old-v2@30": {
-    "state": "20b06c3a22a7eb70",
-    "results": "f6aedce3f7076d67",
-    "log": "f223791c018199b2",
+    "state": "b0fd67b4bd40c2b2",
+    "results": "9e6e2aebd4e4439b",
+    "log": "e4da2dcd74dbe627",
     "rng": "5bb981e17ab58259",
     "ending": "toi_camp",
-    "trace": "8110f35de5ded52f"
+    "trace": "af2cf5c273f7a538"
   },
   "interactive:grinder:gifted_math:4307:4:reload": {
-    "state": "20b06c3a22a7eb70",
-    "results": "f6aedce3f7076d67",
-    "log": "f223791c018199b2",
+    "state": "b0fd67b4bd40c2b2",
+    "results": "9e6e2aebd4e4439b",
+    "log": "e4da2dcd74dbe627",
     "rng": "5bb981e17ab58259",
     "ending": "toi_camp",
-    "trace": "3cfe8cb09abc4731"
+    "trace": "f3e129d8a5ce3504"
   },
   "save:61f9a49-mid-contest-wa:grinder:14": {
     "state": "dc53310e5265ccef",
@@ -138,6 +138,6 @@
     "trace": "9fa22d3271ba947c"
   },
   "engine:5000:400": {
-    "runs": "fb752128760b38bb"
+    "runs": "70fd3b28aa885731"
   }
 }
