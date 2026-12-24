@@ -6,18 +6,33 @@ import { weekInfo } from '../core/calendar.js';
 import { TOPICS } from '../data/topics.js';
 import { BACKGROUNDS } from '../data/backgrounds.js';
 import { CONTESTS } from '../data/contests.js';
-import { renderContestView, handleContestClick, formatEvent, gapLine, roundLabel, topicNames } from './contestView.js';
+import {
+  renderContestView,
+  handleContestClick,
+  contestKey,
+  formatEvent,
+  gapLine,
+  roundLabel,
+  topicNames,
+} from './contestView.js';
 
 const SAVE_KEY = 'toi-sim-save';
 const LANG_KEY = 'toi-sim-lang';
+// Remembered weekly plans (per slot count), study focus, and the last name and
+// background picked on the start screen: UI preferences,
+// kept apart from the save so it survives new games and reloads.
+const PLAN_KEY = 'toi-sim-plan-v1';
 const DEFAULT_PLAN = ['judge', 'judge', 'virtual', 'rest', 'book', 'rest'];
+const DEFAULT_FOCUS = 'impl';
 
 const app = document.getElementById('app');
 let lang = localStorage.getItem(LANG_KEY) ?? 'zh';
 let state = loadGame();
-let plan = [];
-let focus = 'impl';
-let selectedBg = 'ordinary';
+let prefs = loadPrefs();
+let plan = []; // this week's plan as shown (unavailable picks fall back to rest)
+let focus = prefs.focus;
+let selectedBg = prefs.bg ?? 'ordinary';
+let showHelp = false;
 
 const tr = (o) => (o == null ? '' : typeof o === 'string' ? o : (o[lang] ?? o.zh));
 const L = (zh, en) => (lang === 'zh' ? zh : en);
@@ -34,18 +49,61 @@ function loadGame() {
 }
 const saveGame = () => localStorage.setItem(SAVE_KEY, JSON.stringify(state));
 
+// ---------- remembered plan ----------
+function loadPrefs() {
+  let raw = null;
+  try {
+    raw = JSON.parse(localStorage.getItem(PLAN_KEY));
+  } catch {
+    raw = null;
+  }
+  const plans = {};
+  if (raw && typeof raw.plans === 'object' && raw.plans) {
+    for (const [n, ids] of Object.entries(raw.plans)) {
+      if (/^\d+$/.test(n) && Array.isArray(ids)) plans[n] = ids.map((id) => (typeof id === 'string' && ACTIVITIES[id] ? id : null));
+    }
+  }
+  const okFocus = raw && TOPICS.some((t) => t.id === raw.focus);
+  const name = typeof raw?.name === 'string' ? raw.name.slice(0, 16) : null;
+  const bg = BACKGROUNDS.some((b) => b.id === raw?.bg) ? raw.bg : null;
+  return { plans, focus: okFocus ? raw.focus : DEFAULT_FOCUS, name, bg };
+}
+function savePrefs() {
+  try {
+    localStorage.setItem(PLAN_KEY, JSON.stringify({ plans: prefs.plans, focus: prefs.focus, name: prefs.name, bg: prefs.bg }));
+  } catch {
+    /* storage full or blocked: the preference just isn't remembered */
+  }
+}
+/** The remembered n-slot plan; gaps (unknown ids, shorter lists) use DEFAULT_PLAN. */
+function wantedPlan(n) {
+  const mine = prefs.plans[n] ?? [];
+  return Array.from({ length: n }, (_, i) => mine[i] ?? DEFAULT_PLAN[i] ?? 'rest');
+}
+function rememberSlot(n, i, id) {
+  if (!ACTIVITIES[id]) return;
+  const want = wantedPlan(n);
+  want[i] = id;
+  prefs.plans[n] = want;
+  savePrefs();
+}
+
 function render() {
+  renderHelp();
   if (!state) return renderStart();
   if (state.pendingContest) {
-    app.innerHTML = renderContestView(state, { L, tr, esc, langButton });
+    app.innerHTML = renderContestView(state, { L, tr, esc, langButton, kbd });
     return;
   }
   if (state.ending) return renderEnding();
   renderGame();
 }
 
+const kbd = (k) => `<kbd>${k}</kbd>`;
+
+// The language toggle plus the shortcut-help toggle, in every header.
 function langButton() {
-  return `<button data-action="lang">${lang === 'zh' ? 'English' : '中文'}</button>`;
+  return `<button data-action="lang">${lang === 'zh' ? 'English' : '中文'}${kbd('L')}</button><button data-action="help" title="${esc(L('快捷鍵', 'Keyboard shortcuts'))}">${kbd('?')}</button>`;
 }
 
 // ---------- start screen ----------
@@ -53,7 +111,7 @@ function renderStart() {
   app.innerHTML = `
     <header class="top">
       <h1>${L('TOI 模擬器：資訊選手之路', 'TOI Sim: Road to IOI')}</h1>
-      ${langButton()}
+      <div class="row">${langButton()}</div>
     </header>
     <div class="panel">
       <p>${L(
@@ -61,7 +119,7 @@ function renderStart() {
         'You are a Taiwanese student starting 10th grade. Over three years you will juggle school, life, and competitive programming: regional and national contests, the TOI selection camps, and maybe the IOI itself.',
       )}</p>
       <div class="row">
-        <label>${L('名字', 'Name')} <input id="name" value="${esc(L('小明', 'Ming'))}" maxlength="16" /></label>
+        <label>${L('名字', 'Name')} <input id="name" value="${esc(prefs.name ?? L('小明', 'Ming'))}" maxlength="16" /></label>
         <label>${L('種子（可留空）', 'Seed (optional)')} <input id="seed" inputmode="numeric" size="12" /></label>
       </div>
       <h2 style="margin-top:14px">${L('你的背景', 'Your background')}</h2>
@@ -71,7 +129,7 @@ function renderStart() {
             <strong>${tr(b)}</strong><p>${tr(b.desc)}</p></div>`,
         ).join('')}
       </div>
-      <button class="primary" data-action="start">${L('開始高中生活', 'Start high school')}</button>
+      <button class="primary" data-action="start">${L('開始高中生活', 'Start high school')}${kbd('↵')}</button>
     </div>`;
 }
 
@@ -87,8 +145,9 @@ function renderGame() {
   const p = state.player;
   const info = weekInfo(state.week);
   const n = slotsFor(state);
-  if (plan.length !== n) plan = DEFAULT_PLAN.slice(0, n);
-  plan = plan.map((id) => (isAvailable(p, id) ? id : 'rest'));
+  // Show the remembered plan; an activity not open this week shows (and plays)
+  // as rest, but the remembered choice is kept for later weeks and runs.
+  plan = wantedPlan(n).map((id) => (isAvailable(p, id) ? id : 'rest'));
 
   const quals = p.qualifications.map((q) => {
     const [id, y] = q.split('@');
@@ -132,9 +191,13 @@ function renderGame() {
         <div class="panel">
           <h2>${L('本週計畫', 'This week’s plan')} <span class="muted">（${n} ${L('個時段', 'slots')}${info.vacation ? L('，放假中', ', on break') : ''}）</span></h2>
           ${p.flags.burnout > 0 ? `<p class="bad">${L('你燃燒殆盡了，這週只能休息。', 'You are burned out; this week is rest only.')}</p>` : ''}
+          <p class="muted small key-hint">${L(
+            `按 ${kbd('1')}–${kbd(n)} 選時段，${kbd('←')} ${kbd('→')} 切換活動，${kbd('↵')} 過完這週`,
+            `Press ${kbd('1')}–${kbd(n)} to pick a slot, ${kbd('←')} ${kbd('→')} to cycle its activity, ${kbd('↵')} to play the week`,
+          )}</p>
           <div class="slots">
             ${plan.map((id, i) => `<div class="slot">
-              <label>${L(`時段 ${i + 1}`, `Slot ${i + 1}`)}</label>
+              <label>${L(`時段 ${i + 1}`, `Slot ${i + 1}`)}${kbd(i + 1)}</label>
               <select data-slot="${i}">
                 ${Object.entries(ACTIVITIES)
                   .filter(([aid]) => isAvailable(p, aid))
@@ -150,7 +213,7 @@ function renderGame() {
                 ${TOPICS.map((t) => `<option value="${t.id}" ${t.id === focus ? 'selected' : ''}>${tr(t)}</option>`).join('')}
               </select>
             </label>
-            <button class="primary" data-action="next">${L('過完這週 →', 'Play week →')}</button>
+            <button class="primary" data-action="next">${L('過完這週 →', 'Play week →')}${kbd('↵')}</button>
           </div>
         </div>
         ${renderLastContest()}
@@ -211,7 +274,7 @@ function renderEnding() {
   const p = state.player;
   const e = state.ending;
   app.innerHTML = `
-    <header class="top"><h1>${L('結局', 'Ending')}：${tr(e)}</h1>${langButton()}</header>
+    <header class="top"><h1>${L('結局', 'Ending')}：${tr(e)}</h1><div class="row">${langButton()}</div></header>
     <div class="panel">
       <p>${tr(e.desc)}</p>
       <h2>${L('三年的成績', 'Three years in review')}</h2>
@@ -222,27 +285,66 @@ function renderEnding() {
           <td>${r.award ? tr(r.award) : ''} ${r.qualified ? `→ ${tr(CONTESTS[r.qualified])}` : ''}</td></tr>`).join('')}
       </table>
       <p>APCS：${p.apcs ? `${p.apcs.conceptLevel} / ${p.apcs.implLevel}` : '—'} · ${L('學測', 'GSAT')}：${p.gsat ?? '—'} · Rating：${p.rating ?? '—'}</p>
-      <button class="primary" data-action="reset">${L('再玩一次', 'Play again')}</button>
+      <button class="primary" data-action="reset">${L('再玩一次', 'Play again')}${kbd('↵')}</button>
     </div>`;
 }
 
-// ---------- events ----------
-app.addEventListener('click', (ev) => {
-  const bgCard = ev.target.closest('[data-bg]');
-  if (bgCard) {
-    selectedBg = bgCard.dataset.bg;
-    return render();
+// ---------- shortcut help ----------
+// A small corner panel outside #app, so toggling it never re-renders the screen
+// (and never wipes what was typed into the start screen's fields).
+const helpEl = document.getElementById('help');
+
+function renderHelp() {
+  if (!helpEl) return;
+  helpEl.hidden = !showHelp;
+  if (!showHelp) {
+    helpEl.innerHTML = '';
+    return;
   }
-  const action = ev.target.closest('[data-action]')?.dataset.action;
+  const row = (keys, what) => `<tr><td>${keys.map(kbd).join(' ')}</td><td>${what}</td></tr>`;
+  helpEl.innerHTML = `<div class="help-card">
+    <div class="help-head"><strong>${L('快捷鍵', 'Keyboard shortcuts')}</strong>
+      <button data-action="help" title="${esc(L('關閉', 'Close'))}">✕</button></div>
+    <table>
+      <tr><th colspan="2">${L('全部畫面', 'Everywhere')}</th></tr>
+      ${row(['↵'], L('主要按鈕（開始、過完這週、繼續）', 'Main button (start, play week, continue)'))}
+      ${row(['L'], L('切換語言', 'Switch language'))}
+      ${row(['?'], L('顯示 / 隱藏這個說明', 'Show / hide this help'))}
+      <tr><th colspan="2">${L('每週計畫', 'Weekly plan')}</th></tr>
+      ${row(['1', '…', '6'], L('選第 N 個時段', 'Go to slot N'))}
+      ${row(['←', '→'], L('（選好時段後）換上一個 / 下一個活動', '(on a slot) previous / next activity'))}
+      <tr><th colspan="2">${L('比賽中', 'During a contest')}</th></tr>
+      ${row(['A', '…', 'K'], L('選題（用題號）', 'Pick a problem by its label'))}
+      ${row(['R'], L('讀這一題', 'Read it'))}
+      ${row(['1', '…', '9'], L('勾選 / 取消第 N 個子題', 'Tick / untick subtask N'))}
+      ${row(['↵', 'W'], L('寫選好的子題（或除錯、壓常）', 'Write the ticked subtasks (or debug / optimize)'))}
+      ${row(['T'], L('對拍', 'Stress-test'))}
+      ${row(['O'], L('壓常 / 除錯重交', 'Optimize / debug & resubmit'))}
+      ${row(['⇧H'], L('唬爛', 'Hack it'))}
+      ${row(['⇧R'], L('讀完剩下的題目', 'Read the rest'))}
+      ${row(['⇧B'], L('休息、喝飲料', 'Break & a drink'))}
+      ${row(['Esc'], L('取消選題', 'Unpick the problem'))}
+    </table>
+    <p class="muted small">${L('提早交卷和自動打完請用滑鼠點。', 'Ending early and auto-play are mouse-only.')}</p>
+  </div>`;
+}
+
+// ---------- events ----------
+function dispatch(action) {
   if (action === 'lang') {
     lang = lang === 'zh' ? 'en' : 'zh';
     localStorage.setItem(LANG_KEY, lang);
     render();
+  } else if (action === 'help') {
+    showHelp = !showHelp;
+    renderHelp();
   } else if (action === 'start') {
     const name = document.getElementById('name').value.trim() || L('小明', 'Ming');
     const seedText = document.getElementById('seed').value.trim();
     state = newGame({ name, backgroundId: selectedBg, seed: seedText ? Number(seedText) : undefined });
-    plan = [];
+    prefs.name = name;
+    prefs.bg = selectedBg;
+    savePrefs();
     saveGame();
     render();
   } else if (handleContestClick(state, action, L)) {
@@ -260,16 +362,116 @@ app.addEventListener('click', (ev) => {
     state = null;
     render();
   }
+}
+
+app.addEventListener('click', (ev) => {
+  const bgCard = ev.target.closest('[data-bg]');
+  if (bgCard) {
+    selectedBg = bgCard.dataset.bg;
+    return render();
+  }
+  dispatch(ev.target.closest('[data-action]')?.dataset.action);
 });
+
+// Remember the name as it's typed, so re-rendering the start screen (picking a
+// background) and later new games keep it.
+app.addEventListener('input', (ev) => {
+  if (ev.target?.id !== 'name') return;
+  prefs.name = ev.target.value.slice(0, 16);
+  savePrefs();
+});
+
+helpEl?.addEventListener('click', (ev) => {
+  if (ev.target.closest('[data-action="help"]')) dispatch('help');
+});
+
+function focusSlot(i) {
+  app.querySelector?.(`select[data-slot="${i}"]`)?.focus?.();
+}
 
 app.addEventListener('change', (ev) => {
   const el = ev.target;
   if (el.dataset.slot !== undefined) {
-    plan[Number(el.dataset.slot)] = el.value;
+    const i = Number(el.dataset.slot);
+    rememberSlot(slotsFor(state), i, el.value);
     render();
+    focusSlot(i); // keep keyboard (arrow-key) editing on the same slot
   } else if (el.dataset.action === 'focus') {
-    focus = el.value;
+    if (TOPICS.some((t) => t.id === el.value)) {
+      focus = prefs.focus = el.value;
+      savePrefs();
+    }
   }
 });
+
+// ---------- keyboard ----------
+// Keys map to the same data-action strings as the buttons and go through
+// dispatch(), so a shortcut does exactly what the click does. A shortcut whose
+// button is missing or disabled on the current screen does nothing.
+function enabledButton(action) {
+  const needle = `data-action="${action}"`;
+  for (const [tag] of app.innerHTML.matchAll(/<button\b[^>]*>/g)) {
+    if (tag.includes(needle)) return !/\sdisabled(?:="[^"]*")?(?=[\s>])/.test(tag.replace(/\stitle="[^"]*"/, ''));
+  }
+  return false;
+}
+
+// Step slot i to the previous / next activity open this week.
+function cycleSlot(i, d) {
+  const ids = Object.keys(ACTIVITIES).filter((id) => isAvailable(state.player, id));
+  const at = ids.indexOf(plan[i]);
+  const id = ids[(at + d + ids.length) % ids.length];
+  rememberSlot(slotsFor(state), i, id);
+  render();
+  focusSlot(i);
+}
+
+// What a key means on the current screen: an action string, 'render' (a
+// UI-only change such as the focused problem), a function, or null.
+function screenKey(ev, target, inSelect) {
+  const { key } = ev;
+  if (!state) return key === 'Enter' ? 'start' : null;
+  const s = state.pendingContest;
+  if (s) {
+    if (s.awaitingRound || s.finished) return key === 'Enter' ? 'c:finish' : null;
+    return contestKey(state, key, ev.shiftKey);
+  }
+  if (state.ending) return key === 'Enter' ? 'reset' : null;
+  if (key === 'Enter') return 'next';
+  const n = slotsFor(state);
+  if (/^[1-9]$/.test(key) && Number(key) <= n) return () => focusSlot(Number(key) - 1);
+  if (inSelect && target.dataset?.slot !== undefined && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+    const i = Number(target.dataset.slot);
+    return () => cycleSlot(i, key === 'ArrowRight' ? 1 : -1);
+  }
+  return null;
+}
+
+function onKey(ev) {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
+  const { key } = ev;
+  if (ev.repeat && key !== 'ArrowLeft' && key !== 'ArrowRight') return; // one week / one action per press
+  const target = ev.target ?? {};
+  const tag = String(target.tagName ?? '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || target.isContentEditable) return;
+  if (tag === 'BUTTON' && (key === 'Enter' || key === ' ')) return; // the browser clicks it already
+  const inSelect = tag === 'SELECT';
+  let act;
+  if (key === '?') act = 'help';
+  else if (key === 'Escape' && showHelp) act = 'help';
+  else if (!inSelect && (key === 'l' || key === 'L')) act = 'lang';
+  else act = screenKey(ev, target, inSelect);
+  if (!act) return;
+  ev.preventDefault?.();
+  if (typeof act === 'function') return act();
+  if (act === 'render') {
+    render();
+    app.querySelector?.('tr.focus')?.scrollIntoView?.({ block: 'nearest' });
+    return;
+  }
+  if (act === 'help' || act === 'lang' || enabledButton(act)) dispatch(act);
+}
+
+document.addEventListener('keydown', onKey);
 
 render();

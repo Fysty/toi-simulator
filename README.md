@@ -12,6 +12,10 @@ npm run simulate   # balance report: 200 autoplayed games per background
 
 No dependencies or build step: plain ES modules, Node 20+.
 
+Press `?` in the game for keyboard shortcuts (Enter plays the week; in contests,
+A–K pick a problem, R reads it, 1–9 tick subtasks, Enter writes them). Your
+weekly plan is remembered in the browser between games.
+
 ## Layout
 
 ```

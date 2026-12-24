@@ -131,3 +131,24 @@ button small { opacity: 0.8; font-weight: 400; }
   table.problems td:nth-child(3) { display: none; }
   table.problems td.acts { grid-column: 1 / -1; }
 }
+
+/* ---------- keyboard shortcuts ---------- */
+kbd {
+  display: inline-block; min-width: 1.4em; margin-left: 6px; padding: 0 4px;
+  font: 600 0.7em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center;
+  border: 1px solid currentColor; border-radius: 4px; opacity: 0.55; vertical-align: 0.1em;
+}
+button > kbd:first-child { margin-left: 0; }
+.slot label kbd { margin-left: 4px; }
+.key-hint { margin: 2px 0 8px; }
+.key-hint kbd { margin: 0 2px; opacity: 0.8; }
+table.problems tr.focus > td { background: color-mix(in srgb, var(--contest) 12%, transparent); }
+table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) inset; }
+#help { position: fixed; right: 16px; bottom: 16px; z-index: 5; max-width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+#help[hidden] { display: none; }
+.help-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); }
+.help-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.help-head button { padding: 2px 8px; }
+.help-card th { padding-top: 8px; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+.help-card td:first-child { white-space: nowrap; }
+.help-card td kbd { margin-left: 0; opacity: 0.8; }

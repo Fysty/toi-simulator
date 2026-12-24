@@ -12,7 +12,13 @@ const store = {};
 globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)), removeItem: k => delete store[k] };
 globalThis.window = { scrollTo() {} };
 globalThis.confirm = () => true;
-globalThis.document = { getElementById: id => id === 'app' ? app : id === 'name' ? { value: '測試' } : { value: '777' } };
+const docListeners = {};
+const helpEl = { innerHTML: '', hidden: true, addEventListener: (t, f) => (helpListeners[t] = f) };
+const helpListeners = {};
+globalThis.document = {
+  getElementById: id => id === 'app' ? app : id === 'help' ? helpEl : id === 'name' ? { value: '測試' } : { value: '777' },
+  addEventListener: (t, f) => (docListeners[t] = f),
+};
 await import(new URL('../src/ui/app.js', import.meta.url));
 const click = action => listeners.click({ target: { closest: sel => sel === '[data-action]' ? { dataset: { action } } : null } });
 const check = (where) => {
@@ -21,7 +27,7 @@ const check = (where) => {
 const enabled = () => [...app.innerHTML.matchAll(/<button data-action="(c:[^"]+)" (disabled)?/g)].filter(m => !m[2]).map(m => m[1]);
 const { TOPICS } = await import(new URL('../src/data/topics.js', import.meta.url));
 const topicWords = TOPICS.flatMap(t => [t.zh, t.en]);
-const rows = () => [...app.innerHTML.matchAll(/<tr( class="unread")? data-problem="(\d+)">([\s\S]*?)<\/tr>/g)].map(m => ({ unread: !!m[1], i: Number(m[2]), html: m[3] }));
+const rows = () => [...app.innerHTML.matchAll(/<tr(?: class="([^"]*)")? data-problem="(\d+)">([\s\S]*?)<\/tr>/g)].map(m => ({ unread: /\bunread\b/.test(m[1] ?? ''), focus: /\bfocus\b/.test(m[1] ?? ''), i: Number(m[2]), html: m[3] }));
 // An unread problem shows its label, title and a read button, nothing else.
 let unreadChecked = 0;
 const checkUnread = (where) => {
@@ -182,4 +188,137 @@ if (staged) {
   console.log({ staged: def.id, rounds: def.days, reloads });
 } else {
   console.log('no staged contest in the data yet; phase 2 skipped');
+}
+
+// Phase 3: keyboard shortcuts and the remembered weekly plan.
+{
+  const PLAN_KEY = 'toi-sim-plan-v1';
+  const DEFAULT_PLAN = ['judge', 'judge', 'virtual', 'rest', 'book', 'rest'];
+  const { slotsFor } = await import(new URL('../src/core/game.js', import.meta.url));
+  const body = { tagName: 'BODY' };
+  const key = (k, o = {}) => docListeners.keydown({ key: k, shiftKey: !!o.shift, ctrlKey: !!o.ctrl, metaKey: false, altKey: false, repeat: false, target: o.target ?? body, preventDefault() {} });
+  const change = (slot, value) => listeners.change({ target: { dataset: { slot: String(slot) }, value } });
+  const nSlots = () => (app.innerHTML.match(/<select data-slot=/g) ?? []).length;
+  const shown = () => Array.from({ length: nSlots() }, (_, i) => /<option value="(\w+)" selected>/.exec(new RegExp(`<select data-slot="${i}">([\\s\\S]*?)</select>`).exec(app.innerHTML)[1])?.[1]);
+  const saved = () => JSON.parse(store['toi-sim-save'] ?? 'null');
+  const fail = (what) => { console.log(app.innerHTML.slice(0, 3000)); throw new Error('phase 3: ' + what); };
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  let reloads = 100;
+  const reload = async () => { await import(new URL(`../src/ui/app.js?reload=${++reloads}`, import.meta.url)); check('phase 3 reload'); };
+  const stats = { keyWeeks: 0, keyContestActs: 0 };
+
+  // A first-ever player: no save, no remembered plan.
+  delete store['toi-sim-save']; delete store[PLAN_KEY]; store['toi-sim-lang'] = 'zh';
+  await reload();
+  if (!/開始高中生活/.test(app.innerHTML)) fail('start screen');
+  key('Enter', { target: { tagName: 'INPUT' } }); // typing in the name field: ignored
+  if (!/開始高中生活/.test(app.innerHTML)) fail('Enter in an input started the game');
+  key('Enter'); check('key start');
+  if (!saved()) fail('Enter did not start the game');
+  const n0 = nSlots();
+  if (n0 !== slotsFor(saved())) fail('slot count');
+  if (!same(shown(), DEFAULT_PLAN.slice(0, n0))) fail('first plan is not the default: ' + shown());
+
+  // Edit a slot: it is remembered under its slot count.
+  change(0, 'games'); check('change slot');
+  if (shown()[0] !== 'games') fail('slot change not shown');
+  if (JSON.parse(store[PLAN_KEY]).plans[n0][0] !== 'games') fail('plan not written to storage');
+  // Arrow keys on a focused slot cycle its activity (and are remembered).
+  const sel0 = { tagName: 'SELECT', dataset: { slot: '0' } };
+  key('ArrowRight', { target: sel0 }); check('arrow');
+  const next = shown()[0];
+  if (next === 'games') fail('ArrowRight did not change slot 1');
+  key('ArrowLeft', { target: sel0 });
+  if (shown()[0] !== 'games') fail('ArrowLeft did not go back');
+  // L toggles the language, ? the help panel (Esc closes it), Ctrl+key is ignored.
+  key('l'); if (!/Play week/.test(app.innerHTML)) fail('L did not switch to English'); key('L');
+  if (!/過完這週/.test(app.innerHTML)) fail('L did not switch back');
+  key('?'); if (helpEl.hidden || !/快捷鍵/.test(helpEl.innerHTML)) fail('help did not open');
+  check('help'); if (/undefined|NaN|\[object Object\]/.test(helpEl.innerHTML)) fail('bad help render');
+  key('Escape'); if (!helpEl.hidden) fail('Esc did not close help');
+  const w0 = saved().week;
+  key('Enter', { ctrl: true }); if (saved().week !== w0) fail('Ctrl+Enter played a week');
+  key('Enter'); check('key week'); stats.keyWeeks++;
+  if (saved().week !== w0 + 1) fail('Enter did not play the week');
+
+  // Survives "new game" and a reload.
+  click('reset');
+  if (!app.innerHTML.includes('id="name" value="測試"')) fail('name not remembered on new game');
+  key('Enter'); check('new game');
+  if (shown()[0] !== 'games') fail('plan lost on new game: ' + shown());
+  await reload();
+  if (shown()[0] !== 'games') fail('plan lost on reload: ' + shown());
+
+  // 4-slot school weeks and 6-slot breaks are remembered separately; an
+  // activity not open this week shows as rest without being forgotten.
+  const { newGame: ng } = await import(new URL('../src/core/game.js', import.meta.url));
+  const at = (week) => { const s = ng({ seed: 99, name: '測試', backgroundId: 'ordinary' }); s.week = week; store['toi-sim-save'] = JSON.stringify(s); return s; };
+  let school = 5; while (slotsFor({ week: school }) !== 4) school++;
+  let brk = 0; while (slotsFor({ week: brk }) !== 6) brk++;
+  at(school); await reload();
+  if (nSlots() !== 4 || !same(shown(), DEFAULT_PLAN.slice(0, 4))) fail('4-slot week should start from the default: ' + shown());
+  change(0, 'book');
+  const p = JSON.parse(store[PLAN_KEY]); p.plans[4][1] = 'project'; store[PLAN_KEY] = JSON.stringify(p); // science class only
+  await reload();
+  if (shown()[0] !== 'book' || shown()[1] !== 'rest') fail('unavailable pick should show rest: ' + shown());
+  change(2, 'club');
+  if (JSON.parse(store[PLAN_KEY]).plans[4][1] !== 'project') fail('fallback overwrote the remembered pick');
+  at(brk); await reload();
+  if (nSlots() !== 6 || shown()[0] !== 'games') fail('6-slot week lost its own plan: ' + shown());
+  at(school); await reload();
+  if (!same(shown(), ['book', 'rest', 'club', 'rest'])) fail('4-slot plan: ' + shown());
+  key('2'); key('Enter'); check('enter after digit'); stats.keyWeeks++; // digit only moves DOM focus
+  // Corrupt storage falls back to the default.
+  for (const junk of ['{oops', '"x"', '{"plans":{"4":["zzz",42,null]},"focus":"nope"}', '{"plans":[1,2]}']) {
+    store[PLAN_KEY] = junk; at(school); await reload();
+    if (!same(shown(), DEFAULT_PLAN.slice(0, 4))) fail(`corrupt plan ${junk}: ${shown()}`);
+    if (!/<option value="impl" selected>/.test(app.innerHTML)) fail('corrupt focus not reset');
+  }
+
+  // A contest driven from the keyboard: pick by letter, r reads, a digit ticks
+  // a chip, Enter writes; Shift+R reads the rest, Shift+B rests, Esc unpicks.
+  const reg = SCHEDULE.find(ev => ev.type === 'contest' && CONTESTS[ev.id].entry === 'open');
+  const cs = at(reg.week);
+  for (const k of Object.keys(cs.player.skills)) cs.player.skills[k] = 55;
+  store['toi-sim-save'] = JSON.stringify(cs);
+  await reload();
+  key('Enter'); check('contest week');
+  if (!app.innerHTML.includes('c:read')) fail('expected the contest screen');
+  const run = () => saved().pendingContest.run;
+  const nEvents = () => run().events.length;
+  const focusRow = () => rows().find(r => r.focus);
+  const ev0 = nEvents();
+  key('t'); key('Enter'); if (nEvents() !== ev0) fail('keys acted with no problem picked');
+  key('a'); check('focus a');
+  if (focusRow()?.i !== 0 || !focusRow().unread) fail('a did not pick problem A');
+  if (!/<kbd>R<\/kbd>/.test(focusRow().html)) fail('no key hint on the picked row');
+  key('t'); if (nEvents() !== ev0) fail('t on an unread problem acted (no enabled button)');
+  key('r'); check('key read'); stats.keyContestActs++;
+  if (focusRow()?.unread !== false || !run().events.some(e => e.kind === 'read' && e.problem === 0)) fail('r did not read A');
+  checkUnread('key read'); checkTable('key read');
+  const chips = enabled().filter(a => a.startsWith('c:sel:0:')).map(a => Number(a.split(':')[3]));
+  if (!chips.length) fail('no chips on A');
+  const j = chips[chips.length - 1];
+  const chipCls = () => new RegExp(`data-action="c:sel:0:${j}" [^>]*class="([^"]*)"`).exec(app.innerHTML)[1];
+  const before = chipCls();
+  key(String(j + 1)); check('key chip');
+  if (chipCls() === before) fail(`digit ${j + 1} did not toggle chip`);
+  if (!/\bsel\b/.test(chipCls())) key(String(j + 1)); // make sure something is ticked
+  const e0 = nEvents();
+  if (enabled().includes('c:attempt:0')) {
+    key('Enter'); check('key write'); stats.keyContestActs++;
+    if (nEvents() <= e0) fail('Enter did not write A');
+  }
+  key('R', { shift: true }); check('shift R'); stats.keyContestActs++;
+  if (rows().some(r => r.unread)) fail('Shift+R did not read the rest');
+  const e1 = nEvents();
+  key('B', { shift: true }); check('shift B');
+  if (enabled().length && nEvents() <= e1 && !saved().pendingContest.finished) fail('Shift+B did not rest');
+  key('b'); if (focusRow()?.i !== 1) fail('b did not pick problem B');
+  key('Escape'); if (focusRow()) fail('Esc did not unpick');
+  // Finish with the mouse, then Enter continues past the result screen.
+  for (let s = 0; s < 500 && !app.innerHTML.includes('c:finish'); s++) click('c:end');
+  key('Enter'); check('key finish');
+  if (app.innerHTML.includes('"c:')) fail('Enter did not continue past the results');
+  console.log({ phase3: 'ok', ...stats });
 }
