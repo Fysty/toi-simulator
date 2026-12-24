@@ -221,7 +221,7 @@ if (staged) {
   expect(/第 1 場結束/, 'interim screen after reload');
   click('c:finish'); check('after interim');
   if (app.innerHTML.includes('"c:')) throw new Error('still in contest after interim');
-  expect(/二模/, 'round 2 in the calendar');
+  expect(/二模/, 'round 2 in the coming-up list');
   await reload(); // save / load between rounds
   for (let i = 1; i < def.days; i++) {
     for (let w = 0; w < def.dayGap && !app.innerHTML.includes('data-action="enter"'); w++) { click('next'); check('between rounds'); }
@@ -382,12 +382,11 @@ if (staged) {
   if (next === 'games') fail('ArrowRight did not change slot 1');
   key('ArrowLeft');
   if (shown()[0] !== 'games') fail('ArrowLeft did not go back');
-  // Drawers: C / G open, Esc closes, and Enter does not play a week behind one.
-  for (const [k, id] of [['c', 'calendar'], ['g', 'rating']]) {
+  // The rating drawer: G opens, Esc closes, and Enter does not play a week behind it.
+  for (const [k, id] of [['g', 'rating']]) {
     key(k); check('drawer ' + id);
     if (!app.innerHTML.includes(`drawer panel ${id}`)) fail(`${k} did not open ${id}`);
     const w = saved().week; key('Enter'); if (saved().week !== w) fail('Enter played a week behind a drawer');
-    if (k === 'c') { for (let m = 0; m < 40; m++) { click('month:1'); check('month ' + m); } key('ArrowLeft'); check('month back'); }
     key('Escape'); if (app.innerHTML.includes('drawer panel')) fail('Esc did not close ' + id);
   }
   // Skills stay on the main screen, with the focus topic marked.
@@ -404,9 +403,14 @@ if (staged) {
   key('?'); if (helpEl.hidden || !/快捷鍵/.test(helpEl.innerHTML)) fail('help did not open');
   check('help'); if (/undefined|NaN|\[object Object\]/.test(helpEl.innerHTML)) fail('bad help render');
   key('Escape'); if (!helpEl.hidden) fail('Esc did not close help');
+  if (!/class="plain breaks">\s*<li>.*暑假.*到 8\/30.*寒假/s.test(app.innerHTML)) fail('school breaks');
+  click('timetable'); if (!app.innerHTML.includes('show-tt')) fail('timetable toggle'); click('timetable');
   const w0 = saved().week;
   key('Enter', { ctrl: true }); if (saved().week !== w0) fail('Ctrl+Enter played a week');
   key('Enter'); check('key week'); stats.keyWeeks++;
+  // The journal is written in once: opening things does not play it again.
+  while (/data-action="card"/.test(app.innerHTML)) key('Enter');
+  for (const k of ['g', 'Escape', 'h', 'Escape', '1']) { key(k); if (/class="msg [^"]*new/.test(app.innerHTML)) fail('the journal is written again after ' + k); }
   if (saved().week !== w0 + 1) fail('Enter did not play the week');
 
   // Survives "new game" and a reload.

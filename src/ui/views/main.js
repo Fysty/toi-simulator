@@ -7,7 +7,7 @@ import { ACTIVITIES, isAvailable } from '../../core/activities.js';
 import { weekInfo } from '../../core/calendar.js';
 import { TOPICS } from '../../data/topics.js';
 import {
-  calendarEvents, routineBlocks, decorBlocks, slotTimes, dateOf, weekRange, DAY_START, DAY_END, DAY_NAMES,
+  calendarEvents, schoolBreaks, timedBlocks, routineBlocks, decorBlocks, slotTimes, dateOf, weekRange, DAY_START, DAY_END, DAY_NAMES,
 } from '../calendarModel.js';
 import { icon, artIcon } from '../pixel/icons.js';
 import { roomScene, contestScene, picture, moodOf } from '../pixel/scenes.js';
@@ -41,7 +41,7 @@ function skillList(now, h, delta, focus) {
   const { L, tr } = h;
   const topic = (t) => `<button class="skill ${t.id === focus ? 'on' : ''}" title="${tr(t)}" data-action="focus:${t.id}" aria-pressed="${t.id === focus}">${statRow(tr(t), now.skills[t.id], { delta: delta.skills?.[t.id] })}</button>`;
   const craft = (label, value, d) => `<div class="skill">${statRow(label, value, { delta: d })}</div>`;
-  return `<div class="skills"><h2>${L('能力', 'Skills')} <small>${L('點主題或按', 'click a topic or press')} ${h.kbd('⇧↑')}${h.kbd('⇧↓')} ${L('換專注', 'to focus')}</small></h2>
+  return `<div class="skills"><h2>${L('能力', 'Skills')} <small>${L('點主題換專注', 'click a topic to focus')} <span class="key-hint">${h.kbd('⇧↑')}${h.kbd('⇧↓')}</span></small></h2>
     ${TOPICS.map(topic).join('')}
     <hr>${craft(L('手速', 'Speed'), now.speed, delta.speed)}${craft(L('除錯', 'Debugging'), now.debug, delta.debug)}</div>`;
 }
@@ -82,15 +82,14 @@ function timetable(state, h, week, times, plan, slot) {
   });
   const allDay = week.filter((e) => !e.hours);
   const bars = allDay
-    .map((e, i) => `<div class="ev ${e.kind} ${e.eligible ? '' : 'locked'}" style="grid-column:${e.from + 1}/${e.to + 2};grid-row:${i + 1}">${tr(e.name)}${e.eligible ? '' : ` <small>${lockText(e, L)}</small>`}</div>`)
+    .map((e, i) => `<div class="ev ${e.kind} ${e.eligible ? '' : 'locked'}" style="grid-column:${e.from + 1}/${e.to + 2};grid-row:${i + 1}">${tr(e.campName)}${e.eligible ? '' : ` <small>${lockText(e, L)}</small>`}</div>`)
     .join('');
   const static_ = [...routineBlocks(state.week, week), ...decorBlocks(state, week)]
     .map((b) => `<div class="blk ${b.kind}" style="${pos(b)}"><span>${tr(b.name)}</span></div>`)
     .join('');
-  const timed = week
-    .filter((e) => e.hours)
-    .map((e) => `<div class="blk event ${e.kind} ${e.eligible ? '' : 'locked'}" style="${pos({ day: e.from, from: e.hours[0], to: e.hours[1] })}">
-      <span>${icon(e.kind === 'apcs' ? 'exam' : 'contest')}${tr(e.name)}${e.eligible ? '' : `<small>${lockText(e, L)}</small>`}</span></div>`)
+  const timed = timedBlocks(week)
+    .map(({ event: e, name, ...at }) => `<div class="blk event ${e.kind} ${e.eligible ? '' : 'locked'}" style="${pos(at)}">
+      <span>${icon(e.kind === 'apcs' ? 'exam' : 'contest')}${tr(name)}${e.eligible ? '' : `<small>${lockText(e, L)}</small>`}</span></div>`)
     .join('');
   const slots = times
     .map((t, i) => `<button class="blk slot ${groupOf(plan[i])} ${i === slot ? 'on' : ''}" data-action="slot:${i}" data-act="${plan[i]}" aria-pressed="${i === slot}" style="${pos(t)};--i:${i}" title="${L(`時段 ${i + 1}`, `Slot ${i + 1}`)} ${clock(t.from)}–${clock(t.to)}">
@@ -106,7 +105,7 @@ function timetable(state, h, week, times, plan, slot) {
   </div>`;
 }
 
-export const lockText = (e, L) => (e.skipped ? L('免考', 'exempt') : L('尚無資格', 'not qualified'));
+const lockText = (e, L) => (e.skipped ? L('免考', 'exempt') : L('尚無資格', 'not qualified'));
 
 function planner(state, h, events, ui) {
   const { L, tr, kbd } = h;
@@ -124,7 +123,8 @@ function planner(state, h, events, ui) {
     .filter(([id]) => isAvailable(p, id))
     .map(([id, a]) => `<button class="act ${groupOf(id)} ${id === plan[slot] ? 'on' : ''}" data-action="pick:${id}" aria-pressed="${id === plan[slot]}" title="${h.esc(tr(a.desc))}">${icon(id)}<span>${tr(a)}</span></button>`)
     .join('');
-  return `<section class="plan panel">
+  return `<section class="plan panel ${ui.timetable ? 'show-tt' : ''}">
+    <button class="tt-toggle" data-action="timetable" aria-expanded="${ui.timetable}">${ui.timetable ? L('收起時間表', 'Hide the timetable') : L('看時間表', 'Show the timetable')}</button>
     ${timetable(state, h, week, times, plan, slot)}
     ${p.flags.burnout > 0 ? `<p class="bad burn">${L('你燃燒殆盡了，這週不管排什麼都只能休息。', 'You are burned out: whatever you plan, this week is rest.')}</p>` : ''}
     <div class="picker">
@@ -162,34 +162,45 @@ function banner(state, h) {
     <button class="primary" data-action="enter">${L('進入比賽', 'Enter the contest')}${kbd('↵')}</button></section>`;
 }
 
-function comingUp(state, h, events) {
+// `week` is the week on the header; before a contest state.week is already the next one.
+function comingUp(state, h, events, week) {
   const { L, tr, lang } = h;
   const next = events.filter((e) => e.week >= state.week && e.week < state.week + 14 && e.kind !== 'flavor').slice(0, 4);
   const when = (e) => {
-    const n = e.week - state.week;
-    const day = DAY_NAMES[lang][e.from];
+    const n = e.week - week;
+    const day = DAY_NAMES[lang][e.on];
     if (n === 0) return L(`本週${day}`, `This ${day}`);
     return n === 1 ? L(`下週${day}`, `Next ${day}`) : L(`${n} 週後`, `${n} weeks`);
   };
+  const { now, next: later } = schoolBreaks(week);
+  const md = (w, day) => { const x = dateOf(w, day); return `${x.m}/${x.d}`; };
+  const left = now && now.to - week + 1; // counting this week
+  const breaks = [
+    now && [left === 1 ? L('最後一週', 'Last week') : L(`剩 ${left} 週`, `${left} wk left`), now, L(`到 ${md(now.to, 6)}`, `until ${md(now.to, 6)}`)],
+    later && [when({ week: later.from, on: 0 }), later, `${md(later.from, 0)} – ${md(later.to, 6)}`],
+  ].filter(Boolean);
   return `<section class="soon panel"><h2>${L('接下來', 'Coming up')}</h2><ul class="plain">
-    ${next.map((e) => `<li class="${e.week === state.week ? 'now' : ''} ${e.eligible ? '' : 'muted'}"><i class="dot ${e.kind}"></i><span>${when(e)}</span><b>${tr(e.name)}</b>${e.eligible ? '' : `<small>${lockText(e, L)}</small>`}</li>`).join('') || `<li class="muted">${L('近期沒有大事。', 'Nothing big coming up.')}</li>`}
+    ${next.map((e) => `<li class="${e.week === week ? 'now' : ''} ${e.eligible ? '' : 'muted'}"><i class="dot ${e.kind}"></i><span>${when(e)}</span><b>${tr(e.name)}</b>${e.eligible ? '' : `<small>${lockText(e, L)}</small>`}</li>`).join('') || `<li class="muted">${L('近期沒有大事。', 'Nothing big coming up.')}</li>`}
+  </ul><ul class="plain breaks">
+    ${breaks.map(([time, b, dates]) => `<li><i class="dot rest"></i><span>${time}</span><b>${tr(b)}</b><small>${dates}</small></li>`).join('')}
   </ul></section>`;
 }
 
 // ---------- journal ----------
 const BIG = new Set(['burnout', 'cut', 'award', 'qualify', 'national_team', 'gsat', 'training_invite']);
-export function message(m, { tr, esc }) {
+export function message(m, { tr, esc }, isNew = false) {
   const id = artIcon(m.art);
   // The picture replaces the emoji the text starts with.
   const text = id ? tr(m).replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') : tr(m);
-  return `<div class="msg ${m.tone}">${id ? icon(id) : ''}<span>${esc(text)}</span></div>`;
+  return `<div class="msg ${m.tone} ${isNew ? 'new' : ''}">${id ? icon(id) : ''}<span>${esc(text)}</span></div>`;
 }
-function journal(state, h) {
+// Messages of the latest week from number `newFrom` on are written in as you watch.
+function journal(state, h, newFrom) {
   const { L } = h;
   const weeks = state.log.slice(-26).reverse();
   const body = weeks
     .map((w, i) => `<article class="log-week ${i === 0 ? 'latest' : ''} ${w.messages.some((m) => BIG.has(m.art)) ? 'big' : ''}"><div class="when">${weekRange(w.week)}</div>
-      ${w.messages.map((m) => message(m, h)).join('') || `<div class="muted">${L('平凡的一週。', 'An uneventful week.')}</div>`}</article>`)
+      ${w.messages.map((m, k) => message(m, h, i === 0 && k >= newFrom)).join('') || `<div class="muted">${L('平凡的一週。', 'An uneventful week.')}</div>`}</article>`)
     .join('');
   return `<section class="journal panel"><h2>${L('週記', 'Journal')}</h2><div class="pages" data-scroll="journal">
     ${body || `<p>${L('開學前的暑假。桌上只有一台電腦，和還沒寫過幾行的程式。先排好這週的計畫吧！', 'Summer before high school. A desk, a computer, and barely a line of code written. Plan your first week!')}</p>`}
@@ -205,22 +216,19 @@ export function renderMain(state, h, ui) {
   const info = weekInfo(week);
   const events = calendarEvents(state);
   const grade = L(`高${'一二三'[info.grade - 10]}`, `Grade ${info.grade}`);
-  const tab = (id, zh, en) => `<button data-action="tab:${id}" class="${ui.tab === id ? 'on' : ''}">${L(zh, en)}</button>`;
-  return `<div class="main-screen tab-${ui.tab} ${waiting ? 'waiting' : ''}">
+  return `<div class="main-screen ${waiting ? 'waiting' : ''}">
     <header class="top">
       <div class="who"><h1>${esc(p.name)}</h1><span class="date">${grade}　${weekRange(week)}</span>
         ${info.vacation ? `<span class="tag">${L('放假中', 'On break')}</span>` : ''}
         <span class="muted small">${L(`第 ${week + 1} / 156 週`, `Week ${week + 1} of 156`)}</span></div>
       <nav class="row">
-        <button data-action="drawer:calendar">${L('月曆', 'Calendar')}${h.kbd('C')}</button>
         ${h.historyButton()}${h.langButton()}<button data-action="reset">${L('重新開始', 'New game')}</button>
       </nav>
     </header>
     <main class="desk">
       ${youPanel(state, h, ui)}
       ${waiting ? banner(state, h) : planner(state, h, events, ui)}
-      <div class="side">${comingUp(state, h, events)}${journal(state, h)}</div>
+      <div class="side">${comingUp(state, h, events, week)}${journal(state, h, ui.newFrom)}</div>
     </main>
-    <nav class="tabs">${tab('week', '本週', 'Week')}${tab('journal', '週記', 'Journal')}${tab('you', '我', 'Me')}<button data-action="drawer:calendar">${L('月曆', 'Calendar')}</button></nav>
   </div>`;
 }

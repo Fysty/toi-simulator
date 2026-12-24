@@ -8,7 +8,7 @@ import { RANDOM_EVENTS } from '../src/data/events.js';
 import { BACKGROUNDS } from '../src/data/backgrounds.js';
 import { CONTESTS } from '../src/data/contests.js';
 import {
-  dateOf, weekRange, slotTimes, calendarEvents, routineBlocks, decorBlocks, monthWeeks, monthOffset, MONTHS,
+  dateOf, weekRange, slotTimes, calendarEvents, routineBlocks, decorBlocks, schoolBreaks, timedBlocks,
 } from '../src/ui/calendarModel.js';
 import { shownStats } from '../src/ui/stats.js';
 import { statsSnapshot } from '../src/core/history.js';
@@ -39,8 +39,10 @@ test('over a whole game nothing covers a slot, and drawing the calendar changes 
     const before = JSON.stringify(s);
     const events = calendarEvents(s).filter((e) => e.week === s.week);
     const decor = decorBlocks(s, events);
-    const timed = events.filter((e) => e.hours).map((e) => ({ day: e.from, from: e.hours[0], to: e.hours[1] }));
-    const fixed = [...routineBlocks(s.week, events), ...timed, ...decor];
+    const timed = timedBlocks(events);
+    const routine = routineBlocks(s.week, events);
+    const fixed = [...routine, ...timed, ...decor];
+    for (const t of timed) for (const b of routine) if (b.kind === 'camp') assert.ok(!overlap(t, b), `week ${s.week}: the camp covers ${t.name.zh}`);
     const slots = slotTimes(s, events);
     assert.equal(slots.length, slotsFor(s));
     // Whatever you train this week happens before the exam or contest it leads to.
@@ -53,19 +55,38 @@ test('over a whole game nothing covers a slot, and drawing the calendar changes 
   }
 });
 
-test('past contests stay on the calendar with their result', () => {
-  const s = newGame({ seed: 3, backgroundId: 'early_coder' });
-  while (!s.ending) advanceWeek(s, autoPlan(s, 'grinder'));
-  const done = calendarEvents(s).filter((e) => e.result);
-  assert.equal(done.length, s.results.filter((r) => r.contestId !== 'toiFinal').length);
-  assert.ok(done.every((e) => e.week === e.result.week));
+test('IOICamp fills Wednesday to Sunday; the six slots are on Monday and Tuesday', () => {
+  const s = newGame({ seed: 5 });
+  s.week = 26;
+  s.player.apcs = { conceptLevel: 4, implLevel: 4 };
+  const events = calendarEvents(s).filter((e) => e.week === 26);
+  assert.deepEqual(slotTimes(s, events).map((t) => [t.day, t.from]), [[0, 9], [0, 14], [0, 19], [1, 9], [1, 14], [1, 19]]);
+  const camp = routineBlocks(26, events).filter((b) => b.kind === 'camp');
+  assert.deepEqual(camp.map((b) => [b.day, b.from, b.to]), [2, 3, 4, 5, 6].map((d) => [d, 9, 22]));
 });
 
-test('every week is reachable in the month view', () => {
-  const seen = new Set();
-  for (let m = 0; m < MONTHS; m++) for (const w of monthWeeks(m).weeks) seen.add(w);
-  assert.equal(seen.size, TOTAL_WEEKS);
-  for (const w of WEEKS) assert.ok(monthWeeks(monthOffset(w)).weeks.includes(w));
+test('TOI camps: Monday to the second Saturday, 一模 on the first Sunday, 二模 on the last day', () => {
+  for (const [id, week] of [['toi1', 33], ['toi2', 37]]) {
+    const s = newGame({ seed: 5 });
+    s.week = week;
+    s.player.qualifications.push(`${id}@0`);
+    const rounds = calendarEvents(s).filter((e) => e.id === id && e.week < 52);
+    assert.deepEqual(
+      rounds.map((e) => [e.week, e.eligible, e.from, e.to, e.mock.day, e.mock.name.zh]),
+      [[week, true, 0, 6, 6, '一模'], [week + 1, true, 0, 5, 5, '二模']],
+    );
+    // The camp's daytime is never free, on its weekends either.
+    assert.ok(slotTimes(s, rounds.slice(0, 1)).every((t) => t.day < 6 && t.from === 19));
+  }
+});
+
+test('school breaks: the current one with its end, and the next', () => {
+  const at = (w) => { const { now, next } = schoolBreaks(w); return [now && [now.zh, now.to], next && [next.zh, next.from, next.to]]; };
+  assert.deepEqual(at(1), [['暑假', 3], ['寒假', 24, 27]]);
+  assert.deepEqual(at(4), [null, ['寒假', 24, 27]]);
+  assert.deepEqual(at(27), [['寒假', 27], ['暑假', 47, 55]]); // one summer, across two school years
+  assert.deepEqual(at(50), [['暑假', 55], ['寒假', 76, 79]]);
+  assert.deepEqual(at(TOTAL_WEEKS - 1), [['暑假', TOTAL_WEEKS - 1], null]);
 });
 
 test('rating history: recorded per online contest; old saves without it still work', () => {

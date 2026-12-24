@@ -13,7 +13,7 @@ npm run simulate   # balance report: 200 autoplayed games per background
 No dependencies or build step: plain ES modules, Node 20+.
 
 Press `?` in the game for keyboard shortcuts (Enter plays the week and presses the
-進入比賽 / 下一天 / 看結局 buttons, C / G open the calendar and rating graph; in
+進入比賽 / 下一天 / 看結局 buttons, G opens the rating graph; in
 contests, A–K pick a problem, V opens its page, R reads it, 1–9 tick subtasks,
 Enter writes them). Your weekly plan is remembered in the browser between games.
 Animations can be turned off in the header.

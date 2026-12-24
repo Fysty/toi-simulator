@@ -13,7 +13,6 @@ import { renderMain } from './views/main.js';
 import { renderDrawer, renderCard, isDrawer, isCard } from './views/drawers.js';
 import { renderStart, renderEnding } from './views/start.js';
 import { renderHistory } from './views/history.js';
-import { monthOffset, MONTHS } from './calendarModel.js';
 import { shownStats } from './stats.js';
 import { bestTitle, titleIndex, TITLES } from './rating.js';
 
@@ -42,7 +41,11 @@ let anim = loadAnim();
 let fresh = true; // this render shows something new, so entrance animations may play
 let playing = null; // timer of the week animation; the state is already advanced and saved
 // Screen state that is not worth saving.
-const ui = { slot: 0, tab: 'week', drawer: null, month: null, cards: [], history: false };
+// timetable: shown on a phone, where it is hidden at first (wide screens always show it).
+const ui = { slot: 0, timetable: false, drawer: null, cards: [], history: false };
+// The journal messages already shown, so only new ones play the writing animation.
+const journalMark = () => ({ week: state?.log.at(-1)?.week, n: state?.log.at(-1)?.messages.length ?? 0 });
+let read = journalMark();
 
 const tr = (o) => (o == null ? '' : typeof o === 'string' ? o : (o[lang] ?? o.zh));
 const L = (zh, en) => (lang === 'zh' ? zh : en);
@@ -132,7 +135,10 @@ function screen() {
   const h = helpers();
   // What last week changed (saves from before the history have no snapshot).
   const before = state.log.length > 1 ? state.log.at(-2).stats : state.log.length ? state.startStats : null;
-  return renderMain(state, h, { ...ui, plan, focus, ...shownStats(state.player, before) }) + renderDrawer(state, h, ui) + (ui.cards.length ? renderCard(ui.cards[0], state, h) : '');
+  const mark = journalMark();
+  const newFrom = mark.week === read.week ? read.n : 0;
+  read = mark;
+  return renderMain(state, h, { ...ui, newFrom, plan, focus, ...shownStats(state.player, before) }) + renderDrawer(state, h, ui) + (ui.cards.length ? renderCard(ui.cards[0], state, h) : '');
 }
 
 // Every render replaces the page, so scroll positions and keyboard focus are
@@ -182,7 +188,6 @@ function renderHelp() {
       ${row(['1', '…', '6'], L('選第 N 個時段', 'Go to slot N'))}
       ${row(['←', '↑', '↓', '→'], L('換這個時段的活動', "Change the slot's activity"))}
       ${row(['⇧↑', '⇧↓'], L('換專注主題', 'Change the focus topic'))}
-      ${row(['C'], L('月曆', 'Calendar'))}
       ${row(['G'], L('Rating 折線圖', 'Rating graph'))}
       ${row(['H'], L('📜 紀錄：回顧整輪遊戲（結局畫面也可以）', '📜 History: look back over the run (also on the ending screen)'))}
       <tr><th colspan="2">${L('比賽中', 'During a contest')}</th></tr>
@@ -230,7 +235,8 @@ function dispatch(action) {
     prefs.bg = selectedBg;
     savePrefs();
     saveGame();
-    Object.assign(ui, { slot: 0, tab: 'week', drawer: null, month: null, cards: [], history: false });
+    Object.assign(ui, { slot: 0, drawer: null, cards: [], history: false });
+    read = journalMark();
     fresh = true;
     render();
     globalThis.window?.scrollTo?.({ top: 0 });
@@ -288,20 +294,14 @@ function dispatch(action) {
     render();
   } else if (verb === 'focus') {
     setFocus(arg);
-  } else if (verb === 'tab') {
-    ui.tab = arg;
+  } else if (action === 'timetable') {
+    ui.timetable = !ui.timetable;
     render();
   } else if (verb === 'drawer' && isDrawer(arg)) {
     ui.drawer = ui.drawer === arg ? null : arg;
-    ui.month = null;
-    fresh = true;
     render();
   } else if (action === 'close') {
     ui.drawer = null;
-    render();
-  } else if (verb === 'month') {
-    const d = Number(arg);
-    ui.month = d === 0 ? null : Math.max(0, Math.min(MONTHS - 1, (ui.month ?? monthOffset(state.week)) + d));
     render();
   } else if (action === 'card') {
     ui.cards.shift();
@@ -443,7 +443,7 @@ function setFocus(id) {
   render(); // the focus topic is marked in the skill list
 }
 
-const DRAWER_KEYS = { c: 'drawer:calendar', g: 'drawer:rating', h: 'history' };
+const DRAWER_KEYS = { g: 'drawer:rating', h: 'history' };
 
 // What a key means on the current screen: an action string, 'render' (a
 // UI-only change such as the focused problem), a function, or null.
@@ -463,11 +463,7 @@ function screenKey(ev, inSelect) {
   if (key === 'Escape') return ui.drawer ? 'close' : null;
   const drawer = inSelect ? null : DRAWER_KEYS[key.toLowerCase()];
   if (drawer) return drawer;
-  if (ui.drawer) {
-    if (ui.drawer === 'calendar' && key === 'ArrowLeft') return 'month:-1';
-    if (ui.drawer === 'calendar' && key === 'ArrowRight') return 'month:1';
-    return null;
-  }
+  if (ui.drawer) return null;
   // Letters pick problems in a contest, so H is a week-screen key only.
   if (key === 'Enter') return s ? 'enter' : state.ending ? 'ending' : 'next';
   if (s || state.ending) return null;

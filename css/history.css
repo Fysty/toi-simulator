@@ -35,3 +35,9 @@ svg.spark .contest-line { stroke: var(--muted); stroke-dasharray: 2 3; opacity: 
 .selection .sel-main { font-weight: 600; }
 .final-table tr.you td { background: color-mix(in srgb, var(--mark) 35%, transparent); font-weight: 600; }
 .final-table tr.team-line td { border-bottom: 2px solid var(--good); }
+@media (max-width: 600px) {
+  .final-table { font-size: 0.75rem; }
+  .final-table th, .final-table td { padding: 5px 3px; }
+  .final-table td { white-space: nowrap; }
+  .moment .gap { font-size: 1.3rem; }
+}
