@@ -15,7 +15,6 @@ import { ACTIVITIES } from './activities.js';
 import { weekInfo } from './calendar.js';
 import { round1 as r1 } from './util.js';
 
-
 // ---------- recording ----------
 
 /** A compact copy of the stats worth tracking week to week. */

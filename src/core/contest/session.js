@@ -1,36 +1,7 @@
-// Interactive contest sessions.
-//
-// A contest is played one action at a time against a "day run": the clock,
-// the problems of the current day, per-problem progress and a verdict log.
-// The player drives it through act(); NPCs and headless play drive the very
-// same engine with autoAction(), a greedy policy that reads every problem and
-// then picks the subtask whose solution has the best P(solve) × points / minutes.
-//
-// Information: a problem shows only its label and title until it is read.
-// Reading reveals its subtasks (points and which subtasks each one covers), a
-// difficulty estimate and a first, noisy guess at its topics (progress.belief,
-// [{id, conf}]). The true topics stay hidden until the contest ends; work on
-// the problem sharpens the guess. The UI reads problems only through
-// problemView() / perceivedAttempt(), which never expose true values.
-//
-// Subtask sets: an attempt names a set S of unsolved subtasks and writes one
-// solution for it; on AC every subtask in S ∪ covers(S) is solved. A failed
-// idea fails the subtasks that were too hard (and anything covering them), not
-// the whole problem.
-//
-// A failed idea is never a dead end (user's notes: 「感覺想不到卡住直接啥事不能
-// 做太苦了」). Failed subtasks stay attemptable (換個角度再想). Each failed try
-// leaves insight on the subtask (and a little on the subtasks it covers or is
-// covered by), and time away from it since the last fail gives a fresh-eyes
-// bonus. Both add to effective skill on the next try. `stuck` (every unsolved
-// subtask failed) is only shown to the player; it blocks nothing.
-//
-// Everything here is plain JSON (it is saved to localStorage mid-contest) and
-// all randomness goes through the caller's seeded rng (state.rng in a game).
-//
-// This module: whole contests (days, staged rounds, day breaks, standings,
-// finalizing). See run.js for one day, sets.js / beliefs.js for the rules,
-// policy.js for the AI and view.js for what the player may see.
+// Whole contests: days, staged rounds, day breaks, standings, finalizing.
+// See run.js for one day, sets.js / beliefs.js for the rules, policy.js for
+// the AI and view.js for what the player may see. The engine overview is in
+// ../contestSession.js.
 
 import { CONTEST_DAY_EVENTS } from '../../data/contestDayEvents.js';
 import { CONTESTS } from '../../data/contests.js';

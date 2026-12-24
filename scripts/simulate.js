@@ -127,7 +127,7 @@ async function main() {
   console.log(`${N} games per persona × background · ${jobs.length} games · ${((Date.now() - t0) / 1000).toFixed(1)}s on ${nWorkers} worker(s)\n`);
   console.log(`${pad('persona', 12)}${pad("background", 14)}${pad('skill y1/y2/y3', 17)}${STAGES.map((q) => q.padStart(7)).join('')}  burnouts  endings`);
   for (const r of report) {
-    const endings = Object.entries(r.endings).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(', ');
+    const endings = Object.entries(r.endings).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(', ');
     console.log(
       `${pad(r.persona, 12)}${pad(r.bg, 14)}${pad(r.skill.map((x) => x.toFixed(0)).join(' / '), 17)}` +
         `${STAGES.map((q) => ` ${pct(r.reached[q])}`).join('')}  ${r.burnouts.toFixed(2).padStart(8)}  ${endings}`,

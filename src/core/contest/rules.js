@@ -1,5 +1,8 @@
 // Contest rules: tuning constants and the small per-problem progress helpers
 // every other contest module builds on (no randomness here).
+// Everything is exported for the other contest/ modules; the public API is
+// only what ../contestSession.js re-exports (SUBMIT_GAP, FINAL_WINDOW,
+// FINAL_GAP, INSIGHT_*, FRESH_*, readMinutes, freshEyes, retryBonus).
 import { clamp } from '../util.js';
 
 // ---------- tuning ----------

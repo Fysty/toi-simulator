@@ -230,7 +230,6 @@ function sessionRows(s) {
   return [you, ...npcs];
 }
 
-
 /**
  * The 複選 after 一階 (pure). s: the finished toi1 session. p: the player now.
  * @returns { rows (ranked), me, summary } or null when s is not a cohort session
