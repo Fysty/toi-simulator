@@ -10,6 +10,8 @@ import { CONTESTS } from '../src/data/contests.js';
 import {
   dateOf, weekRange, slotTimes, calendarEvents, routineBlocks, decorBlocks, monthWeeks, monthOffset, MONTHS,
 } from '../src/ui/calendarModel.js';
+import { shownStats } from '../src/ui/stats.js';
+import { statsSnapshot } from '../src/core/history.js';
 import { ICONS, PALETTE, artIcon, icon } from '../src/ui/pixel/icons.js';
 import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.js';
 import { titleOf, titleIndex, ratingChart, sparkline } from '../src/ui/rating.js';
@@ -104,4 +106,24 @@ test('pixel art: 12×12 icons with known colours, one per activity; every pictur
     for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation']) assert.doesNotMatch(picture(art, p), /undefined|NaN/);
   }
   for (const id of Object.keys(CONTESTS)) assert.doesNotMatch(contestScene(id, { bg: 'ordinary', left: 0.5 }), /undefined|NaN/);
+});
+
+test('stat changes: nothing moved shows 0, and skills never seem to drop', () => {
+  const p = newGame({ seed: 1 }).player;
+  Object.assign(p, { speed: 12.46, grades: 70.49, energy: 50.5 });
+  p.skills.greedy = 12.46; // stored as 12.5
+  const { delta } = shownStats(p, statsSnapshot(p));
+  const all = Object.values({ ...delta, ...delta.skills }).filter((x) => typeof x === 'number');
+  assert.ok(all.every((d) => d === 0), JSON.stringify(delta));
+  assert.deepEqual(shownStats(p, null).delta, {});
+  const s = newGame({ seed: 8, backgroundId: 'early_coder' });
+  while (!s.ending) {
+    const before = s.log.at(-1)?.stats ?? s.startStats;
+    advanceWeek(s, autoPlan(s, 'grinder'));
+    const { now, delta: d } = shownStats(s.player, before);
+    for (const [id, x] of Object.entries(d.skills)) {
+      assert.ok(x >= 0, `week ${s.week}: ${id} ${x}`);
+      assert.equal(Math.round(now.skills[id]) - Math.round(before.skills[id]), x);
+    }
+  }
 });

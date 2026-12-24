@@ -14,6 +14,7 @@ import { renderDrawer, renderCard, isDrawer, isCard } from './views/drawers.js';
 import { renderStart, renderEnding } from './views/start.js';
 import { renderHistory } from './views/history.js';
 import { monthOffset, MONTHS } from './calendarModel.js';
+import { shownStats } from './stats.js';
 import { bestTitle, titleIndex, TITLES } from './rating.js';
 
 const SAVE_KEY = 'toi-sim-save';
@@ -33,10 +34,6 @@ const app = document.getElementById('app');
 let lang = localStorage.getItem(LANG_KEY) ?? 'zh';
 let state = loadGame();
 let prefs = loadPrefs();
-const STATS = ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug'];
-// Numbers shown on the main screen, and how much they moved since a statsSnapshot().
-const moved = (now, old, keys) => Object.fromEntries(keys.map((k) => [k, Math.round(now[k]) - Math.round(old[k])]));
-const diff = (p, old) => ({ ...moved(p, old, STATS), skills: moved(p.skills, old.skills, Object.keys(old.skills)) });
 let plan = []; // this week's plan as shown (unavailable picks fall back to rest)
 let focus = prefs.focus;
 let selectedBg = prefs.bg ?? 'ordinary';
@@ -135,8 +132,7 @@ function screen() {
   const h = helpers();
   // What last week changed (saves from before the history have no snapshot).
   const before = state.log.length > 1 ? state.log.at(-2).stats : state.log.length ? state.startStats : null;
-  const delta = before ? diff(state.player, before) : {};
-  return renderMain(state, h, { ...ui, plan, focus, delta }) + renderDrawer(state, h, ui) + (ui.cards.length ? renderCard(ui.cards[0], state, h) : '');
+  return renderMain(state, h, { ...ui, plan, focus, ...shownStats(state.player, before) }) + renderDrawer(state, h, ui) + (ui.cards.length ? renderCard(ui.cards[0], state, h) : '');
 }
 
 // Every render replaces the page, so scroll positions and keyboard focus are

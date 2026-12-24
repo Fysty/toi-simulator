@@ -37,16 +37,16 @@ const MOOD = {
 };
 
 // Always visible: 9 topics (click to focus) and the two contest skills.
-function skillList(p, h, delta, focus) {
+function skillList(now, h, delta, focus) {
   const { L, tr } = h;
-  const topic = (t) => `<button class="skill ${t.id === focus ? 'on' : ''}" title="${tr(t)}" data-action="focus:${t.id}" aria-pressed="${t.id === focus}">${statRow(tr(t), p.skills[t.id], { delta: delta.skills?.[t.id] })}</button>`;
+  const topic = (t) => `<button class="skill ${t.id === focus ? 'on' : ''}" title="${tr(t)}" data-action="focus:${t.id}" aria-pressed="${t.id === focus}">${statRow(tr(t), now.skills[t.id], { delta: delta.skills?.[t.id] })}</button>`;
   const craft = (label, value, d) => `<div class="skill">${statRow(label, value, { delta: d })}</div>`;
   return `<div class="skills"><h2>${L('能力', 'Skills')} <small>${L('點主題或按', 'click a topic or press')} ${h.kbd('⇧↑')}${h.kbd('⇧↓')} ${L('換專注', 'to focus')}</small></h2>
     ${TOPICS.map(topic).join('')}
-    <hr>${craft(L('手速', 'Speed'), p.speed, delta.speed)}${craft(L('除錯', 'Debugging'), p.debug, delta.debug)}</div>`;
+    <hr>${craft(L('手速', 'Speed'), now.speed, delta.speed)}${craft(L('除錯', 'Debugging'), now.debug, delta.debug)}</div>`;
 }
 
-function youPanel(state, h, { delta, focus }) {
+function youPanel(state, h, { now, delta, focus }) {
   const { L } = h;
   const p = state.player;
   const last = state.log.at(-1);
@@ -56,11 +56,11 @@ function youPanel(state, h, { delta, focus }) {
   const title = p.rating === null ? null : titleOf(p.rating);
   return `<section class="you panel">
     <div class="room">${roomScene(p, { month: weekInfo(last ? last.week : 0).month, art, label: h.esc(mood) })}<span class="mood">${mood}</span></div>
-    ${statRow(L('體力', 'Energy'), p.energy, { warn: p.energy < 25, delta: delta.energy })}
-    ${statRow(L('壓力', 'Stress'), p.stress, { warn: p.stress > 75, delta: delta.stress, upIsBad: true })}
-    ${statRow(L('動力', 'Motivation'), p.motivation, { delta: delta.motivation })}
-    ${statRow(L('在校成績', 'Grades'), p.grades, { warn: p.grades < 60, delta: delta.grades })}
-    ${skillList(p, h, delta, focus)}
+    ${statRow(L('體力', 'Energy'), now.energy, { warn: p.energy < 25, delta: delta.energy })}
+    ${statRow(L('壓力', 'Stress'), now.stress, { warn: p.stress > 75, delta: delta.stress, upIsBad: true })}
+    ${statRow(L('動力', 'Motivation'), now.motivation, { delta: delta.motivation })}
+    ${statRow(L('在校成績', 'Grades'), now.grades, { warn: p.grades < 60, delta: delta.grades })}
+    ${skillList(now, h, delta, focus)}
     <button class="rating-box" data-action="drawer:rating">
       <span>Rating <strong class="${title?.cls ?? ''}">${p.rating ?? '—'}</strong><small>${title ? title.name : L('還沒打過線上比賽', 'No online contest yet')}</small>${h.kbd('G')}</span>
       ${sparkline(hist)}
