@@ -72,7 +72,6 @@ test('write golden file (GOLDEN_UPDATE=1 only)', () => {
   // Every case must have run (no --test-name-pattern, no throwing case), or the
   // file would silently lose keys.
   const missing = CASES.map(keyOf).filter((k) => !fresh[k]);
-  assert.equal(Object.keys(fresh).length, CASES.length, `not writing golden.json: missing ${missing.join(', ')}`);
-  assert.deepEqual(missing, []);
+  assert.deepEqual(missing, [], `not writing golden.json: missing ${missing.join(', ')}`);
   writeFileSync(FILE, JSON.stringify(fresh, null, 2) + '\n');
 });

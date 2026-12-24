@@ -1,3 +1,5 @@
+// (node --test test/ also loads this file; it defines no tests, so that's harmless:
+// a glob like test/*.test.js would skip it but isn't expanded on Windows cmd.)
 // Seeded full-game drivers shared by the golden replay test (and handy for
 // poking at a game from a script).
 import { createHash } from 'node:crypto';
@@ -30,7 +32,8 @@ export function headless(persona, backgroundId, seed) {
 // of failed subtasks, 對拍, 唬爛, rests, debugging and optimizing.
 // memo (optional, one object per contest): the first problem that gets a
 // failed subtask or a WA in a contest is hacked (once per contest), so 唬爛
-// runs reliably without wrecking the player's results.
+// runs reliably. It costs points, so a scripted case can end lower than the
+// greedy policy would (pick seeds by what they cover, not by the ending).
 export function scriptedAction(s, k, memo = {}) {
   const run = s.run;
   const n = run.problems.length;
