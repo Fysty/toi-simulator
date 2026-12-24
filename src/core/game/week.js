@@ -15,6 +15,7 @@ import { handleContest, playNextRound } from './contests.js';
 import { endGame } from './end.js';
 import { isEligible, slotsFor } from './schedule.js';
 import { announceFinal } from './selection.js';
+import { sayInto } from './messages.js';
 
 const RANDOM_EVENT_CHANCE = 0.35;
 
@@ -57,14 +58,14 @@ export function advanceWeek(state, { plan, focus }, opts = {}) {
   const p = state.player;
   p.grade = info.grade;
   const messages = [];
-  const say = (zh, en, tone = 'info') => messages.push({ zh, en, tone });
+  const say = sayInto(messages);
   const ctx = { rng: state.rng, focus, say, state, interactive };
 
   let actions = plan.slice(0, slotsFor(state));
   if (p.flags.burnout > 0) {
     actions = actions.map(() => 'rest');
     p.flags.burnout--;
-    say('你燃燒殆盡了，這週什麼都做不了，只能休息。', 'You are burned out. All you can do this week is rest.', 'bad');
+    say('你燃燒殆盡了，這週什麼都做不了，只能休息。', 'You are burned out. All you can do this week is rest.', 'bad', 'tired');
   }
   for (const id of actions) performActivity(p, id, ctx);
   ctx.plan = actions; // camp weeks: 平時成績 counts the practice in the plan
@@ -80,7 +81,7 @@ export function advanceWeek(state, { plan, focus }, opts = {}) {
     p.burnouts++;
     p.stress = 70;
     p.motivation -= 20;
-    say('壓力爆表⋯⋯你崩潰了。接下來兩週只能休息。', 'Stress maxed out... you crash. The next two weeks are rest only.', 'bad');
+    say('壓力爆表⋯⋯你崩潰了。接下來兩週只能休息。', 'Stress maxed out... you crash. The next two weeks are rest only.', 'bad', 'burnout');
   }
   clampPlayer(p);
 
@@ -104,7 +105,7 @@ function maybeRandomEvent(state, info, ctx) {
   const pool = RANDOM_EVENTS.filter((e) => !e.when || e.when(state, info));
   if (!pool.length) return;
   const ev = weightedPick(state.rng, pool.map((e) => [e, e.weight]));
-  ev.apply(state.player, ctx);
+  ev.apply(state.player, { ...ctx, say: (zh, en, tone) => ctx.say(zh, en, tone, ev.id) });
 }
 
 function handleScheduled(state, ev, info, ctx) {
@@ -115,10 +116,10 @@ function handleScheduled(state, ev, info, ctx) {
       const score = Math.round(Math.max(0, Math.min(100, p.grades + normal(state.rng, 0, 6))));
       if (score < 60) {
         p.stress += 12;
-        ctx.say(`📝 ${ev.zh}：平均 ${score} 分。爸媽很不高興。`, `📝 ${ev.en}: average ${score}. Your parents are not happy.`, 'bad');
+        ctx.say(`📝 ${ev.zh}：平均 ${score} 分。爸媽很不高興。`, `📝 ${ev.en}: average ${score}. Your parents are not happy.`, 'bad', 'exam');
       } else {
         if (score >= 85) p.motivation += 4;
-        ctx.say(`📝 ${ev.zh}：平均 ${score} 分。`, `📝 ${ev.en}: average ${score}.`, score >= 85 ? 'good' : 'info');
+        ctx.say(`📝 ${ev.zh}：平均 ${score} 分。`, `📝 ${ev.en}: average ${score}.`, score >= 85 ? 'good' : 'info', 'exam');
       }
       break;
     }
@@ -134,22 +135,23 @@ function handleScheduled(state, ev, info, ctx) {
         `🧾 ${ev.zh}：觀念 ${r.conceptLevel} 級、實作 ${r.implLevel} 級（${r.implScore}/400）。`,
         `🧾 ${ev.en}: concept level ${r.conceptLevel}, implementation level ${r.implLevel} (${r.implScore}/400).`,
         r.implLevel >= 4 ? 'good' : 'info',
+        'apcs',
       );
       if (r.implLevel >= 4 && !p.flags.trainingClass) {
         p.flags.trainingClass = true;
-        ctx.say('APCS 成績亮眼，大學演算法培訓班邀請你參加！', 'Your APCS result earns an invite to a university algorithms program!', 'good');
+        ctx.say('APCS 成績亮眼，大學演算法培訓班邀請你參加！', 'Your APCS result earns an invite to a university algorithms program!', 'good', 'training_invite');
       }
       break;
     }
     case 'gsat': {
       p.gsat = Math.round(Math.max(0, Math.min(60, (p.grades / 100) * 60 + normal(state.rng, 0, 4))));
-      ctx.say(`🎓 學測成績：${p.gsat} / 60 級分。`, `🎓 GSAT result: ${p.gsat} / 60.`, p.gsat >= 50 ? 'good' : 'info');
+      ctx.say(`🎓 學測成績：${p.gsat} / 60 級分。`, `🎓 GSAT result: ${p.gsat} / 60.`, p.gsat >= 50 ? 'good' : 'info', 'gsat');
       break;
     }
     case 'flavor': {
       p.stress += 3;
       p.energy += 10;
-      ctx.say('過年了！領了紅包，也被親戚問「以後要讀什麼？」', 'Lunar New Year! Red envelopes, and relatives asking "what will you study?"', 'info');
+      ctx.say('過年了！領了紅包，也被親戚問「以後要讀什麼？」', 'Lunar New Year! Red envelopes, and relatives asking "what will you study?"', 'info', 'lunar_new_year');
       break;
     }
     case 'custom':

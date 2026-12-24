@@ -92,7 +92,7 @@ export function announceFinal(state, info, ctx, week) {
   if (qualified) {
     addQual(p, 'ioi', info.year);
     p.motivation += 15;
-    ctx.say(`🇹🇼 入選國手！取得「${CONTESTS.ioi.zh}」資格。`, `🇹🇼 You made the national team: you are going to the ${CONTESTS.ioi.en}!`, 'good');
+    ctx.say(`🇹🇼 入選國手！取得「${CONTESTS.ioi.zh}」資格。`, `🇹🇼 You made the national team: you are going to the ${CONTESTS.ioi.en}!`, 'good', 'national_team');
   } else {
     p.motivation -= 6;
     ctx.say(

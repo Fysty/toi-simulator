@@ -34,6 +34,7 @@ export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }
     grades: 70, // school grades, 0–100
     talent: rollTalent(rng), // hidden learning multiplier (see rollTalent)
     rating: null, // online-judge style rating from virtual contests
+    ratingHistory: [], // { week, rating } after each virtual contest, for the rating graph
     apcs: null, // best { conceptLevel, implLevel, implScore }
     gsat: null, // 學測 score out of 60
     qualifications: [], // 'toi1@0' = qualified for TOI stage 1 in year 0
