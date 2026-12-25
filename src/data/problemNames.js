@@ -49,7 +49,7 @@ export const PROBLEM_NAME_THEMES = [
       { zh: '捷運轉乘', en: 'MRT Transfers' },
       { zh: '高鐵訂位', en: 'HSR Seat Booking' },
       { zh: '阿里山小火車', en: 'Alishan Forest Railway' },
-      { zh: '悠遊卡餘額', en: 'Transit Card Balance' },
+      { zh: '儲值卡餘額', en: 'Transit Card Balance' },
       { zh: '機車待轉區', en: 'Scooter Turning Box' },
       { zh: '公車末班車', en: 'Catching the Last Bus' },
       { zh: '火車又誤點', en: 'The Train Is Late Again' },

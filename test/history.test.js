@@ -111,6 +111,8 @@ test('interactive and headless play record the same history', () => {
   // can pick a different weakest topic), so compare how history is recorded:
   // the first contest exactly, every result's fields, and the weeks before it.
   assert.deepEqual(a.results[0], b.results[0]);
+  // Same contests in the same weeks (scores may differ once the runs drift).
+  assert.deepEqual(a.results.map((r) => [r.week, r.contestId]), b.results.map((r) => [r.week, r.contestId]));
   const keys = (rs) => rs.map((r) => Object.keys(r).sort().join(','));
   assert.deepEqual(new Set(keys(a.results)), new Set(keys(b.results)));
   const first = a.results[0].week;

@@ -312,7 +312,8 @@ if (staged) {
     autoContest('APIO');
     expect(/公布 TOI 決選結果/, 'APIO result points at the 決選');
     click('c:finish'); check('after APIO');
-  for (let i = 0; i < 5 && !/📋 TOI 決選/.test(app.innerHTML) && app.innerHTML.includes('data-action="card"'); i++) { click('card'); check('earlier card'); }
+    // Event cards from the APIO week (e.g. a 培訓班 invite) can come before the 決選 card.
+    for (let i = 0; i < 5 && !/📋 TOI 決選/.test(app.innerHTML) && app.innerHTML.includes('data-action="card"'); i++) { click('card'); check('earlier card'); }
     expect(/📋 TOI 決選/, '決選 panel');
     expect(/決選成績 = 複選 [\d.]+ × 40% \+ 第二階段 [\d.]+ × 60% = [\d.]+ 分/, '決選 formula');
     expect(/<table class="final-table">/, '決選 table');

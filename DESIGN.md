@@ -115,8 +115,8 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 * NPCs and 自動打完 use a greedy policy under the same rules (they read
   before attempting), choosing singles or the full-solution set by
   `P(solve) × gain / minutes`. NPCs judge with the true topics and difficulty
-  (the field model). The player's auto play (自動打完 and headless play, the
-  balance simulator included) judges only with what the player can see: the
+  (the field model). The player's auto play (自動打完, headless play and the
+  APCS exam, the balance simulator included) judges only with what the player can see: the
   guessed topics and the estimated difficulty (user's notes: 「比賽時的自動模式
   不應使用隱藏數據」), so it sometimes misjudges a problem. Neither hacks.
 * Contest-day events have a time (`at` in contestDayEvents.js): 「不存在的
@@ -140,10 +140,10 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 21/36/49 | 97% | 88% | 32% | 6.6% | <0.5% | 0 |
-| balanced | 19/32/44 | 86% | 43% | 5% | 0.6% | <0.5% | 0 |
-| casual | 16/26/33 | 16% | 0.4% | 0 | 0 | 0 | 0 |
-| gradesFirst | 13/21/27 | 12% | 0 | 0 | 0 | 0 | 0 |
+| grinder | 21/36/49 | 98% | 85% | 31% | 5.6% | <0.5% | 0 |
+| balanced | 19/32/44 | 88% | 45% | 4% | 0.2% | <0.5% | 0 |
+| casual | 16/26/33 | 18% | 0.2% | 0 | 0 | 0 | 0 |
+| gradesFirst | 13/21/27 | 9% | 0 | 0 | 0 | 0 | 0 |
 | reckless | 15/24/32 | 53% | 14% | 0.2% | 0 | 0 | 13.3 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
@@ -160,7 +160,7 @@ Re-measured after the weighted selection (before retuning: grinder 44% 二階,
 12% 國手).
 Re-measured after the player's auto play switched to what the player can see
 (believed topics, estimated difficulty; NPCs keep true values): no retuning,
-the player just plays a little worse (casual 全國賽 25% → 16%).
+the player just plays a little worse (casual 全國賽 25% → 18%).
 Field means after retuning: 區賽 31 · NHSPC 48 · 初選 40 · 一階 62 (29 NPCs) ·
 二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62.
 Field means are strengths on the game's scoring curve; they sit somewhat above

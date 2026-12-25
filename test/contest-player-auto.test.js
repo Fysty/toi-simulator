@@ -3,9 +3,10 @@
 // read, unfinished problem.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRng } from '../src/core/rng.js';
+import { createRng, normal } from '../src/core/rng.js';
 import { createPlayer } from '../src/core/player.js';
-import { generateProblems } from '../src/core/contest.js';
+import { generateProblems, runApcs } from '../src/core/contest.js';
+import { startApcs } from '../src/core/contest/apcs.js';
 import {
   startContest,
   act,
@@ -151,4 +152,42 @@ test('唬爛 is allowed right after reading, not before, not after finishing or 
   actRun(run, { type: 'read', problem: 1 }, rng);
   run.progress[1].solved.fill(true);
   assert.equal(canAct(run, { type: 'hack', problem: 1 }), false, 'finished');
+});
+
+test('APCS: the player policy never reads true topics or true difficulty', () => {
+  let steps = 0;
+  let npcDiffers = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const rng = createRng(seed * 17);
+    const s = startApcs(player(seed, 20 + seed * 5), rng);
+    let guard = 0;
+    while (!s.run.over && guard++ < 200) {
+      const a = playerAutoAction(s);
+      for (const d of [-15, 12]) {
+        const t = twin(s, d);
+        assert.deepEqual(playerAutoAction(t), a, `APCS seed ${seed} step ${guard} d ${d}`);
+        if (JSON.stringify(autoAction(t.run)) !== JSON.stringify(autoAction(s.run))) npcDiffers++;
+      }
+      steps++;
+      actRun(s.run, a, rng);
+    }
+    assert.ok(s.run.over);
+  }
+  assert.ok(steps > 40, `${steps} decisions checked`);
+  assert.ok(npcDiffers > 5, `${npcDiffers}`);
+});
+
+test('runApcs plays the player policy on the APCS session', () => {
+  for (const seed of [1, 2, 3]) {
+    const p = player(seed);
+    const r1 = createRng(seed);
+    const a = runApcs(p, r1);
+    const r2 = createRng(seed);
+    const s = startApcs(p, r2);
+    while (!s.run.over) actRun(s.run, playerAutoAction(s), r2);
+    assert.equal(a.implScore, s.run.progress.reduce((x, q) => x + q.score, 0));
+    // Only the concept-test roll is left on r1.
+    normal(r2, 0, 5);
+    assert.deepEqual(r1, r2);
+  }
 });

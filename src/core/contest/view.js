@@ -17,7 +17,12 @@ export function estimatedDifficulty(s, i) {
   return run.problems[i].difficulty + (s.noise?.[s.day]?.[i] ?? 0) * sd;
 }
 
-/** Problem i as the player believes it (a view for sets.js): believed topic mix, estimated difficulty. */
+/**
+ * Problem i as the player believes it (a view for sets.js): believed topic mix,
+ * estimated difficulty. The player's own state (skills, stress, the day's form)
+ * counts as known: you can feel whether today is a good day. Unread problem:
+ * no estimate yet, so no shift (the policy reads everything first anyway).
+ */
 export function perceivedView(s, i) {
   const pr = s.run.problems[i];
   const belief = s.run.progress[i].belief ?? [];
@@ -25,7 +30,8 @@ export function perceivedView(s, i) {
   const topics = tot > 0
     ? belief.map((b) => ({ id: b.id, w: b.conf / tot }))
     : TOPIC_IDS.map((id) => ({ id, w: 1 / TOPIC_IDS.length }));
-  return { topics, shift: (estimatedDifficulty(s, i) ?? pr.difficulty) - pr.difficulty };
+  const est = estimatedDifficulty(s, i);
+  return { topics, shift: est === null ? 0 : est - pr.difficulty };
 }
 
 /**
