@@ -319,13 +319,17 @@ test('a failed submission can be tested without submitting again, even after rel
   st.pending = [0];
   st.draft = { set: [0], version: 1, verdict: { kind: 'wa', reason: 1 } };
   load(game);
-  assert.match(button('contest:attempt:0')!.textContent, /除錯重交 71%/);
+  assert.match(button('contest:attempt:0')!.textContent, /除錯重交/);
+  assert.doesNotMatch(button('contest:attempt:0')!.textContent, /%/);
+  assert.match(text('tr[data-problem="0"] .planLine'), /約 20 分鐘・成功率 71%/);
   assert.match(button('contest:test:0')!.textContent, /對拍找反例/);
   click('contest:test:0');
   assert.match(text('dialog'), /20′ → 11′.*71% → 95%/);
   click('contest:verify:0:thorough');
   assert.equal(run().lastSubmit, live.t);
-  assert.match(button('contest:attempt:0')!.textContent, /除錯重交 95%/);
+  assert.match(button('contest:attempt:0')!.textContent, /除錯重交/);
+  assert.doesNotMatch(button('contest:attempt:0')!.textContent, /%/);
+  assert.match(text('tr[data-problem="0"] .planLine'), /約 11 分鐘・成功率 95%/);
   assert.ok(!has('contest:test:0'));
 });
 

@@ -5,7 +5,7 @@ import { readMinutes, stressChoices, untestableTargets } from '../../../core/con
 import type { Belief, LiveSession, Localize, ProblemView, ReadProblem } from '../../../core/types.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
 import { Button } from '../../components/controls.tsx';
-import { attemptText, shortAttempt } from '../../contest/labels.ts';
+import { attemptText, debugText, shortAttempt } from '../../contest/labels.ts';
 import {
   pickPreview, problemModel, type PickPreview, type ProblemModel, type ProblemStatusId, type SubtaskChip,
 } from '../../contest/problem.ts';
@@ -100,8 +100,7 @@ function PlanLine({ model: { main, view }, preview }: { model: ProblemModel; pre
   return (
     <div class={cx(s.planLine, 'small')}>
       {main?.kind === 'pick' && <span class="muted">{L('先選要寫的子題', 'Pick subtasks to write')}</span>}
-      {main?.info && attemptText(main.info, L)}
-      {main?.kind === 'repair' && view.debug && L(`約 ${Math.round(view.debug.minutes)} 分鐘`, `~${Math.round(view.debug.minutes)} min`)}
+      {view.debug ? debugText(view.debug, L) : main?.info && attemptText(main.info, L)}
       {view.draft?.counterexample && <strong class="good"> · {L('有反例可除錯', 'Failing case available')}</strong>}
       {preview && <span class={s.planNext} data-preview> → {preview.info ? attemptText(preview.info, L) : L('不寫', 'nothing')}</span>}
     </div>
@@ -129,7 +128,7 @@ function Actions({ model: { index: problem, main, focused, view }, session }: { 
     : undefined;
   return (
     <div class={s.actions}>
-      {main && <Button command={main.command} class="primary" title={title} hint={hint('W')}>{labels[main.kind]}{view.debug && ` ${Math.round(view.debug.p * 100)}%`}</Button>}
+      {main && <Button command={main.command} class="primary" title={title} hint={hint('W')}>{labels[main.kind]}</Button>}
       {view.read && (
         <>
           {missing && <small class="bad">{L(`子題 ${missing} 缺少測資，無法對拍`, `Missing cases for subtask ${missing}. Testing unavailable.`)}</small>}

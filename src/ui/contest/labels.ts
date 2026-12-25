@@ -24,3 +24,7 @@ export function attemptText(info: AttemptInfo, L: Localize) {
   const bonus = Math.round(info.bonus ?? 0);
   return [minutes, feeling(info.p, L), L(`+${Math.round(info.gain)} 分`, `+${Math.round(info.gain)} pts`), ...(bonus > 0 ? [`💡+${bonus}`] : [])].join(L('・', ' · '));
 }
+
+/** The same for fixing a wrong solution, whose chance is known: 「約 11 分鐘・成功率 71%」. */
+export const debugText = ({ minutes, p }: { minutes: number; p: number }, L: Localize) =>
+  L(`約 ${Math.round(minutes)} 分鐘・成功率 ${Math.round(p * 100)}%`, `~${Math.round(minutes)} min · ${Math.round(p * 100)}% success`);
