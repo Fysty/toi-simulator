@@ -19,7 +19,25 @@ export interface Sample {
   fixedSeat?: number;
 }
 
+/** Small legal inputs and the results produced by known mistakes on each one. */
+export interface CheckBatch {
+  id: string;
+  sources: number[];
+  shape?: Shape;
+  generator: number;
+  execute: number;
+  rows: { input: string; expected: string; valid?: string; logic?: string; boundary?: string }[];
+}
+
+/** One execution, possibly shared by several identical subtask batches. */
+export interface PlannedCheck extends CheckBatch {
+  key: string;
+  targets: number[];
+  source: number | null;
+}
+
 export interface TestReport {
+  batch?: { key: string; targets: number[]; source: number | null };
   scope: string;
   kind?: string;
   count: number;
@@ -31,7 +49,7 @@ export interface TestReport {
 export interface TestKit {
   script?: boolean;
   references?: Partial<Record<Shape, { faulty: boolean }>>;
-  generators?: Partial<Record<Shape, boolean>>;
+  generators?: Record<string, boolean>;
   badChecker?: boolean;
 }
 
@@ -67,4 +85,6 @@ export interface TestStep {
   execute: number;
   minutes: number;
   manual?: boolean;
+  checks?: PlannedCheck[];
+  coverage?: { checked: number; total: number };
 }

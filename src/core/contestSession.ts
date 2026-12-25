@@ -55,7 +55,7 @@ export {
   retryBonus,
 } from './contest/rules.ts';
 export { newRun, canAct, actRun, runSummary } from './contest/run.ts';
-export { stressOptions, stressChoices } from './contest/stress.ts';
+export { stressOptions, stressChoices, untestableTargets } from './contest/stress.ts';
 export { coverClosure, attemptInfo } from './contest/sets.ts';
 export { autoAction, playerAutoAction, finishRunAuto, simulateRun } from './contest/policy.ts';
 export {

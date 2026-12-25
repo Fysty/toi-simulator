@@ -17,6 +17,15 @@ npm run simulate   # balance report: 200 autoplayed games per background
 TypeScript, [Preact](https://preactjs.com) and CSS Modules, built by Vite. Needs
 Node 22.18+, which runs the `.ts` files of the core, tests and scripts directly.
 
+With `npm start`, [try a TOI prelim](http://localhost:5173/demo/toi-prelim/?paper=379085)
+in the contest UI without touching the career save. The preview and career
+draw from the same 25 problems. A six-digit code replays a preview, including
+its field and events. Only the career ships in the production build.
+
+Run `node scripts/prelimBalance.ts 1000` for scores and qualification rates
+among entrants. Add `--generated` to compare the procedural papers on the
+same seeds, or `--json` for per-seed results.
+
 Pushing to `main` checks, builds and publishes the site with GitHub Actions
 (`.github/workflows/site.yml`); in the repository's settings, Pages → Source has
 to be "GitHub Actions".

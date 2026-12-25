@@ -90,13 +90,30 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 * Each problem has a difficulty, one or more weighted topics
   (`topics: [{id, w}]`), and subtasks whose requirements step up toward the
-  full difficulty. The first subtask is "brute force" and leans on the 實作 stat.
+  full difficulty. Brute-force subtasks lean on the 實作 stat. Generated
+  problems mark the first subtask as brute force. The 初選 bank marks each
+  subtask individually.
+* 初選 draws one problem per slot A–E from the 25 problems in
+  `src/data/problems/toiPrelim/`. Each problem has a fixed title, topic mix,
+  read time, four subtasks with writing times and limits, and test batches.
+  Players and NPCs face the same paper. The career and preview sample
+  uniformly from the 3,053 of 3,125 combinations with at least three distinct
+  primary topics and at most three uses of any one topic. The preview's
+  換一卷 also excludes all five problems on the current paper. An explicit
+  preview code still replays any original combination.
+* NHSPC and each TOI selection camp stage require four distinct primary
+  topics. Each primary can appear at
+  most three times. The two mocks in a stage share one limit, so one round
+  can fill gaps left by the other. The generator reserves room for unseen
+  topics as it draws each slot and keeps the original difficulty roll.
+  Explicit papers and saved rounds keep their original questions. 區賽,
+  IOICamp, APIO, IOI and APCS retain their existing draws.
 * Subtask counts (user's notes, 2026-12: 「題目不該有只有 100 分一個子題」,
   「TOI 的題目子題應該要相對多」): every problem has **at least 2** subtasks
   (no single all-or-nothing 100-point problem, APCS included). 區賽 2–3,
-  NHSPC and IOICamp 2–4, APIO and IOI 3–6, and **TOI 初選 / 一階 / 二階 4–7**,
+  NHSPC and IOICamp 2–4, 初選 4, APIO and IOI 3–6, and **TOI 一階 / 二階 4–7**,
   the most of any contest.
-* Titles come from `src/data/problemNames.ts` (140+ bilingual titles grouped
+* Procedurally generated titles come from `src/data/problemNames.ts` (140+ bilingual titles grouped
   into themes: food, transport, places, school life, festivals, everyday
   life, CP in-jokes). Titles are pure flavour, as in a real contest where the
   title gives nothing away: nothing ties a title to the problem's topics
@@ -106,7 +123,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   (「題目名稱多樣性不夠」, 「題目名稱可以更有條理的生成」). When the pool runs
   out, a used title gets a " II" / " III" suffix.
 * **Hidden information** (user's notes, 「比賽機制」): before a problem is
-  read you know only its label and title. 讀題 (5 min per problem, or a
+  read you know only its label and title. 讀題 (5 min by default, or a
   cheaper bulk read of all unread problems) reveals the subtasks, their
   coverage and a rough difficulty estimate. The true topics stay hidden until
   the results screen. Instead you hold a **topic guess with a confidence per
@@ -137,6 +154,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     problem.
   * A correct idea can still be WA (`bugChance`, driven by debug, impl and stress) or
     TLE/MLE; the broken set stays pending for 除錯 / 壓常.
+  * On papers with custom test cases (including 初選), a combined draft
+    tests each independent solution. A quick check shares three samples across them.
+    A thorough check runs all distinct batches until the first discrepancy.
+    Each batch can reuse a compatible implemented reference. The script and
+    a general reference are built at most once per problem.
 * NPCs and 自動打完 use a greedy policy under the same rules (they read
   before attempting), choosing singles or the full-solution set by
   `P(solve) × gain / minutes`. NPCs judge with the true topics and difficulty

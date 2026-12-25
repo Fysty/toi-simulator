@@ -1,7 +1,7 @@
 // One problem on the contest screen: as a row of the overview, or as its own page.
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { readMinutes, stressChoices } from '../../../core/contestSession.ts';
+import { readMinutes, stressChoices, untestableTargets } from '../../../core/contestSession.ts';
 import type { Belief, LiveSession, Localize, ProblemView, ReadProblem } from '../../../core/types.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
 import { Button } from '../../components/controls.tsx';
@@ -113,6 +113,7 @@ function PlanLine({ model: { main, view }, preview }: { model: ProblemModel; pre
 function Actions({ model: { index: problem, main, focused, view }, session }: { model: ProblemModel; session: LiveSession }) {
   const { L } = useI18n();
   const hint = (key: string) => focused && key;
+  const missing = untestableTargets(session.run, problem).map((j) => j + 1).join(', ');
   const labels = {
     read: <>📖 {L('讀題', 'Read')} <small>~{Math.round(readMinutes(session.run, problem))}′</small></>,
     pick: L('寫這些子題', 'Write these'),
@@ -131,6 +132,7 @@ function Actions({ model: { index: problem, main, focused, view }, session }: { 
       {main && <Button command={main.command} class="primary" title={title} hint={hint('W')}>{labels[main.kind]}{view.debug && ` ${Math.round(view.debug.p * 100)}%`}</Button>}
       {view.read && (
         <>
+          {missing && <small class="bad">{L(`子題 ${missing} 缺少測資，無法對拍`, `Missing cases for subtask ${missing}. Testing unavailable.`)}</small>}
           {stressChoices(session.run, problem).length > 0 && (
             <Button command={{ type: 'contest', act: 'test', problem }} hint={hint('T')}>
               {view.status === 'wa' ? L('對拍找反例', 'Find a failing case') : L('對拍後提交', 'Test & submit')}

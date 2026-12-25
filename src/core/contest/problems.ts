@@ -4,7 +4,8 @@ import { PROBLEM_NAME_THEMES } from '../../data/problemNames.ts';
 import { nextFloat, normal, randInt, weightedPick, chance, pick } from '../rng.ts';
 import { clamp, round2 } from '../util.ts';
 import { problemTopics } from './model.ts';
-import type { CompactProblem, Problem, ProblemSetDef, Rng, Text, TopicId, TopicWeight } from '../types.ts';
+import { primaryChoices, primaryOf, topicGap, type TopicPlan } from './paperTopics.ts';
+import type { CompactProblem, ContestDef, Problem, ProblemSetDef, Rng, Text, TopicId, TopicWeight } from '../types.ts';
 
 // How far below the full problem's difficulty the easiest subtask sits.
 const SUBTASK_SPREAD = 24;
@@ -39,11 +40,12 @@ export function topicCountOdds(difficulty: number): [one: number, two: number, t
 
 
 /** 1–3 distinct topics [{id, w}], weights sum to 1, sorted by weight (highest first). */
-export function rollTopics(rng: Rng, difficulty: number): TopicWeight[] {
+export function rollTopics(rng: Rng, difficulty: number, allowed?: TopicId[]): TopicWeight[] {
   const [p1, p2] = topicCountOdds(difficulty);
   const u = nextFloat(rng);
   const n = u < p1 ? 1 : u < p1 + p2 ? 2 : 3;
-  const ids = [weightedPick(rng, TOPICS.map((t): [TopicId, number] => [t.id, t.freq]))];
+  const pool = allowed ? TOPICS.filter((t) => allowed.includes(t.id)) : TOPICS;
+  const ids = [weightedPick(rng, pool.map((t): [TopicId, number] => [t.id, t.freq]))];
   while (ids.length < n) {
     const cands = TOPICS.filter((t) => !ids.includes(t.id)).map((t): [TopicId, number] => [
       t.id,
@@ -61,6 +63,9 @@ export function rollTopics(rng: Rng, difficulty: number): TopicWeight[] {
     const b = round2((1 - a) * (0.5 + 0.2 * nextFloat(rng)));
     ws = [a, b, round2(1 - a - b)];
   }
+  // With three topics the second weight can narrowly exceed the first.
+  // Give the primary the largest weight when its pool is restricted.
+  if (pool.length < TOPICS.length) ws.sort((a, b) => b - a);
   return ids.map((id, i) => ({ id, w: ws[i] })).sort((x, y) => y.w - x.w);
 }
 
@@ -135,13 +140,16 @@ export function subtaskCovers(rng: Rng, k: number) {
  *   (themed groups or a flat list, see pickProblemName).
  */
 export function generateProblems(
-  def: ProblemSetDef,
+  def: ProblemSetDef & { days?: number },
   rng: Rng,
   day = 0,
-  opts: { used?: Set<string> | string[]; names?: TitlePool } = {},
+  opts: { used?: Set<string> | string[]; names?: TitlePool; plan?: TopicPlan } = {},
 ) {
   const [lo, hi] = def.difficulty;
   const n = problemCount(def, rng);
+  const plan: TopicPlan | undefined = opts.plan ?? (def.topicRule && {
+    rule: def.topicRule, chosen: [], remaining: n * (def.days ?? 1),
+  });
   const used = opts.used instanceof Set ? opts.used : new Set(opts.used ?? []);
   const pool = opts.names ?? PROBLEM_NAME_THEMES;
   // Never a single 100-point subtask: at least 2 per problem.
@@ -150,7 +158,11 @@ export function generateProblems(
   const problems: Problem[] = [];
   for (let i = 0; i < n; i++) {
     const difficulty = lo + ((hi - lo) * (i + 0.5)) / n + normal(rng, 0, 3);
-    const topics = rollTopics(rng, difficulty);
+    const topics = rollTopics(rng, difficulty, plan && primaryChoices(plan));
+    if (plan) {
+      plan.chosen.push(topics[0].id);
+      plan.remaining--;
+    }
     const k = randInt(rng, smin, smax);
     const weights = Array.from({ length: k }, (_, j) => 1 + j * 0.6 + nextFloat(rng));
     const total = weights.reduce((a, b) => a + b, 0);
@@ -184,6 +196,24 @@ export function generateProblems(
     });
   }
   return problems;
+}
+
+/** Lock the whole stage before simulating anyone. Supplied rounds are fixed,
+ * including explicitly requested historical papers outside the new limits. */
+export function planPapers(
+  def: ContestDef, rng: Rng, used: Set<string>, supplied: Problem[][] = [], pool?: TopicId[],
+) {
+  if (!def.topicRule) return;
+  const counts = Array.from({ length: def.days ?? 1 }, (_, d) => supplied[d] ? 0 : problemCount(def, rng));
+  const fixed = supplied.slice(0, counts.length).flat();
+  for (const p of fixed) used.add(p.name.zh);
+  const plan: TopicPlan = {
+    rule: def.topicRule, chosen: fixed.map(primaryOf), remaining: counts.reduce((sum, n) => sum + n, 0), pool,
+  };
+  const days = counts.map((n, d) => supplied[d] ?? generateProblems({ ...def, problemsPerDay: n }, rng, d, { used, plan }));
+  const gap = topicGap(plan.chosen, plan.rule);
+  const fallback = counts.some(Boolean) && (gap.excess || gap.missing) ? gap : undefined;
+  return { days, fallback };
 }
 
 export const compactProblem = (pr: Problem): CompactProblem => ({

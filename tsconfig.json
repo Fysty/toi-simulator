@@ -16,5 +16,5 @@
     "verbatimModuleSyntax": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "scripts", "test/ui", "vite.config.ts"]
+  "include": ["src", "scripts", "demo", "test/ui", "vite.config.ts"]
 }

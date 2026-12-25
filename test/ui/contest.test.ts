@@ -232,6 +232,58 @@ test('writing keeps one draft across reloads and choosing how to test costs no t
   assert.equal(after.lastSubmit === null, result.mismatch);
 });
 
+test('combined checks show the number of solutions, survive cancel and explain missing cases', () => {
+  openContest();
+  click('contest:read:0');
+  const game = saved();
+  const live = game.pendingContest!.run!;
+  const p = live.problems[0];
+  p.testCosts = { reference: 5, script: 2 };
+  for (const j of [0, 1]) {
+    p.subtasks[j].covers = [];
+    p.subtasks[j].checks = [{
+      id: 'basic', sources: [], generator: 2, execute: 2, rows: [{ input: String(j), expected: '0' }],
+    }];
+  }
+  live.progress[0].draft = { set: [0, 1], version: 1, verdict: { kind: 'ac' } };
+  load(game);
+  const written = run();
+  click('contest:test:0');
+  assert.match(text('dialog'), /抽查 2 個子題.*最多 3 筆.*涵蓋 2 個子題.*建置.*執行/s);
+  assert.doesNotMatch(text('dialog'), /basic|verdict|AC|WA/);
+  key('Escape');
+  load();
+  assert.deepEqual(run(), written);
+  delete p.subtasks[0].checks;
+  load(game);
+  assert.match(text(), /子題 1 缺少測資，無法對拍/);
+  assert.ok(!has('contest:test:0'));
+});
+
+test('the scheduled TOI prelim shows bank limits and checks both selected solutions after reload', () => {
+  const game = gameAt(weekOf('toiPrelim'), { seed: 78, skill: 90 });
+  game.player.apcs = { conceptLevel: 3, implLevel: 3, implScore: 240 };
+  openContest(game);
+  const p = run().problems[0];
+  assert.ok(p.subtasks[0].checks?.length);
+  assert.ok(!text().includes(p.limits!.zh));
+  click('contest:read:0');
+  click('contest:open:0');
+  assert.ok(text().includes(p.limits!.zh));
+  assert.ok(text().includes(p.subtasks[0].rule!.zh));
+  key('1');
+  key('2');
+  key('w');
+  const draft = run().progress[0].draft;
+  assert.deepEqual(draft?.set, [0, 1]);
+  load();
+  assert.deepEqual(run().progress[0].draft, draft);
+  click('contest:test:0');
+  assert.match(text('dialog'), /抽查 2 個子題.*涵蓋 2 個子題/s);
+  click('contest:verify:0:thorough');
+  assert.ok(run().events.some(e => e.kind === 'test' && e.scope === 'thorough'));
+});
+
 test('an isolated contest shows generated limits after reading and leaves the career save untouched', () => {
   openContest();
   const career = saved();
