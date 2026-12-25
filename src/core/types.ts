@@ -55,6 +55,13 @@ export interface Region extends Text {
   /** How often a new game starts there. */
   weight: number;
 }
+export type HeadId = 'headphones' | 'glasses' | 'brown' | 'bangs' | 'black' | 'long' | 'ponytail' | 'curly';
+export type OutfitId = 'jacket' | 'blue_uniform' | 'green_uniform' | 'yellow' | 'coat' | 'hoodie' | 'tracksuit' | 'tshirt';
+/** What the character looks like. The rules never read it. */
+export interface Look {
+  head: HeadId;
+  outfit: OutfitId;
+}
 export type ContestId = 'regional' | 'nhspc' | 'ioicamp' | 'toiPrelim' | 'toi1' | 'toi2' | 'apio' | 'ioi';
 /** state.results also holds the 決選, which is not a contest of its own. */
 export type ResultId = ContestId | 'toiFinal';
@@ -122,6 +129,8 @@ export interface Player {
   /** Hidden: see ParentType. */
   parents: ParentType;
   favour: Favour;
+  /** Missing in older saves and in games started without one: the look then follows the background (lookOf). */
+  look?: Look;
   grade: number;
   skills: Skills;
   speed: number;

@@ -13,6 +13,7 @@ import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
 import { withRegion } from '../../region.ts';
 import { contestScene, type ContestMood } from '../../pixel/scenes.ts';
+import { lookOf } from '../../pixel/look.ts';
 import { ui } from '../../store.ts';
 import s from './Live.module.css';
 import { Overview, ProblemPage } from './Problem.tsx';
@@ -54,7 +55,7 @@ export function Live({ game, session, ended }: { game: GameState; session: LiveS
         <div class={s.bottom}>
           <section class="panel"><h2>{L('評測紀錄', 'Submissions')}</h2><Log run={run} open={open} /></section>
           <div class={cx(s.hall, s.held)}>
-            <Scene picture={contestScene(session.contestId, { bg: game.player.backgroundId, mood: moodOf(run), left: left / run.duration })} />
+            <Scene picture={contestScene(session.contestId, { look: lookOf(game.player), mood: moodOf(run), left: left / run.duration })} />
           </div>
         </div>
       </main>

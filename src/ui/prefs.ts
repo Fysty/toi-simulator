@@ -2,10 +2,11 @@
 // apart from it so they survive new games.
 import { ACTIVITIES } from '../core/activities.ts';
 import { loadSave } from '../core/save.ts';
-import type { ActivityId, BackgroundId, GameState, Lang, TopicId } from '../core/types.ts';
+import type { ActivityId, BackgroundId, GameState, Lang, Look, TopicId } from '../core/types.ts';
 import { messageOf } from '../core/util.ts';
 import { BACKGROUNDS } from '../data/backgrounds.ts';
 import { TOPIC_IDS, TOPICS } from '../data/topics.ts';
+import { DEFAULT_LOOK, readLook } from './pixel/look.ts';
 
 const SAVE_KEY = 'toi-sim-save';
 // An unreadable save is copied here before a new game can overwrite it.
@@ -59,9 +60,10 @@ export interface Prefs {
   /** Weekly plans by slot count; null = never picked. */
   plans: Record<string, (ActivityId | null)[]>;
   focus: TopicId;
-  /** The last name and background on the start screen. */
+  /** The last name, background and look on the start screen. */
   name: string | null;
   bg: BackgroundId | null;
+  look: Look;
 }
 
 const isActivity = (id: unknown): id is ActivityId => typeof id === 'string' && Object.hasOwn(ACTIVITIES, id);
@@ -85,6 +87,7 @@ export function loadPrefs(): Prefs {
     focus: TOPICS.find((t) => t.id === raw?.focus)?.id ?? DEFAULT_FOCUS,
     name: typeof raw?.name === 'string' ? raw.name.slice(0, NAME_LENGTH) : null,
     bg: BACKGROUNDS.find((b) => b.id === raw?.bg)?.id ?? null,
+    look: readLook(raw?.look) ?? DEFAULT_LOOK,
   };
 }
 export function savePrefs(prefs: Prefs) {

@@ -15,6 +15,7 @@ import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
 import { ui } from '../../store.ts';
 import { withRegion } from '../../region.ts';
+import { lookOf } from '../../pixel/look.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
 import s from './Results.module.css';
 
@@ -67,7 +68,7 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
   const rankLabel = sel?.stage === 'prelim' ? L('複選第', 'Stage-1 rank ') : sel?.stage === 'stage2' ? L('模擬競試第', 'Mock rank ') : L('第', 'Rank ');
   const scene = r.award || r.qualified
     ? picture(r.qualified === 'ioi' ? 'national_team' : 'award', p)
-    : contestScene(def.id, { bg: p.backgroundId, mood: (r.gap ?? 0) > 0 ? 'wa' : 'calm', left: 0 });
+    : contestScene(def.id, { look: lookOf(p), mood: (r.gap ?? 0) > 0 ? 'wa' : 'calm', left: 0 });
   return (
     <Page title={<h1>{tr(withRegion(def, def.id, game, true))}　{L('成績揭曉', 'Results')}</h1>}>
       <div class={cx('panel', s.reveal)}>

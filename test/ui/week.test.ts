@@ -68,6 +68,27 @@ test('starting a game: name, background and seed; remembered for the next one', 
   assert.equal(plan()[0], 'games');
 });
 
+test('the look is picked apart from the background, saved with the game and remembered', () => {
+  load(null);
+  const picked = () => $$('button[data-action][aria-pressed="true"]').map((b) => b.dataset.action).filter((x) => !['anim'].includes(x!));
+  assert.deepEqual(picked(), ['head:brown', 'outfit:green_uniform', 'background:ordinary']);
+  click('head:curly');
+  click('outfit:hoodie');
+  click('background:cram_kid');
+  assert.deepEqual(picked(), ['head:curly', 'outfit:hoodie', 'background:cram_kid']);
+  load(); // the page again, before starting
+  assert.deepEqual(prefs().look, { head: 'curly', outfit: 'hoodie' });
+  assert.equal(picked()[0], 'head:curly');
+  click('start');
+  assert.deepEqual(saved().player.look, { head: 'curly', outfit: 'hoodie' });
+  click('reset');
+  click('randomLook');
+  assert.ok(!picked().includes('head:curly') && !picked().includes('outfit:hoodie'));
+  store.setItem(PLAN, '{"look":{"head":"gone","outfit":"hoodie"}}');
+  load();
+  assert.equal(picked()[0], 'head:brown');
+});
+
 test('planning with the mouse and the keyboard', () => {
   load(gameAt(0));
   setSlot(0, 'games');

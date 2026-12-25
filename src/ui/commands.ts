@@ -5,9 +5,10 @@ import {
 } from '../core/game.ts';
 import { isAvailable } from '../core/activities.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
-import type { ActivityId, BackgroundId, GameState, Message, TopicId } from '../core/types.ts';
+import type { ActivityId, BackgroundId, GameState, HeadId, Look, Message, OutfitId, TopicId } from '../core/types.ts';
 import { isCard } from './cards.ts';
 import { canRun, runContestCommand, type ContestCommand } from './contest/state.ts';
+import { randomLook } from './pixel/look.ts';
 import { deleteSave, saveAnim, saveGame, saveLang, savePrefs, wantedPlan } from './prefs.ts';
 import { bestTitle, titleIndex, TITLES } from './rating.ts';
 import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, type DrawerId } from './store.ts';
@@ -17,6 +18,9 @@ export type Command =
   | { type: 'lang' | 'anim' | 'help' }
   | { type: 'start' | 'reset' }
   | { type: 'background'; id: BackgroundId }
+  | { type: 'head'; id: HeadId }
+  | { type: 'outfit'; id: OutfitId }
+  | { type: 'randomLook' }
   | { type: 'history' | 'historyBack' }
   | { type: 'download'; format: 'text' | 'json' }
   /** 過完這週, 進入比賽, 看結局. */
@@ -63,6 +67,9 @@ export function dispatch(c: Command) {
       ui.prefs.bg = c.id;
       update();
     }
+    if (c.type === 'head') setLook({ ...ui.prefs.look, head: c.id });
+    if (c.type === 'outfit') setLook({ ...ui.prefs.look, outfit: c.id });
+    if (c.type === 'randomLook') setLook(randomLook(ui.prefs.look));
     return;
   }
   if (screen === 'contest') return c.type === 'contest' ? playContest(game, c) : undefined;
@@ -138,13 +145,19 @@ export function setName(name: string) {
   savePrefs(ui.prefs);
 }
 
+function setLook(look: Look) {
+  ui.prefs.look = look;
+  savePrefs(ui.prefs);
+  update();
+}
+
 function startGame() {
   const { prefs } = ui;
   prefs.name = prefs.name?.trim() || L('小明', 'Ming');
   prefs.bg ??= 'ordinary';
   savePrefs(prefs);
   const seed = ui.seed.trim();
-  ui.game = newGame({ name: prefs.name, backgroundId: prefs.bg, seed: seed ? Number(seed) : undefined });
+  ui.game = newGame({ name: prefs.name, backgroundId: prefs.bg, look: prefs.look, seed: seed ? Number(seed) : undefined });
   saveGame(ui.game);
   Object.assign(ui, { seed: '', slot: 0, drawer: null, cards: [], history: false });
   markJournalRead();

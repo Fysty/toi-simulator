@@ -31,6 +31,12 @@ export const ICONS: Record<string, string[]> = {
   chat: ['............', '.kkkkkkkkkk.', 'kwwwwwwwwwwk', 'kwEEEEEEwwwk', 'kwwwwwwwwwwk', 'kwEEEEwwwwwk', 'kwwwwwwwwwwk', '.kkkwwkkkkk.', '...kwk......', '...kk.......', '............', '............'],
   envelope: ['..kkkkkkkk..', '..krrrrrrk..', '..krryyrrk..', '..krykkyrk..', '..krryyrrk..', '..krrrrrrk..', '..krryyrrk..', '..krryyrrk..', '..krryyrrk..', '..krrrrrrk..', '..kkkkkkkk..', '............'],
   calendar: ['..k......k..', 'kkkkkkkkkkkk', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwEwEwEwEwwk', 'kwwwwwwwwwwk', 'kwEwrwEwEwwk', 'kwwwwwwwwwwk', 'kwEwEwEwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk'],
+  // starting backgrounds
+  bg_early_coder: ['............', '............', 'kkkkkkkkkkkk', 'kwEwEwEwEwEk', 'kwwwwwwwwwwk', 'kEwEwEwEwEwk', 'kwwwwwwwwwwk', 'kwEggggggEwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk', '............', '............'],
+  bg_gifted_math: ['k...........', 'kk..........', 'kyk.........', 'kyyk........', 'kyyyk.......', 'kykyyk......', 'kykkyyk.....', 'kyk.kyyk....', 'kykkkkyyk...', 'kyyyyyyyyk..', 'kkkkkkkkkkk.', '............'],
+  bg_ordinary: ['....kkkk....', '...kk..kk...', '..kkkkkkkk..', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kBBByyBBBk.', 'kkbbbyybbbkk', 'kbkbbbbbbkbk', 'kbkBBBBBBkbk', 'kbkbbbbbbkbk', 'kkkbbbbbbkkk', '..kkkkkkkk..'],
+  bg_cram_kid: ['............', '..kkkkkkkkk.', '.kwwwwwwwwk.', '.kkkkkkkkkk.', '.krrrrrrrkwk', '.kkkkkkkkkk.', 'kwwwwwwwwk..', 'kkkkkkkkkkk.', 'kwkyyyyyyyyk', '.kkkkkkkkkkk', 'kbbbbbbbbkwk', '.kkkkkkkkkkk'],
+  bg_science_class: ['.kk......kk.', '..kwwwwwwk..', '..kwwwwEwk..', '..kwwwwwwk..', '..kwwwEEwk..', '..kggggggk..', '..kgggwggk..', '..kgggggwk..', '..kgwggggk..', '..kggggggk..', '..kkkkkkkk..', '............'],
 };
 
 /** Which icon goes with a message's `art` id (see say() in core/game/messages.js). */

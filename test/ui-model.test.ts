@@ -14,6 +14,7 @@ import { shownStats } from '../src/ui/stats.ts';
 import { statsSnapshot } from '../src/core/history.ts';
 import { ICONS, PALETTE, artIcon, iconPicture } from '../src/ui/pixel/icons.ts';
 import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.ts';
+import { DEFAULT_LOOK, HEAD_IDS, lookOf, OUTFIT_IDS, randomLook, readLook } from '../src/ui/pixel/look.ts';
 import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.ts';
 
 const WEEKS = Array.from({ length: TOTAL_WEEKS }, (_, w) => w);
@@ -126,11 +127,40 @@ test('pixel art: 12×12 icons with known colours, one per activity; every pictur
     const p = newGame({ seed: 1, backgroundId: bg.id }).player;
     for (const flags of [{}, { stress: 90 }, { energy: 5 }, { motivation: 95 }, { flags: { burnout: 1 } }]) {
       const q = { ...p, ...flags };
-      assert.ok(drawn(roomScene(q, { month: 1 })) && drawn(portrait(bg.id, moodOf(q))));
+      assert.ok(drawn(roomScene(q, { month: 1 })) && drawn(portrait(lookOf(q), moodOf(q))));
     }
     for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation']) assert.ok(drawn(picture(art, p)), art);
   }
-  for (const id of Object.keys(CONTESTS)) assert.ok(drawn(contestScene(id, { bg: 'ordinary', left: 0.5 })), id);
+  for (const bg of BACKGROUNDS) assert.ok(iconPicture(`bg_${bg.id}`), bg.id);
+  for (const id of Object.keys(CONTESTS)) assert.ok(drawn(contestScene(id, { look: DEFAULT_LOOK, left: 0.5 })), id);
+});
+
+test('every head goes with every outfit, and no two look the same', () => {
+  const seen = new Set();
+  for (const head of HEAD_IDS) for (const outfit of OUTFIT_IDS) {
+    for (const mood of ['normal', 'happy', 'tired', 'worried', 'burnout'] as const) {
+      const pic = portrait({ head, outfit }, mood);
+      assert.ok(drawn(pic), `${head} ${outfit} ${mood}`);
+      seen.add(JSON.stringify(pic.paths));
+    }
+  }
+  assert.equal(seen.size, HEAD_IDS.length * OUTFIT_IDS.length * 5);
+});
+
+test('the look: only for show, follows the background when it is missing or unknown', () => {
+  const look = { head: 'curly', outfit: 'hoodie' } as const;
+  const plain = newGame({ seed: 3, backgroundId: 'cram_kid' });
+  const dressed = newGame({ seed: 3, backgroundId: 'cram_kid', look });
+  assert.ok(!('look' in plain.player));
+  assert.deepEqual(lookOf(plain.player), { head: 'bangs', outfit: 'yellow' });
+  assert.deepEqual(lookOf(dressed.player), look);
+  assert.deepEqual({ ...dressed, player: { ...dressed.player, look: undefined } }, { ...plain, player: { ...plain.player, look: undefined } });
+  assert.deepEqual(lookOf({ backgroundId: 'science_class', look: { head: 'nope', outfit: 'hoodie' } as never }), { head: 'black', outfit: 'coat' });
+  for (const bad of [null, undefined, 'x', {}, { head: 'curly' }]) assert.equal(readLook(bad), null);
+  for (let i = 0; i < 50; i++) {
+    const r = randomLook(look);
+    assert.ok(readLook(r) && r.head !== look.head && r.outfit !== look.outfit);
+  }
 });
 
 test('stat changes: nothing moved shows 0, and skills never seem to drop', () => {
