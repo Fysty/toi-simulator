@@ -195,7 +195,7 @@ function reuseHint(v, j, L) {
   if (target.solved || v.hacked) return '';
   return target.sources.map((from) => {
     const source = v.subtasks[from];
-    if (source.implemented) return `<strong class="good">${L(`已沿用子題 ${from + 1} 的解法`, `Using solution ${from + 1}`)}</strong>`;
+    if (source.implemented) return `<strong class="good">${L(`可沿用子題 ${from + 1} 的解法`, `Using solution ${from + 1}`)}</strong>`;
     if (source.solved) return '';
     return L(`先寫出子題 ${from + 1} 可降低難度`, `Solve subtask ${from + 1} directly to make this easier`);
   }).filter(Boolean).join(' · ');
