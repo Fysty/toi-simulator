@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.ts';
 import { createPlayer } from '../src/core/player.ts';
-import { startContest, autoFinish, autoAction, playerAutoAction, act, nextDay, finalizeContest, runContest } from '../src/core/contestSession.ts';
+import { startContest, autoFinish, playerAutoAction, act, nextDay, finalizeContest, runContest } from '../src/core/contestSession.ts';
 import {
   newGame,
   advanceWeek,

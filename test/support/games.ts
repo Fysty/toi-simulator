@@ -15,7 +15,7 @@ import {
   migrateSave,
 } from '../../src/core/game.ts';
 import { makeAutoPlanner } from '../../src/core/autoplay.ts';
-import { canAct, problemView, autoAction, playerAutoAction, newRun, actRun } from '../../src/core/contestSession.ts';
+import { canAct, problemView, playerAutoAction, newRun, actRun } from '../../src/core/contestSession.ts';
 import { generateProblems, makeNpc } from '../../src/core/contest.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { createRng } from '../../src/core/rng.ts';
