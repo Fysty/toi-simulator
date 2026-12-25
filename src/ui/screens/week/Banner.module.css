@@ -1,0 +1,8 @@
+section.banner { align-items: center; justify-content: center; text-align: center; gap: 12px; }
+.banner :global(.scene) { max-width: 560px; border: 2px solid var(--edge); }
+.banner h2 { margin: 0; font-size: 1.5rem; }
+.banner p { margin: 0; }
+.banner button:global(.primary) { font-size: 1.05rem; padding: 8px 24px; }
+@media (max-width: 800px) {
+  .banner { order: -1; } /* the button to go on comes first */
+}

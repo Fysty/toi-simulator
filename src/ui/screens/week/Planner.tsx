@@ -1,0 +1,89 @@
+// This week's plan: the timetable, the slots in a row, and what to do in them.
+import { ACTIVITIES, isAvailable } from '../../../core/activities.ts';
+import type { ActivityId, GameState } from '../../../core/types.ts';
+import { TOPICS } from '../../../data/topics.ts';
+import { DAY_NAMES, slotTimes, type CalendarEvent } from '../../calendarModel.ts';
+import { dispatch } from '../../commands.ts';
+import { Button, Kbd, PrimaryButton } from '../../components/controls.tsx';
+import { Icon } from '../../components/Pixel.tsx';
+import { cx } from '../../cx.ts';
+import { useI18n } from '../../i18n.ts';
+import { currentPlan, currentSlot, ui } from '../../store.ts';
+import { GROUP } from './activityGroup.ts';
+import s from './Planner.module.css';
+import { clock, SlotButton, type SlotProps } from './Slot.tsx';
+import colours from './Slot.module.css';
+import { Timetable } from './Timetable.tsx';
+
+export function Planner({ game, events, class: cls }: { game: GameState; events: CalendarEvent[]; class: string }) {
+  const { L, tr } = useI18n();
+  const plan = currentPlan(game);
+  const slot = currentSlot(game);
+  const picked = ACTIVITIES[plan[slot]];
+  const thisWeek = events.filter((e) => e.week === game.week);
+  const slots: SlotProps = { times: slotTimes(game, thisWeek), plan, slot };
+  return (
+    <section class={cx(cls, !ui.timetable && s.noTimetable)}>
+      <Button command={{ type: 'timetable' }} class={s.toggle} aria-expanded={ui.timetable}>{ui.timetable ? L('收起時間表', 'Hide the timetable') : L('看時間表', 'Show the timetable')}</Button>
+      <div class={s.timetable}><Timetable game={game} events={thisWeek} {...slots} /></div>
+      {(game.player.flags.burnout ?? 0) > 0 && (
+        <p class={cx('bad', s.burnout)}>{L('你燃燒殆盡了，這週不管排什麼都只能休息。', 'You are burned out: whatever you plan, this week is rest.')}</p>
+      )}
+      <div>
+        <SlotRow {...slots} />
+        <div class={s.activities}>
+          {(Object.keys(ACTIVITIES) as ActivityId[]).filter((id) => isAvailable(game.player, id)).map((id) => {
+            const on = id === plan[slot];
+            return (
+              <Button
+                key={id} command={{ type: 'pick', activity: id }} class={cx(s.activity, colours[GROUP[id]], id === 'virtual' && s.bold, on && s.on)}
+                aria-pressed={on} title={tr(ACTIVITIES[id].desc)} data-activity={id}
+              >
+                <Icon id={id} /><span>{tr(ACTIVITIES[id])}</span>
+              </Button>
+            );
+          })}
+        </div>
+        <p class={s.description}><strong>{tr(picked)}</strong>　{tr(picked.desc)}</p>
+      </div>
+      <Footer slots={plan.length} />
+    </section>
+  );
+}
+
+/** The same slots as on the timetable, in one row right above the activities. */
+function SlotRow({ times, plan, slot }: SlotProps) {
+  const { L, tr, lang } = useI18n();
+  return (
+    <div class={s.slots} style={{ '--n': String(times.length) }}>
+      {times.map((t, i) => (
+        <SlotButton key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.slot, i === slot && s.on)}>
+          <span class={s.when}><Kbd>{i + 1}</Kbd> {L('週', '')}{DAY_NAMES[lang][t.day]} {clock(t.from)}</span>
+          <Icon id={plan[i]} /><span>{tr(ACTIVITIES[plan[i]])}</span>
+        </SlotButton>
+      ))}
+    </div>
+  );
+}
+
+function Footer({ slots }: { slots: number }) {
+  const { L, tr } = useI18n();
+  return (
+    <div class={s.foot}>
+      <label>
+        {L('專注主題', 'Focus topic')}{' '}
+        <select
+          data-action="focus" value={ui.prefs.focus}
+          onChange={(ev) => dispatch({ type: 'focus', topic: TOPICS[ev.currentTarget.selectedIndex].id })}
+        >
+          {TOPICS.map((t) => <option key={t.id} value={t.id}>{tr(t)}</option>)}
+        </select>
+      </label>
+      <span class="muted small key-hint">
+        <Kbd>1</Kbd>–<Kbd>{slots}</Kbd> {L('選時段　', 'slot  ')}
+        {['←', '↑', '↓', '→'].map((k) => <Kbd key={k}>{k}</Kbd>)} {L('換活動', 'activity')}
+      </span>
+      <PrimaryButton command={{ type: 'next' }}>{L('過完這週', 'Play the week')}</PrimaryButton>
+    </div>
+  );
+}

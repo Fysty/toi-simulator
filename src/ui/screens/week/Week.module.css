@@ -1,0 +1,25 @@
+/* Fits a laptop screen: only the journal scrolls. */
+.screen { padding: 10px 14px; max-width: 1500px; margin: 0 auto; }
+.screen :global(.top) { margin-bottom: 8px; }
+.screen nav button { font-size: 0.85rem; padding: 3px 8px; }
+.who { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.who h1 { margin: 0; font-size: 1.35rem; }
+.date { font-weight: 600; font-variant-numeric: tabular-nums; }
+.desk { display: grid; grid-template-columns: 300px minmax(0, 1fr) 260px; gap: 10px; }
+.plan { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+
+@media (min-width: 1180px) and (min-height: 600px) {
+  .screen { height: 100vh; display: flex; flex-direction: column; }
+  .desk { flex: 1; min-height: 0; }
+  .desk > * { min-height: 0; }
+  .desk > section { overflow: auto; }
+}
+@media (max-width: 1179px) {
+  .desk { grid-template-columns: 280px minmax(0, 1fr); }
+  .side { grid-column: 1 / -1; }
+}
+@media (max-width: 800px) {
+  .screen { padding: 8px; }
+  .desk { display: flex; flex-direction: column; }
+}

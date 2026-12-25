@@ -1,0 +1,31 @@
+.toggle { display: none; }
+.timetable { flex: none; }
+.burnout { margin: 0; font-weight: 600; }
+
+.slots { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; margin-bottom: 18px; }
+.slot { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; align-items: center; padding: 3px 7px; font-size: 0.82rem; font-weight: 600; line-height: 1.15; text-align: left; }
+.slot.on { outline: 4px solid var(--mark); outline-offset: -1px; }
+.when { grid-column: 1 / -1; font-size: 0.74rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.when kbd { margin: 0 2px 0 0; }
+
+.activities { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.activity { display: flex; align-items: center; gap: 5px; padding: 3px 6px; font-size: 0.82rem; line-height: 1.2; text-align: left; }
+.activity.on { outline: 3px solid var(--mark); outline-offset: -1px; }
+/* Contests stand out from practice. */
+.bold { font-weight: 600; }
+.description { margin: 6px 0 0; min-height: 1.5em; font-size: 0.82rem; color: var(--muted); }
+.description strong { color: var(--ink); }
+
+.foot { display: flex; align-items: center; gap: 12px; }
+.foot :global(.primary) { margin-left: auto; }
+
+/* Phones: choosing first, the timetable only on request. */
+@media (max-width: 800px) {
+  .toggle { display: block; align-self: flex-start; font-size: 0.85rem; }
+  .noTimetable .timetable { display: none; }
+  .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .slot :global(.icon) { display: none; }
+  .activities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .activity { min-height: 40px; }
+  .foot { position: sticky; bottom: 0; z-index: 2; margin: 0 -10px -10px; padding: 8px 10px; background: var(--panel); border-top: 1px solid var(--line); }
+}

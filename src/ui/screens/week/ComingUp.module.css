@@ -1,0 +1,11 @@
+.soon li { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.soon li span { min-width: 4.2em; }
+.soon .now { background: var(--mark); color: #26343b; padding-inline: 4px; }
+.breaks { margin-top: 6px; padding-top: 4px; border-top: 1px dotted var(--muted); }
+.breaks small { font-variant-numeric: tabular-nums; }
+
+.dot { display: inline-block; width: 10px; height: 10px; background: var(--c-school); border: 2px solid var(--edge); }
+.dot.exam, .dot.gsat { background: var(--c-exam); }
+.dot.apcs, .dot.contest, .dot.selection { background: var(--contest); }
+.dot.camp { background: var(--accent); }
+.dot.rest { background: var(--c-rest); }
