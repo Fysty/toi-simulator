@@ -23,5 +23,8 @@ export function onTick(f: () => void) {
   };
 }
 
-/** The system asks for less motion: nothing moves on its own. */
+/**
+ * The system asks for less motion: nothing moves on its own. What the player
+ * waits for still does while 動畫 is on, which then was their own choice.
+ */
 export const wantsStill = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

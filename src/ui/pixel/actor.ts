@@ -110,14 +110,15 @@ function habitAt(t: number, habits: ClipId[]): Act | null {
   return { clip: habits[Math.floor(chance(n, 70) * habits.length)], at: n * HABIT_MS + 1500 + chance(n, 71) * 4000 };
 }
 
-/** act: something going on right now; otherwise the character has its habits. */
-export function poseAt(t: number, mood: Mood, act?: Act | null, habits: ClipId[] = []): Pose {
+/** act: something going on right now; otherwise the character has its habits, or with `still` just sits there. */
+export function poseAt(t: number, mood: Mood, act?: Act | null, habits: ClipId[] = [], still = false): Pose {
   const doing = (a: Act | null | undefined) => {
     const pose = a && clipPose(CLIPS[a.clip], t - a.at);
     return pose && a.shows ? showing(a.shows[Math.min(a.shows.length - 1, Math.floor((t - a.at) / (a.step ?? Infinity)))]) : pose;
   };
-  const clip = doing(act) || doing(habitAt(t, habits));
-  return clip ? { ...MOOD_POSE[mood], ...clip } : idlePose(mood, t);
+  const clip = doing(act) || (!still && doing(habitAt(t, habits)));
+  if (clip) return { ...MOOD_POSE[mood], ...clip };
+  return still ? MOOD_POSE[mood] : idlePose(mood, t);
 }
 
 // ---------- drawing ----------

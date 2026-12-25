@@ -280,6 +280,12 @@ test('the character moves even with animations off, but not when the system asks
   now = later;
   await sleep(250);
   assert.equal(actor(), calm);
+  // The week the player waits for is acted out all the same, if they turned 動畫 on.
+  click('anim');
+  click('next');
+  assert.notEqual(actor(), calm);
+  key('x');
+  click('anim');
 });
 
 test('small animations: a pick hops into its slot, a finished week moves the numbers once', async () => {

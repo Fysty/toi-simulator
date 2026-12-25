@@ -9,6 +9,7 @@ import { screenPicture, type Screen } from '../pixel/screen.ts';
 import { SKY_FRAME_MS, skyPicture, type Sky } from '../pixel/sky.ts';
 import type { ActorAt, Arrival, Stage } from '../pixel/stage.ts';
 import { TITLE_FRAME_MS, titleClouds, titleLife, titleScene } from '../pixel/title.ts';
+import { ui } from '../store.ts';
 import s from './Pixel.module.css';
 
 export const Paths = ({ of }: { of: Picture }) => <>{of.paths.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}</>;
@@ -49,7 +50,10 @@ function useClock<T>(now: () => T): T {
 
 /** Only this part is drawn again as time goes by. children: what is in front of the character. */
 function Actor({ x, y, look, mood, habits, act, item, jumps, children }: ActorAt & Pick<Stage, 'item'> & { act?: Act | null; jumps: boolean; children: ComponentChildren }) {
-  const pose = useClock(() => (wantsStill() ? MOOD_POSE[mood] : poseAt(clockNow(), mood, act, habits)));
+  const pose = useClock(() => {
+    const still = wantsStill();
+    return poseAt(clockNow(), mood, still && !ui.anim ? null : act, habits, still);
+  });
   const thing = item && item.id !== pose.prop && iconPicture(item.id);
   return (
     <>
@@ -63,7 +67,7 @@ function Actor({ x, y, look, mood, habits, act, item, jumps, children }: ActorAt
 const Arriving = ({ how, x, y, picture }: Arrival) => <g transform={`translate(${x} ${y})`}><g class={s[how]} data-arrival={how}><Paths of={picture} /></g></g>;
 
 function Monitor({ screen }: { screen: Screen }) {
-  const ms = useClock(() => (wantsStill() ? 1000 : Math.floor((clockNow() - screen.since) / 40) * 40));
+  const ms = useClock(() => (wantsStill() && !(ui.anim && ui.judging) ? 1000 : Math.floor((clockNow() - screen.since) / 40) * 40));
   return <g data-screen={screen.show} transform={`translate(${screen.x} ${screen.y})`}><Paths of={screenPicture(screen, Math.max(0, ms))} /></g>;
 }
 

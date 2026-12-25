@@ -27,7 +27,8 @@ contests, A–K pick a problem, Enter opens its page, 1–9 tick subtasks, W rea
 problem or writes the ticked subtasks). Your weekly plan is remembered in the browser between games.
 While a week plays, you queue for a contest or a submission is judged, any key or click skips the wait.
 Animations can be turned off in the header. That is for the ones you wait for; the
-character keeps moving, unless your system asks for reduced motion.
+character keeps moving, unless your system asks for reduced motion; then only
+what you wait for moves, if you turn animations on.
 Press `H` (or the 📜 紀錄 button) to look back on the whole playthrough: every
 week's plan, stat changes and messages, every contest's problems and verdicts,
 with text and JSON downloads.
