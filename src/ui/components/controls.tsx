@@ -31,7 +31,7 @@ export function HistoryButton() {
   return <Button command={{ type: 'history' }} hint="H">📜 {L('紀錄', 'History')}</Button>;
 }
 
-/** Language, animation and shortcut-help toggles, in every header. */
+/** Language, animation, shortcut help and About, in every header. */
 export function Toggles() {
   const { lang, L } = useI18n();
   return (
@@ -39,6 +39,7 @@ export function Toggles() {
       <Button command={{ type: 'lang' }} hint="L">{lang === 'zh' ? 'English' : '中文'}</Button>
       <Button command={{ type: 'anim' }} aria-pressed={ui.anim}>{L('動畫', 'Animation')}：{ui.anim ? L('開', 'on') : L('關', 'off')}</Button>
       <Button command={{ type: 'help' }} class="keyboard-only" title={L('快捷鍵', 'Keyboard shortcuts')}><Kbd>?</Kbd></Button>
+      <Button command={{ type: 'about', open: true }}>{L('關於', 'About')}</Button>
     </>
   );
 }

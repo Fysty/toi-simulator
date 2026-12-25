@@ -1,3 +1,4 @@
+import { About } from './components/About.tsx';
 import { Help } from './components/Help.tsx';
 import { skipAnimation } from './commands.ts';
 import { cx } from './cx.ts';
@@ -39,5 +40,6 @@ export const App = () => (
       <Screen />
     </div>
     {ui.help && <Help />}
+    {ui.about && <About />}
   </LangContext.Provider>
 );

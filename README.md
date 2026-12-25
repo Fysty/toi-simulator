@@ -59,6 +59,10 @@ Pushing to `main` checks, builds and publishes the site with GitHub Actions
 (`.github/workflows/site.yml`); in the repository's settings, Pages → Source has
 to be "GitHub Actions".
 
+關於 (About) in the header shows which version the page is. It is the text of
+`VITE_APP_VERSION` at build time, which CI sets to the short commit hash; without it, it says
+"testing build".
+
 Press `?` in the game for keyboard shortcuts (Enter plays the week and presses the
 進入比賽 / 下一天 / 看結局 buttons, G opens the rating graph; in
 contests, A–K pick a problem, Enter opens its page, 1–9 and 0 tick subtasks 1–10, W reads the

@@ -32,6 +32,7 @@ export interface UiState {
   /** What is typed as the seed on the start screen. */
   seed: string;
   help: boolean;
+  about: boolean;
   history: boolean;
   drawer: DrawerId | null;
   /** Event cards still to be shown, one at a time. */
@@ -89,6 +90,7 @@ const initial = (preview?: GamePreview): UiState => ({
   prefs: loadPrefs(),
   seed: '',
   help: false,
+  about: false,
   history: false,
   drawer: null,
   cards: [],
