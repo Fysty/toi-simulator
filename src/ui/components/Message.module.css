@@ -1,0 +1,3 @@
+.msg { display: flex; align-items: flex-start; gap: 6px; }
+:global(.anim) .msg.new { animation: write 0.35s steps(6); }
+@keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }

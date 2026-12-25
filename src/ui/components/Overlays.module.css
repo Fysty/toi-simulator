@@ -1,0 +1,19 @@
+.backdrop { position: fixed; inset: 0; background: rgba(15, 22, 28, 0.55); z-index: 10; }
+
+.drawer { position: fixed; z-index: 11; top: 4vh; left: 50%; transform: translateX(-50%); width: min(960px, calc(100vw - 24px)); max-height: 92vh; display: flex; flex-direction: column; box-shadow: 6px 6px 0 var(--edge); }
+.head { display: flex; justify-content: space-between; align-items: center; }
+.body { overflow: auto; min-height: 0; }
+
+.moment { position: fixed; z-index: 21; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100vw - 24px)); text-align: center; box-shadow: 6px 6px 0 var(--edge); }
+.moment :global(.scene) { border: 2px solid var(--edge); margin-bottom: 10px; }
+:global(.fresh) .moment :global(.scene) { animation: develop 0.5s steps(5); }
+@keyframes develop { from { clip-path: inset(50% 0); } to { clip-path: inset(0); } }
+/* With the 決選 table. */
+.wide { width: min(760px, calc(100vw - 24px)); max-height: 92vh; overflow: auto; }
+
+@media (max-width: 800px) {
+  .drawer { top: 0; max-height: 100vh; width: 100vw; }
+}
+@media (max-width: 600px) {
+  .moment :global(.gap) { font-size: 1.3rem; }
+}

@@ -1,0 +1,9 @@
+.selection { margin: 8px 0; overflow-x: auto; text-align: left; }
+.main { font-weight: 600; }
+.table .you td { background: color-mix(in srgb, var(--mark) 35%, transparent); font-weight: 600; }
+.table .teamLine td { border-bottom: 2px solid var(--good); }
+@media (max-width: 600px) {
+  .table { font-size: 0.75rem; }
+  .table th, .table td { padding: 5px 3px; }
+  .table td { white-space: nowrap; }
+}

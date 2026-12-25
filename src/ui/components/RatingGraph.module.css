@@ -1,0 +1,17 @@
+.spark { position: relative; height: 46px; margin-top: 4px; }
+.spark svg { display: block; width: 100%; height: 100%; }
+.spark polyline { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.spark i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: currentColor; }
+
+.chart { width: 100%; height: auto; display: block; }
+.chart text { font-size: 11px; fill: var(--muted); }
+.chart polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.band { fill: currentColor; opacity: 0.16; }
+.band:global(.r6), .band:global(.r8) { opacity: 0.28; }
+.band:global(.r9) { opacity: 0.4; }
+.peak { fill: var(--mark); stroke: var(--ink); stroke-width: 2; }
+.point rect { fill: transparent; }
+.point line { stroke: var(--muted); opacity: 0; }
+.point circle { fill: var(--ink); stroke: var(--panel); stroke-width: 2; opacity: 0; }
+.point:hover line, .point:hover circle { opacity: 1; }
+.tip { margin: 4px 0; min-height: 1.5em; font-variant-numeric: tabular-nums; }
