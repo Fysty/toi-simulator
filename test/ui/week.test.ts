@@ -376,7 +376,7 @@ test('a new activity is marked until it is picked', () => {
   for (let seed = 1; seed < 40 && !seen; seed++) {
     const g = gameAt(30, { seed });
     g.player.motivation = 95;
-    g.player.skills.impl = 40;
+    g.player.impl = 40;
     load(g);
     assert.ok(!has('pick:training') && !$('.badge'));
     for (let week = 0; week < 6 && !seen && has('next'); week++) {
@@ -396,7 +396,9 @@ test('a new activity is marked until it is picked', () => {
 });
 
 test('a skill that goes past 20 lights up', () => {
-  load(gameAt(4, { skill: 19 }));
+  const before = gameAt(4, { skill: 19 });
+  before.player.impl = 19.4; // a general skill, not a topic
+  load(before);
   for (let i = 0; i < 4; i++) setSlot(i, 'judge');
   click('focus:dp');
   click('next');
@@ -404,4 +406,6 @@ test('a skill that goes past 20 lights up', () => {
   const after = saved().player.skills;
   assert.ok(Math.round(after.dp) >= 20);
   for (const [id, v] of Object.entries(after)) assert.equal(button(`focus:${id}`)!.classList.contains('reached'), Math.round(v) >= 20, id);
+  assert.ok(Math.round(saved().player.impl) >= 20);
+  assert.ok($$('.skills > div')[0].classList.contains('reached'), '實作');
 });

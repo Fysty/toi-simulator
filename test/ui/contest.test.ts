@@ -497,7 +497,7 @@ test('the results: the bars, the confetti, and the certificate on the wall', asy
   const results = (skill: number, what: string, not = '-') => {
     for (let seed = 1; seed < 30; seed++) {
       const g = gameAt(weekOf('nhspc'), { seed, skill, qualified: ['nhspc@0'] });
-      g.player.speed = g.player.debug = skill;
+      g.player.speed = g.player.debug = g.player.impl = skill;
       load(g);
       toContest(1);
       click('enter');
@@ -507,7 +507,7 @@ test('the results: the bars, the confetti, and the certificate on the wall', asy
     }
     throw new Error(`no result with ${what}`);
   };
-  const short = results(65, '佳作', '晉級！');
+  const short = results(65, '三等獎', '晉級！');
   const won = results(95, '晉級！');
   store.setItem('toi-sim-anim', 'on');
   load(short);

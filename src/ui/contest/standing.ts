@@ -1,4 +1,5 @@
 // The two bars of the results: the score, with the lines that mattered, and the place.
+import { awardPlaces } from '../../core/contest/ranking.ts';
 import type { ContestDef, FinalizedResult } from '../../core/types.ts';
 
 /** Where a place is on the way up, in percent: 0 is the last one, 100 the first. */
@@ -25,7 +26,7 @@ export function scoreBar(def: ContestDef, r: Pick<FinalizedResult, 'score' | 'ma
   if (r.cutoff !== null) return { ...bar, lines: [{ kind: 'cutoff', score: r.cutoff }] };
   if (def.qualifies) return { ...bar, lines: [] };
   const sorted = [...npcTotals, r.score].sort((a, b) => b - a);
-  const lines = def.awards.flatMap(({ tier, top }): ScoreLine[] =>
-    tier === 'gold' || tier === 'silver' || tier === 'bronze' ? [{ kind: tier, score: sorted[Math.max(1, Math.round(top * sorted.length)) - 1] }] : []);
+  const lines = def.awards.flatMap((a): ScoreLine[] =>
+    a.tier === 'gold' || a.tier === 'silver' || a.tier === 'bronze' ? [{ kind: a.tier, score: sorted[awardPlaces(a, sorted.length) - 1] }] : []);
   return { ...bar, lines };
 }
