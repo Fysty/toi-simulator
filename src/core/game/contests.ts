@@ -53,7 +53,11 @@ export function handleContest(state: GameState, ev: ContestSlot, info: WeekInfo,
   const staged = roundGap(def) > 0;
   // TOI 一階 starts this year's selection cohort; 二階 plays against its top 12.
   if (def.id === 'toi1') createCohort(state, def, info.year);
-  const field = cohortField(state, def, info.year) ?? {};
+  const field = {
+    ...cohortField(state, def, info.year),
+    ...(staged && { pastTitles: state.results.filter(r => r.contestId === def.id)
+      .flatMap(r => (r.days ?? []).flatMap(d => d.problems.map(p => p.name.zh))) }),
+  };
   if (staged) campWeek(state, def, 0, ctx, info);
   if (ctx.interactive && !state.pendingContest) {
     // The player plays it after this week resolves; see finishPendingContest().

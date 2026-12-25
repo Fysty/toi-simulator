@@ -1,6 +1,7 @@
 // The contest screens: rounds, days, the TOI selection, keyboard and mouse.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { nextMock, startCamp } from '../../demo/toi-camp/paper.ts';
 import { autoPlan } from '../../src/core/autoplay.ts';
 import { weekInfo } from '../../src/core/calendar.ts';
 import { stressChoices } from '../../src/core/contestSession.ts';
@@ -304,6 +305,29 @@ test('an isolated contest shows generated limits after reading and leaves the ca
   assert.deepEqual(saved(), career);
 });
 
+test('both camp previews keep the first result and never write a career save', () => {
+  const original = gameAt(3);
+  for (const stage of ['toi1', 'toi2'] as const) {
+    const game = startCamp(stage, 4, 70);
+    const session = game.pendingContest!;
+    const preview = { game, restart: () => nextMock(game) };
+    load(original, preview);
+    assert.doesNotMatch(text(), /整題範圍/);
+    click('contest:read');
+    click('contest:open:0');
+    assert.ok(text().includes(session.problemsByDay[0][0].limits!.zh));
+    click('contest:auto');
+    assert.match(text(), /第 1 場結束/);
+    click('contest:finish');
+    load(undefined, preview);
+    assert.match(text('header'), /第 2 場 \/ 2/);
+    assert.ok(text('header').includes(String(session.days[0].run.score)));
+    click('contest:auto');
+    assert.match(text(), stage === 'toi1' ? /複選成績 = 模擬競試/ : /APIO（待公布）/);
+    assert.deepEqual(saved(), original);
+  }
+});
+
 test('a failed submission can be tested without submitting again, even after reload', () => {
   openContest();
   click('contest:read:0');
@@ -379,9 +403,12 @@ test('a written solution helps with the next subtask; points that came along do 
   key('R', { shiftKey: true });
   const game = saved();
   const { problems, progress } = game.pendingContest!.run!;
-  const i = problems.findIndex((p) => p.subtasks.some((x) => x.dependencies?.length));
-  const j = problems[i].subtasks.findIndex((x) => x.dependencies?.length);
-  const from = problems[i].subtasks[j].dependencies![0].from;
+  // Below the player's skill, an authored solution is already at its
+  // base writing time. Use a hard target so the time saving is visible.
+  const i = problems.findIndex(p => p.difficulty >= 75 && p.subtasks.at(-1)?.dependencies?.length);
+  const j = problems[i].subtasks.length - 1;
+  const sources = problems[i].subtasks[j].dependencies!;
+  const from = sources[0].from;
   const row = () => $(`tr[data-problem="${i}"] [data-reuse="${j}"]`)?.textContent;
   const solo = () => Number(/~(\d+)′/.exec(text(`[data-solo="${j}"]`))![1]);
   assert.match(row()!, new RegExp(`先寫出子題 ${from + 1} 可降低難度`));
@@ -390,6 +417,12 @@ test('a written solution helps with the next subtask; points that came along do 
   const alone = solo();
 
   progress[i].solved[from] = true;
+  load(game);
+  assert.doesNotMatch(row() ?? '', new RegExp(`子題 ${from + 1} (可降低難度|的解法)`));
+  for (const other of sources.slice(1)) {
+    assert.match(row()!, new RegExp(`先寫出子題 ${other.from + 1} 可降低難度`));
+    progress[i].solved[other.from] = true;
+  }
   load(game);
   assert.equal(row(), undefined, 'solved, but only along with another one');
   progress[i].implemented![from] = true;
