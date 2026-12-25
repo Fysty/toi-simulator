@@ -8,8 +8,12 @@ table.problems th:nth-child(3), table.problems th:nth-child(4) { width: 5.5em; }
 table.problems th:nth-child(5) { width: 3.5em; }
 table.problems th:nth-child(6) { width: 38%; }
 .plan-line { min-height: 1.6em; line-height: 1.6; font-variant-numeric: tabular-nums; }
-.pcell .plan-line { margin-top: 2px; }
-.subs { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; align-items: center; }
+/* One line always, also with the hover preview; in the table it may run on under the next columns. */
+.pcell .plan-line { margin-top: 2px; white-space: nowrap; }
+.plan-next { color: var(--contest); }
+.key-line { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 0; }
+.key-line kbd { margin: 0; }
+.subs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; align-items: center; }
 button.sub { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2em; text-align: center; font-size: 0.78rem; padding: 1px 5px; border: 2px solid var(--line); box-shadow: none; font-variant-numeric: tabular-nums; line-height: 1.4; }
 button.sub:disabled { opacity: 1; }
 button.sub.done { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -20,6 +24,11 @@ button.sub.failed.sel { border-style: dashed; }
 button.sub .ins { font-style: normal; font-size: 0.7em; letter-spacing: -1px; margin-left: 2px; vertical-align: 0.15em; }
 button.sub.covered { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 22%, transparent); }
 button.sub.pend { border-color: var(--contest); box-shadow: 0 0 0 1px var(--contest) inset; }
+/* Mouse preview (hoverHint in app.js): this one and what it includes; what a click adds and drops. */
+button.sub.pointed { outline: 2px solid var(--contest); outline-offset: 0; }
+button.sub.included { outline: 2px dashed var(--contest); outline-offset: 0; }
+button.sub.adds { background: color-mix(in srgb, var(--mark) 40%, var(--panel)); color: var(--ink); }
+button.sub.drops { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mark) 60%, var(--panel)) 0 4px, var(--panel) 4px 8px); color: var(--ink); }
 .beliefs { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin-top: 2px; }
 .beliefs .guess { display: inline-flex; align-items: center; white-space: nowrap; color: var(--muted); }
 .beliefs .gbar { display: inline-block; flex: none; width: 28px; height: 5px; background: var(--bar); overflow: hidden; margin-right: 3px; }
@@ -30,7 +39,10 @@ table.problems tr.unread td strong { color: var(--ink); }
 /* Keep the <td> a table cell (its border is the row line); flex lives on an inner div. */
 .c-actions { display: flex; flex-wrap: wrap; gap: 4px; }
 .c-actions button, .row button { font-size: 0.85rem; }
-.c-actions button.primary { min-width: 11em; padding: 6px 10px; }
+/* Room for the key hint on both sides, so it never changes a button's width. */
+.c-actions button { position: relative; padding-inline: 2.5em; }
+.c-actions button kbd { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); margin: 0; }
+.c-actions button.primary { min-width: 11em; padding-block: 6px; }
 button small { opacity: 0.8; font-weight: 400; }
 .timeline > div { padding: 1px 0; }
 .final .final-score { font-size: 1.4rem; margin-bottom: 6px; }
@@ -150,6 +162,7 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
   .side-info > p { display: none; }
   .side-acts { grid-template-columns: 1fr 1fr; padding: 10px 10px 0; }
   .side-acts button, .c-actions button { min-height: 40px; }
+  .c-actions button { padding-inline: 8px; }
   .side-acts.leave { order: 1; padding: 2px 10px 14px; }
   .cms-main { padding: 10px; gap: 10px; flex: 1; }
   .cms-main > .panel { padding: 0 10px 10px; }
@@ -184,6 +197,5 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
 
   .verdict { order: 1; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
   .verdict:has(.to-results) .outcome { display: none; }
-  .rules .keys { display: none; }
   .podium { grid-template-columns: 1fr; }
 }

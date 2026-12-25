@@ -500,10 +500,11 @@ if (staged) {
   click('c:over'); key('Escape');
   key('a'); check('focus a');
   if (focusRow()?.i !== 0 || !focusRow().unread) fail('a did not pick problem A');
-  if (!/<kbd>R<\/kbd>/.test(focusRow().html)) fail('no key hint on the picked row');
+  if (!/<kbd>W<\/kbd>/.test(focusRow().html)) fail('no key hint on the picked row');
   key('t'); if (nEvents() !== ev0) fail('t on an unread problem acted (no enabled button)');
-  key('r'); check('key read'); stats.keyContestActs++;
-  if (focusRow()?.unread !== false || !run().events.some(e => e.kind === 'read' && e.problem === 0)) fail('r did not read A');
+  key('r'); if (nEvents() !== ev0) fail('r still reads');
+  key('w'); check('key read'); stats.keyContestActs++;
+  if (focusRow()?.unread !== false || !run().events.some(e => e.kind === 'read' && e.problem === 0)) fail('w did not read A');
   checkUnread('key read'); checkTable('key read');
   const chips = enabled().filter(a => a.startsWith('c:sel:0:')).map(a => Number(a.split(':')[3]));
   if (!chips.length) fail('no chips on A');
@@ -511,14 +512,14 @@ if (staged) {
   const chipCls = () => new RegExp(`data-action="c:sel:0:${j}" [^>]*class="([^"]*)"`).exec(app.innerHTML)[1];
   const before = chipCls();
   if (/class="sub (failed )?sel/.test(app.innerHTML)) fail('a subtask is ticked by default');
-  const idle = nEvents(); key('Enter'); if (nEvents() !== idle) fail('Enter wrote with nothing ticked');
+  const idle = nEvents(); key('w'); if (nEvents() !== idle) fail('w wrote with nothing ticked');
   key(String(j + 1)); check('key chip');
   if (chipCls() === before) fail(`digit ${j + 1} did not toggle chip`);
   if (!/\bsel\b/.test(chipCls())) key(String(j + 1)); // make sure something is ticked
   const e0 = nEvents();
   if (enabled().includes('c:attempt:0')) {
-    key('Enter'); check('key write'); stats.keyContestActs++;
-    if (nEvents() <= e0) fail('Enter did not write A');
+    key('w'); check('key write'); stats.keyContestActs++;
+    if (nEvents() <= e0) fail('w did not write A');
   }
   key('R', { shift: true }); check('shift R'); stats.keyContestActs++;
   if (rows().some(r => r.unread)) fail('Shift+R did not read the rest');
@@ -526,12 +527,17 @@ if (staged) {
   key('B', { shift: true }); check('shift B');
   if (enabled().length && nEvents() <= e1 && !saved().pendingContest.finished) fail('Shift+B did not rest');
   key('b'); if (focusRow()?.i !== 1) fail('b did not pick problem B');
-  // Problem pages: the contest opens on the overview, V opens the picked problem.
+  // Problem pages: the contest opens on the overview, Enter opens the picked problem, Backspace goes back.
   if (!app.innerHTML.includes('class="problems"')) fail('the contest does not open on the overview');
   key('v'); check('problem page');
   if (app.innerHTML.includes('class="problems"') || !app.innerHTML.includes('task-page')) fail('v did not open the problem page');
   key('a'); if (!/<h2>A\. /.test(app.innerHTML)) fail('a letter did not switch the open problem');
-  key('b'); key('Escape');
+  key('b'); const e2 = nEvents(); key('Enter'); if (nEvents() !== e2 || !app.innerHTML.includes('task-page')) fail('Enter did something on a problem page');
+  key('Backspace'); check('key back');
+  if (!app.innerHTML.includes('class="problems"') || focusRow()?.i !== 1) fail('Backspace did not go back to the overview');
+  if (!/<p class="key-line/.test(app.innerHTML)) fail('no key line');
+  key('Enter'); if (!/<h2>B\. /.test(app.innerHTML)) fail('Enter did not open the picked problem');
+  key('Escape');
   if (!app.innerHTML.includes('class="problems"') || focusRow()?.i !== 1) fail('Esc did not go back to the overview');
   key('ArrowDown'); if (focusRow()?.i !== 2) fail('ArrowDown did not pick the next problem'); key('b');
   key('Escape'); if (focusRow()) fail('Esc did not unpick');
