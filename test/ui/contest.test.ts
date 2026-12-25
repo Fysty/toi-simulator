@@ -1,0 +1,265 @@
+// The contest screens: rounds, days, the TOI selection, keyboard and mouse.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { autoPlan } from '../../src/core/autoplay.ts';
+import { weekInfo } from '../../src/core/calendar.ts';
+import { advanceWeek } from '../../src/core/game.ts';
+import { CONTESTS } from '../../src/data/contests.ts';
+import { TOPICS } from '../../src/data/topics.ts';
+import { $, $$, browser, button, click, enabled, has, key, load, pointer, saved, sleep, store, text } from './harness.ts';
+import { checkTable, checkUnread, gameAt, isLive, playDay, tickOne, weekOf } from './play.ts';
+
+const toContest = (weeks: number) => {
+  for (let w = 0; w < weeks && !has('enter'); w++) {
+    if (has('card')) click('card');
+    click('next');
+  }
+  assert.ok(has('enter'), 'no contest came');
+};
+
+test('TOI 一階: two rounds, weeks apart, over reloads', () => {
+  load(gameAt(weekOf('toi1'), { seed: 4321, skill: 60, qualified: ['toi1@0'] }));
+  toContest(1);
+  assert.match(text(), /第 1 場開始了/);
+  load();
+  click('enter');
+  assert.match(text('header'), /第 1 場 \/ 2/);
+  playDay();
+  load();
+  assert.match(text(), /第 1 場結束/);
+  assert.match(text(), /累計/);
+  assert.match(text(), /暫列第 \d+ \/ \d+ 名/);
+  click('contest:finish');
+  assert.match(text('.soon'), /二模/);
+  load();
+  toContest(CONTESTS.toi1.dayGap!);
+  assert.match(text(), /第 2 場開始了/);
+  click('enter');
+  assert.match(text('header'), /第 2 場 \/ 2/);
+  click('lang');
+  assert.match(text('header'), /Round 2 \/ 2/);
+  click('lang');
+  playDay();
+  assert.match(text('h1'), /成績揭曉/);
+  assert.match(text(), /複選成績 = 模擬競試 [\d.]+（\d+ \+ \d+ \/ \d+）× 80% \+ 平時 [\d.]+ × 20% = [\d.]+ 分/);
+  assert.match(text(), /平時成績 [\d.]+ = 基本/);
+  assert.match(text(), /錄取線 [\d.]+ 分/);
+  assert.deepEqual($$('h3').map((h) => h.textContent), ['第 1 場', '第 2 場']);
+  click('contest:finish');
+  assert.equal($$('h3').length, 0, 'the details are gone from the main screen');
+  click('history');
+  assert.match(text(), /複選成績 = 模擬競試/);
+  assert.ok($$('h3').some((h) => h.textContent.startsWith('第 2 場')));
+});
+
+test('二階, APIO, and the 決選 on a card', () => {
+  // A strong player who made it through 一階.
+  let game = null;
+  for (let seed = 1; seed < 80 && !game; seed++) {
+    const s = gameAt(weekOf('toi1'), { seed, skill: 80, qualified: ['toi1@0'] });
+    s.player.speed = s.player.debug = 80;
+    while (s.week < weekOf('toi2')) advanceWeek(s, autoPlan(s));
+    if (s.player.qualifications.includes('toi2@0')) game = s;
+  }
+  assert.ok(game);
+  load(game);
+  const auto = () => { toContest(6); click('enter'); click('contest:auto'); };
+  auto();
+  click('contest:finish');
+  auto();
+  assert.match(text(), /第二階段（目前）= 模擬競試 [\d.]+（\d+ \+ \d+ \/ \d+）× 75% \+ 平時 [\d.]+ × 15% \+ APIO（待公布）× 10%/);
+  assert.match(text('.gap'), /國手名單：APIO 之後的決選公布/);
+  assert.match(text(), /暫列第 \d+ \/ 12 名/);
+  load();
+  click('contest:finish');
+  assert.match(text('.soon'), /TOI 決選結果公布/);
+  assert.ok(!saved().player.qualifications.some((q) => q.startsWith('ioi@')));
+  auto();
+  assert.match(text(), /公布 TOI 決選結果/);
+  click('contest:finish');
+  // Event cards from the APIO week can come before the 決選 card.
+  for (let i = 0; i < 5 && has('card') && !/TOI 決選/.test(text('.moment')); i++) click('card');
+  assert.match(text('.moment'), /📋 TOI 決選.*決選成績 = 複選 [\d.]+ × 40% \+ 第二階段 [\d.]+ × 60% = [\d.]+ 分/s);
+  assert.match(text('.gap'), /入選國手/);
+  const final = saved().results.find((r) => r.contestId === 'toiFinal')!;
+  assert.equal($$('.moment tbody tr').length, 12);
+  assert.equal($$('.moment tr.you').length, 1);
+  assert.equal($$('.moment tr.teamLine').length, 1);
+  assert.equal(saved().player.qualifications.includes('ioi@0'), final.rank <= 4);
+  click('lang');
+  assert.match(text('.moment'), /TOI Final Selection.*Final = stage 1/s);
+  click('lang');
+  click('card');
+  assert.ok(!has('card') || !/TOI 決選/.test(text('.moment')));
+});
+
+test('IOI: each day but the last ends behind 下一天', () => {
+  const week = weekOf('ioi');
+  load(gameAt(week, { seed: 4242, qualified: [`ioi@${weekInfo(week).year}`] }));
+  click('next');
+  key('Enter');
+  const { days = 1 } = CONTESTS.ioi;
+  for (let d = 1; d <= days; d++) {
+    assert.match(text('header'), new RegExp(`Day ${d} / ${days}`));
+    click('contest:end');
+    if (d === days) break;
+    load();
+    assert.match(text(), new RegExp(`Day ${d} 結束`));
+    assert.match(text(), /累計.*你的猜測/s);
+    key('Enter');
+  }
+  assert.match(text('h1'), /成績揭曉/);
+  key('Enter');
+  assert.equal(saved().pendingContest, null);
+});
+
+/** A live open contest, not touched yet. */
+function openContest(game = gameAt(weekOf('regional'), { skill: 55 })) {
+  load(game);
+  key('Enter');
+  assert.ok(has('enter'));
+  key('Enter');
+  assert.ok(isLive());
+}
+const run = () => saved().pendingContest!.run!;
+const events = () => run().events.length;
+const focused = () => $('.problems tr.focused')?.dataset.problem ?? null;
+
+test('unread problems leak nothing on their pages or in the task list', () => {
+  openContest();
+  const names = run().problems.flatMap((p) => [p.name.zh, p.name.en]);
+  run().problems.forEach((p, i) => {
+    click(`contest:open:${i}`);
+    const shown = text('.page') + text('nav.tasks');
+    assert.ok(shown.includes(p.name.zh));
+    const rest = names.reduce((t, n) => t.replaceAll(n, ''), shown);
+    assert.ok(!/≈/.test(rest) && !TOPICS.some((t) => rest.includes(t.zh)), rest);
+    assert.equal($$('.page .chip, .boxes i').length, 0);
+  });
+});
+
+test('a contest from the keyboard', () => {
+  openContest();
+  const before = events();
+  key('t');
+  key('Enter');
+  assert.equal(events(), before, 'no problem is picked yet');
+  key('a');
+  assert.equal(focused(), '0');
+  assert.match(button('contest:read:0')!.textContent, /W$/, 'the picked problem shows its keys');
+  key('t'); // needs a read problem
+  key('r'); // reads nothing since the keys changed
+  assert.equal(events(), before);
+  key('w');
+  assert.ok(run().progress[0].read);
+  checkUnread();
+  checkTable();
+
+  assert.equal($$('.chip[data-state="picked"]').length, 0, 'nothing is ticked by default');
+  const idle = events();
+  key('w');
+  assert.equal(events(), idle, 'nothing is ticked, so nothing is written');
+  const j = Number(enabled('contest:toggle:0:').at(-1)!.split(':')[3]);
+  key(String(j + 1));
+  assert.equal(button(`contest:toggle:0:${j}`)!.dataset.state, 'picked');
+  key('w');
+  assert.ok(events() > idle);
+
+  key('R', { shiftKey: true });
+  assert.equal($$('.unread').length, 0);
+  key('B', { shiftKey: true });
+  assert.ok(run().events.some((e) => e.kind === 'rest'));
+  key('b');
+  assert.equal(focused(), '1');
+
+  key('v');
+  assert.ok(!$('.problems'));
+  key('a');
+  assert.match(text('h2'), /^A\. /);
+  key('b');
+  const open = events();
+  key('Enter');
+  assert.ok(events() === open && $('.page'), 'Enter does nothing on a problem page');
+  assert.match(button('contest:overview')!.textContent + text('nav.tasks'), /Backspace/);
+  key('Backspace');
+  assert.equal(focused(), '1');
+  key('Enter');
+  assert.match(text('h2'), /^B\. /);
+  key('Escape');
+  assert.equal(focused(), '1');
+  key('ArrowDown');
+  assert.equal(focused(), '2');
+  key('Escape');
+  assert.equal(focused(), null);
+
+  click('contest:end');
+  key('Enter');
+  assert.equal(saved().pendingContest, null, 'Enter continues past the results');
+});
+
+test('pointing at a subtask shows what a click would change; touching does not', async () => {
+  openContest();
+  click('contest:read');
+  tickOne();
+  const chip = $$('.chip').find((b) => b.dataset.state !== 'picked' && !(b as HTMLButtonElement).disabled)!;
+  const row = chip.closest('tr')!;
+  const point = async (on: Element, type?: string) => { pointer('pointerover', on, type); await sleep(10); };
+  await point(chip, 'touch');
+  assert.ok(!$('[data-preview]'));
+  const game = store.getItem('toi-sim-save');
+  await point(chip);
+  assert.ok(chip.classList.contains('pointed'));
+  assert.match(text('[data-preview]'), /→ 約 \d+ 分鐘/);
+  const preview = text('[data-preview]').replace(/^\s*→\s*/, '');
+  assert.equal(store.getItem('toi-sim-save'), game);
+  click(chip.dataset.action!);
+  assert.ok(row.querySelector('.planLine')!.textContent.startsWith(preview), 'the click does what the preview said');
+  await point(row);
+  assert.ok(!$('[data-preview]') && !$('.pointed'));
+});
+
+test('a written solution helps with the next subtask; points that came along do not', () => {
+  openContest(gameAt(weekOf('toi1'), { skill: 55, qualified: ['toi1@0'] })); // more subtasks per problem
+  key('R', { shiftKey: true });
+  const game = saved();
+  const { problems, progress } = game.pendingContest!.run!;
+  const i = problems.findIndex((p) => p.subtasks.some((x) => x.dependencies?.length));
+  const j = problems[i].subtasks.findIndex((x) => x.dependencies?.length);
+  const from = problems[i].subtasks[j].dependencies![0].from;
+  const row = () => $(`tr[data-problem="${i}"] [data-reuse="${j}"]`)?.textContent;
+  const solo = () => Number(/~(\d+)′/.exec(text(`[data-solo="${j}"]`))![1]);
+  assert.match(row()!, new RegExp(`先寫出子題 ${from + 1} 可降低難度`));
+  click(`contest:open:${i}`);
+  assert.match(text(`.page [data-reuse="${j}"]`), /可降低難度/);
+  const alone = solo();
+
+  progress[i].solved[from] = true;
+  load(game);
+  assert.equal(row(), undefined, 'solved, but only along with another one');
+  progress[i].implemented![from] = true;
+  load(game);
+  assert.match(row()!, new RegExp(`可沿用子題 ${from + 1} 的解法`));
+  click(`contest:open:${i}`);
+  assert.match(text('.page .subtasks'), /已寫出/);
+  assert.ok(solo() < alone);
+});
+
+test('any problem that was read can be hacked, which ends the work on it', () => {
+  openContest();
+  key('a');
+  key('w');
+  click('contest:hack:0');
+  assert.ok(run().progress[0].hacked);
+  assert.equal(enabled('contest:toggle:0:').length, 0);
+  assert.ok(!$('tr[data-problem="0"] [data-reuse]'));
+});
+
+test('ending early asks first', () => {
+  openContest();
+  browser.confirmAnswer = false;
+  click('contest:end');
+  assert.ok(isLive());
+  browser.confirmAnswer = true;
+  click('contest:end');
+  assert.ok(has('contest:finish'));
+});

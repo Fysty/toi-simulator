@@ -1,0 +1,91 @@
+// Saves: the version stamp and the migrations that bring an older save up to
+// the current shape when it is loaded. Code outside this module (and
+// contest/migrate.ts, which it uses) may assume the current shape.
+//
+// Adding a migration: bump SAVE_VERSION to N and add MIGRATIONS[N - 1], a
+// function that turns a version N - 1 state into a version N state in place.
+// Add a fixture saved by the old version to test/fixtures/saves/ and a golden
+// case that plays it (test/golden.test.ts).
+import { normalizeSession, normalizeRun, type OldProgress } from './contest/migrate.ts';
+import { messageOf } from './util.ts';
+import type { GameState, Session } from './types.ts';
+
+export const SAVE_VERSION = 2;
+
+const MIGRATIONS: Record<number, (state: GameState) => void> = {
+  // 1 → 2: everything saved before migrations existed. A contest in progress
+  // (pendingContest, or a staged camp between rounds in roundContest) may come
+  // from before reading and subtask sets (progress.next, no covers), or from
+  // before retries (no insight / failedAt). The 進入比賽 and 看結局 flags may
+  // be missing.
+  // On a save already in the current shape this only stamps sessions with
+  // v: 2 (the engine used to do that lazily on the first action).
+  1(state) {
+    for (const s of [state.pendingContest, state.roundContest]) if (s) migrateSession(s);
+    const pc = state.pendingContest;
+    if (pc && typeof pc.entered !== 'boolean') {
+      // Entered once anything has happened in it (the old screen showed it right away).
+      pc.entered = pc.days?.length > 0 || !!pc.finished || !!pc.awaitingRound || !!pc.run?.events?.length || (pc.run?.t ?? 0) > 0;
+    }
+    if (state.ending && state.endingSeen === undefined) state.endingSeen = true;
+  },
+};
+
+/** Bring a contest session of any saved shape up to the current one (in place). */
+export function migrateSession(s: Session) {
+  normalizeSession(s);
+  normalizeRun(s.run);
+  // Finished days of old sessions kept progress with `next` (a solved prefix).
+  (s.days ?? []).forEach((d, di) => {
+    const problems = s.problemsByDay?.[di] ?? [];
+    (d.detail ?? []).forEach((st: OldProgress, i) => {
+      if (Array.isArray(st.solved)) return;
+      const next = Number(st.next) || 0;
+      st.solved = (problems[i]?.subtasks ?? []).map((_, j) => j < next);
+    });
+  });
+  return s;
+}
+
+/**
+ * Load a save: a JSON string or an already parsed object. Returns the state in
+ * the current shape, or throws an Error saying why it isn't a save this
+ * version can read (corrupt, not a game, written by a newer version, or so
+ * oddly shaped that a migration throws; that error is the `cause`). The input
+ * is never mutated: an object is migrated as a JSON copy (the same thing the
+ * string path reads), so a failed load leaves nothing half-migrated.
+ */
+export function migrateSave(raw: unknown): GameState {
+  let state: GameState; // once every check and migration below has passed
+  try {
+    state = JSON.parse(typeof raw === 'string' ? raw : JSON.stringify(raw)) as GameState;
+  } catch (err) {
+    throw new Error(`save is not valid JSON: ${messageOf(err)}`, { cause: err });
+  }
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('not a save (not an object)');
+  if (!Number.isInteger(state.version)) throw new Error(`not a save (version ${JSON.stringify(state.version)} is not an integer)`);
+  if (state.version < 1) throw new Error(`not a save (version ${state.version})`);
+  if (state.version > SAVE_VERSION) throw new Error(`save version ${state.version} is newer than ${SAVE_VERSION}`);
+  while (state.version < SAVE_VERSION) {
+    try {
+      MIGRATIONS[state.version](state);
+    } catch (err) {
+      throw new Error(`save migration ${state.version} → ${state.version + 1} failed: ${messageOf(err)}`, { cause: err });
+    }
+    state.version++;
+  }
+  return state;
+}
+
+/**
+ * migrateSave() that never throws: the state, or null after calling
+ * onError(err) with the reason (the game starts a new game then).
+ */
+export function loadSave(raw: unknown, onError?: (err: unknown) => void) {
+  try {
+    return migrateSave(raw);
+  } catch (err) {
+    onError?.(err);
+    return null;
+  }
+}

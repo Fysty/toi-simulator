@@ -1,0 +1,7 @@
+.start .title { border: 2px solid var(--edge); }
+.start > :global(.primary) { font-size: 1.05rem; }
+.backgrounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.background { display: flex; gap: 10px; align-items: center; padding: 8px; text-align: left; }
+.background svg { width: 78px; height: 84px; flex: none; }
+.selected { outline: 4px solid var(--mark); outline-offset: -2px; }
+.desc { display: block; font-size: 0.83rem; color: var(--muted); }

@@ -1,0 +1,12 @@
+.help { position: fixed; right: 16px; bottom: 16px; z-index: 30; max-width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.card { background: var(--panel); border: 2px solid var(--edge); padding: 12px 14px; box-shadow: 4px 4px 0 var(--edge); }
+.head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.head button { padding: 2px 8px; }
+.card th { padding-top: 8px; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+.card td:first-child { white-space: nowrap; }
+.card td kbd { margin-left: 0; opacity: 0.8; }
+
+/* No keyboard, no key hints. */
+@media (max-width: 800px), (hover: none) and (pointer: coarse) {
+  .help { display: none; }
+}

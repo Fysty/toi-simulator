@@ -44,14 +44,14 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | System | File | Notes |
 |---|---|---|
-| Calendar | `src/core/calendar.js`, `src/data/schedule.js` | Week 0 = August; vacations; yearly schedule |
-| Player | `src/core/player.js` | 9 topic skills + speed, debug, energy, stress, motivation, grades, hidden talent |
-| Learning | `src/core/learning.js` | Diminishing returns, prerequisite gating, motivation/fatigue multipliers |
-| Activities | `src/core/activities.js` | 刷題, 讀書, 線上賽, 補題, 社課, 培訓班, 讀書, 補習, 休息, 電動, 打球 |
-| Contest sim | `src/core/contest.js` | Procedural problems with subtasks, NPC field, greedy contestant AI |
-| Events | `src/data/events.js` | 颱風假, 珍奶, epiphany, parents, hacked on CF, 培訓班 invite… |
-| Endings | `src/core/ending.js` | Priority-ordered ending table |
-| Balance | `scripts/simulate.js` | Plays N games with `autoplay.js`, prints ending distribution |
+| Calendar | `src/core/calendar.ts`, `src/data/schedule.ts` | Week 0 = August; vacations; yearly schedule |
+| Player | `src/core/player.ts` | 9 topic skills + speed, debug, energy, stress, motivation, grades, hidden talent |
+| Learning | `src/core/learning.ts` | Diminishing returns, prerequisite gating, motivation/fatigue multipliers |
+| Activities | `src/core/activities.ts` | 刷題, 讀書, 線上賽, 補題, 社課, 培訓班, 讀書, 補習, 休息, 電動, 打球 |
+| Contest sim | `src/core/contest.ts` | Procedural problems with subtasks, NPC field, greedy contestant AI |
+| Events | `src/data/events.ts` | 颱風假, 珍奶, epiphany, parents, hacked on CF, 培訓班 invite… |
+| Endings | `src/core/ending.ts` | Priority-ordered ending table |
+| Balance | `scripts/simulate.ts` | Plays N games with `autoplay.ts`, prints ending distribution |
 
 ### 3.1 Skill model
 
@@ -71,7 +71,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   (no single all-or-nothing 100-point problem, APCS included). 區賽 2–3,
   NHSPC and IOICamp 2–4, APIO and IOI 3–6, and **TOI 初選 / 一階 / 二階 4–7**,
   the most of any contest.
-* Titles come from `src/data/problemNames.js` (140+ bilingual titles grouped
+* Titles come from `src/data/problemNames.ts` (140+ bilingual titles grouped
   into themes: food, transport, places, school life, festivals, everyday
   life, CP in-jokes). Titles are pure flavour, as in a real contest where the
   title gives nothing away: nothing ties a title to the problem's topics
@@ -119,7 +119,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   APCS exam, the balance simulator included) judges only with what the player can see: the
   guessed topics and the estimated difficulty (user's notes: 「比賽時的自動模式
   不應使用隱藏數據」), so it sometimes misjudges a problem. Neither hacks.
-* Contest-day events have a time (`at` in contestDayEvents.js): 「不存在的
+* Contest-day events have a time (`at` in contestDayEvents.ts): 「不存在的
   bug」 and bad test data happen mid-contest, the jammed judge queue near
   the end, and travel mishaps before the start.
 * **TOI selection** (official 遴選作業要點, revised 2026-11-13; user's notes:
@@ -131,7 +131,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   announced after APIO. Ties: more 100-point problems first, then the smaller
   variance between mocks. 平時成績 comes from your mock performance against
   the camp, your practice share in the camp weeks, motivation, condition and
-  a little luck (`src/core/selection.js`).
+  a little luck (`src/core/selection.ts`).
 * NPC fields are sampled from `{size, mean, sd}` per contest; rank and cutoff
   are real outcomes of the simulation, not dice rolls.
 * The player sees a per-problem table and a timeline (`01:23 ✅ AC B 子任務 2 (+30)`).
@@ -148,7 +148,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
-(`pointsFactor` in contest.js: a 5-point subtask is quick, a 50-point one is
+(`pointsFactor` in contest.ts: a 5-point subtask is quick, a 50-point one is
 most of the problem). Before that scaling, many-subtask TOI problems turned the
 camps into a race against the clock where skill barely mattered.
 Re-measured after the 「比賽機制」 changes (reading costs time, subtask sets,
@@ -168,7 +168,7 @@ the literal skill scale in §3.1 because more partial credit is now available.
 
 Talent is log-normal (median ≈ 0.97, clamped 0.6–1.6), so prodigies are rare.
 Open issue: reckless players burn out about every 10 weeks. That's probably too
-often; soften the stress gains in `activities.js` or `weeklyDrift`.
+often; soften the stress gains in `activities.ts` or `weeklyDrift`.
 
 ## 4. The Taiwanese pipeline (as modeled)
 
@@ -259,7 +259,7 @@ fictional. Real training programs and schools are generic in-game for now
 
 1. **Foundations (this commit):** data-driven core, contest sim, full three-year
    loop, endings, save/load, bilingual UI, tests, balance script.
-2. ✅ **Interactive contest mode** (`contestSession.js`, `contestView.js`), the research content from §8, and balance personas
+2. ✅ **Interactive contest mode** (`contestSession.ts`, `src/ui/screens/contest/`), the research content from §8, and balance personas
 3. **Make choices matter:**
    * stress/burnout tuning (reckless players now burn out, maybe too often)
    * a registration step for optional contests
@@ -287,7 +287,7 @@ and patterns only; every in-game character stays fictional.**
 |---|---|
 | "先拿部份分再去想滿分解", "不要在一題燒太久" | Subtask-first is *the* strategy. The interactive contest mode should make "chase the full solution" tempting and usually wrong. |
 | Picking the problem you think is easier, then going back to the harder one anyway; starting from pD/pE instead of pA | A "read all problems" action in contest mode; misjudging difficulty as a stress effect |
-| Left debug output in; submitted the wrong file; forgot `greater<>()`; n = 1 edge case; reused the subtask-2 idea on subtask 3 and blew the query limit; MLE on a segment tree; the brute force itself was wrong (caught by 對拍) | Implemented as `src/data/bugs.js` WA reasons. Future work: a "stress-test" (對拍) action that costs time and lowers the bug chance |
+| Left debug output in; submitted the wrong file; forgot `greater<>()`; n = 1 edge case; reused the subtask-2 idea on subtask 3 and blew the query limit; MLE on a segment tree; the brute force itself was wrong (caught by 對拍) | Implemented as `src/data/bugs.ts` WA reasons. Future work: a "stress-test" (對拍) action that costs time and lowers the bug chance |
 | An upload-interval limit blocking a last-minute fix | Submissions need a 3-minute gap, but the limit is lifted for the last 15 minutes, as in the real contests |
 | Missing the cutoff by a few points ("就差這麼一點點", 8 points short of 二階) | The ranking screen should show the gap to the cutoff prominently. That moment *is* the drama. |
 | Spending the first days alone in the hotel room before finding the camp lounge (交誼廳); 桌遊, 狼人殺, 日麻 at night, anime on the big screen; "這兩個禮拜，絕對是我高中三年最難忘的回憶" | Camp as a social mini-arc: friendships formed at camp give motivation and stress relief |

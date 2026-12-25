@@ -1,0 +1,15 @@
+.journal { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* Ruled notebook paper with the red margin line. */
+.pages { flex: 1; min-height: 180px; overflow: auto; margin: 0 -12px -12px; padding: 0 12px 12px 26px; font-size: 0.86rem; line-height: 24px; background: linear-gradient(90deg, transparent 17px, color-mix(in srgb, var(--bad) 55%, transparent) 17px 18px, transparent 18px), repeating-linear-gradient(180deg, transparent 0 23px, var(--line) 23px 24px); background-attachment: local; }
+.pages > p { margin: 0; }
+.week { margin-bottom: 24px; }
+.week:not(.latest) { opacity: 0.78; }
+.when { font-size: 0.78rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.big .when::before { content: '★ '; color: var(--bad); }
+
+@media (max-width: 1179px) {
+  .pages { max-height: 300px; }
+}
+@media (max-width: 800px) {
+  .pages { max-height: none; }
+}

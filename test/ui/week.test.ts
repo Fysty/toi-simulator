@@ -1,0 +1,215 @@
+// The start and week screens: saves, the remembered plan, keyboard, animation.
+import test, { beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { slotsFor } from '../../src/core/game.ts';
+import { TOPICS } from '../../src/data/topics.ts';
+import { $, $$, button, click, closeCards, has, key, load, root, SAVE, saved, sleep, store, text } from './harness.ts';
+import { gameAt } from './play.ts';
+
+const PLAN = 'toi-sim-plan-v1';
+const BACKUP = 'toi-sim-save-backup';
+const DEFAULT_PLAN = ['judge', 'judge', 'virtual', 'rest', 'book', 'rest'];
+const prefs = () => JSON.parse(store.getItem(PLAN)!);
+beforeEach(() => store.clear());
+
+/** The planned activities, by the colours and names on the slot row. */
+const names = Object.fromEntries((await import('../../src/core/activities.ts').then((m) => Object.entries(m.ACTIVITIES))).map(([id, a]) => [a.zh, id]));
+const plan = () => $$('.slots button').map((b) => names[b.lastElementChild!.textContent]);
+const slot = () => $$('.slots button').findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+const setSlot = (i: number, activity: string) => { click(`slot:${i}`); click(`pick:${activity}`); };
+const weekWith = (slots: number, from = 0) => { let week = from; while (slotsFor({ week }) !== slots) week++; return week; };
+
+test('a save that cannot be read is backed up once, and a new game starts', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const broken = '{"version":1,"pendingContest":5}';
+  store.setItem(SAVE, broken);
+  load();
+  assert.ok(has('start'));
+  assert.equal(store.getItem(BACKUP), broken);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(String(warn.mock.calls[0].arguments[0]), /migration 1 → 2 failed.*a copy was kept/);
+
+  store.removeItem(BACKUP);
+  const proto = Object.getPrototypeOf(store);
+  const { setItem } = proto;
+  t.mock.method(proto, 'setItem', function (this: Storage, k: string, v: string) {
+    if (k === BACKUP) throw new Error('QuotaExceededError');
+    setItem.call(this, k, v);
+  });
+  load();
+  assert.ok(has('start'));
+  assert.match(String(warn.mock.calls[1].arguments[0]), /backup could not be kept \(QuotaExceededError\)/);
+});
+
+test('starting a game: name, background and seed; remembered for the next one', () => {
+  load(null);
+  const type = (id: string, value: string) => {
+    const input = $(`#${id}`) as HTMLInputElement;
+    input.value = value;
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  };
+  assert.equal(($('#name') as HTMLInputElement).value, '小明');
+  type('name', '阿<b>明');
+  type('seed', '4711');
+  click('background:science_class');
+  assert.equal(($('#name') as HTMLInputElement).value, '阿<b>明');
+  assert.equal(($('#seed') as HTMLInputElement).value, '4711');
+  key('Enter', { on: $('#name')! });
+  assert.ok(has('start'), 'Enter in a field starts nothing');
+  key('Enter');
+  assert.deepEqual([saved().player.name, saved().player.backgroundId, saved().seed], ['阿<b>明', 'science_class', 4711]);
+  assert.equal(text('h1'), '阿<b>明');
+  assert.deepEqual(plan(), DEFAULT_PLAN.slice(0, slotsFor(saved())));
+  setSlot(0, 'games');
+  click('reset');
+  assert.equal(($('#name') as HTMLInputElement).value, '阿<b>明');
+  assert.equal(button('background:science_class')!.getAttribute('aria-pressed'), 'true');
+  key('Enter');
+  assert.equal(plan()[0], 'games');
+});
+
+test('planning with the mouse and the keyboard', () => {
+  load(gameAt(0));
+  setSlot(0, 'games');
+  assert.equal(plan()[0], 'games');
+  assert.equal(prefs().plans[plan().length][0], 'games');
+  assert.equal(slot(), 1, 'on to the next slot');
+  key('1');
+  assert.equal(slot(), 0);
+  key('ArrowRight');
+  assert.notEqual(plan()[0], 'games');
+  key('ArrowLeft');
+  assert.equal(plan()[0], 'games');
+  const { selectedIndex } = $('select') as HTMLSelectElement;
+  key('ArrowRight', { on: $('select')! });
+  assert.equal(plan()[0], 'games', 'arrows in the topic list are its own');
+  assert.equal(($('select') as HTMLSelectElement).selectedIndex, selectedIndex);
+
+  // The focus topic: skill list, drop-down, Shift + arrows (wrapping).
+  click('focus:graph');
+  assert.equal(prefs().focus, 'graph');
+  assert.equal(button('focus:graph')!.getAttribute('aria-pressed'), 'true');
+  const select = $('select') as HTMLSelectElement;
+  assert.equal(select.value, 'graph');
+  select.value = TOPICS[0].id;
+  select.dispatchEvent(new window.Event('change', { bubbles: true }));
+  assert.equal(prefs().focus, TOPICS[0].id);
+  key('ArrowUp', { shiftKey: true });
+  assert.equal(prefs().focus, TOPICS.at(-1)!.id);
+  key('ArrowDown', { shiftKey: true });
+  assert.equal(prefs().focus, TOPICS[0].id);
+  assert.equal(plan()[0], 'games');
+});
+
+test('up and down move by a row of the activity grid', (t) => {
+  load(gameAt(0));
+  // jsdom has no layout: five in a row.
+  const ids = $$('[data-activity]').map((b) => b.dataset.activity!);
+  t.mock.getter(window.HTMLElement.prototype, 'offsetTop', function (this: HTMLElement) { return Math.floor(ids.indexOf(this.dataset.activity!) / 5); });
+  setSlot(0, ids[6]);
+  key('1');
+  key('ArrowUp');
+  assert.equal(plan()[0], ids[1]);
+  key('ArrowUp');
+  assert.equal(plan()[0], ids[1], 'stops at the edge');
+  key('ArrowDown');
+  assert.equal(plan()[0], ids[6]);
+});
+
+test('plans are remembered by slot count; what is not open shows as rest', () => {
+  load(gameAt(weekWith(6)));
+  setSlot(0, 'games');
+  const school = gameAt(weekWith(4, 5));
+  load(school);
+  assert.deepEqual(plan(), DEFAULT_PLAN.slice(0, 4));
+  setSlot(0, 'book');
+  const p = prefs();
+  p.plans[4][1] = 'project'; // science class only
+  store.setItem(PLAN, JSON.stringify(p));
+  load();
+  assert.deepEqual(plan().slice(0, 2), ['book', 'rest']);
+  setSlot(2, 'club');
+  assert.equal(prefs().plans[4][1], 'project');
+  load(gameAt(weekWith(6)));
+  assert.equal(plan()[0], 'games');
+  for (const junk of ['{oops', '"x"', '{"plans":{"4":["zzz",42,null]},"focus":"nope"}', '{"plans":[1,2]}']) {
+    store.setItem(PLAN, junk);
+    load(school);
+    assert.deepEqual(plan(), DEFAULT_PLAN.slice(0, 4), junk);
+    assert.equal(($('select') as HTMLSelectElement).value, 'impl');
+  }
+});
+
+test('drawer, help, language and other keys', () => {
+  load(gameAt(0));
+  key('g');
+  assert.ok($('.drawer'));
+  key('Enter');
+  assert.equal(saved().week, 0, 'no week is played behind a drawer');
+  key('Escape');
+  assert.ok(!$('.drawer'));
+  key('l');
+  assert.match(text(), /Play the week/);
+  key('L');
+  assert.match(text(), /過完這週/);
+  key('?');
+  assert.match(text('.help'), /快捷鍵.*紀錄/s);
+  key('Escape');
+  assert.ok(!$('.help'));
+  click('timetable');
+  assert.ok(!$('.noTimetable'));
+  assert.match(text('.breaks'), /暑假到 8\/30.*寒假/s);
+  key('Enter', { ctrlKey: true });
+  key('Enter', { repeat: true });
+  assert.equal(saved().week, 0);
+  key('Enter');
+  assert.equal(saved().week, 1);
+});
+
+test('after a mouse click Enter is still the shortcut, not another click', () => {
+  load(gameAt(0));
+  const b = button('slot:2')!;
+  b.focus();
+  Object.assign(b, { matches: () => false }); // focused by the mouse, so not :focus-visible
+  b.click();
+  assert.equal(document.activeElement, document.body);
+  key('Enter');
+  assert.equal(saved().week, 1);
+});
+
+test('new messages are written in once', () => {
+  load(gameAt(0));
+  key('Enter');
+  assert.ok($('.msg.new'));
+  closeCards();
+  for (const k of ['g', 'Escape', 'h', 'Escape', '1']) {
+    key(k);
+    assert.ok(!$('.msg.new'), `written again after ${k}`);
+  }
+});
+
+test('the week animation: saved at once, the old week stays until it is over', async () => {
+  store.setItem('toi-sim-anim', 'on');
+  load(gameAt(0, { seed: 5 }));
+  const shown = () => /第 (\d+) \/ 156 週/.exec(text())![1];
+  click('next');
+  assert.ok(saved().week === 1 && shown() === '1' && $('.playing'), 'the click that starts it does not skip it');
+  key('Enter', { repeat: true });
+  assert.equal(shown(), '1');
+  button('history')!.click();
+  assert.ok(shown() === '2' && saved().week === 1 && !has('historyBack'), 'a click only skips it');
+  closeCards();
+  key('Enter');
+  key('x');
+  assert.ok(shown() === '3' && saved().week === 2);
+  closeCards();
+  key('Enter');
+  await sleep(1200);
+  assert.ok(shown() === '4' && saved().week === 3 && !$('.playing'));
+  closeCards();
+  click('anim');
+  assert.equal(store.getItem('toi-sim-anim'), 'off');
+  key('Enter');
+  assert.equal(shown(), '5');
+  assert.ok(!root.querySelector('.anim'));
+});

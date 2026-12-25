@@ -1,0 +1,121 @@
+// The state of the UI, in one place. Commands (commands.ts) change `ui` and
+// call update(), which draws the screen again right away; components only read.
+import { slotsFor, isContestEntered, endingShown } from '../core/game.ts';
+import { isAvailable } from '../core/activities.ts';
+import type { ActivityId, GameState, Lang, Message } from '../core/types.ts';
+import { newContestUi, type ContestUi } from './contest/state.ts';
+import { loadAnim, loadGame, loadLang, loadPrefs, wantedPlan, type Prefs } from './prefs.ts';
+
+export type DrawerId = 'rating';
+export type Screen = 'start' | 'week' | 'contest' | 'history' | 'ending';
+
+export interface UiState {
+  /** The game on screen; null on the start screen. */
+  game: GameState | null;
+  lang: Lang;
+  anim: boolean;
+  prefs: Prefs;
+  /** What is typed as the seed on the start screen. */
+  seed: string;
+  help: boolean;
+  history: boolean;
+  drawer: DrawerId | null;
+  /** Event cards still to be shown, one at a time. */
+  cards: Message[];
+  /** The slot being planned. */
+  slot: number;
+  /** Show the timetable on a phone, where it is hidden at first. */
+  timetable: boolean;
+  contest: ContestUi;
+  /** The week animation: `next` is already saved, but `game` stays on screen until it is over. */
+  playing: { next: GameState; cards: Message[]; timer: ReturnType<typeof setTimeout> } | null;
+  /** This render shows something new, so entrance animations play. */
+  fresh: boolean;
+  /** Counts the fresh renders. The screen is keyed by it: animations start on new elements only. */
+  epoch: number;
+  /** Messages of the latest week from this one on are new since the last render. */
+  newFrom: number;
+}
+
+const initial = (): UiState => ({
+  game: loadGame(),
+  lang: loadLang(),
+  anim: loadAnim(),
+  prefs: loadPrefs(),
+  seed: '',
+  help: false,
+  history: false,
+  drawer: null,
+  cards: [],
+  slot: 0,
+  timetable: false,
+  contest: newContestUi(),
+  playing: null,
+  fresh: true,
+  epoch: 0,
+  newFrom: 0,
+});
+
+export let ui!: UiState; // set by resetUi()
+
+/** Start over from what localStorage holds, like a page load. */
+export function resetUi() {
+  if (ui?.playing) clearTimeout(ui.playing.timer); // no ui yet on the first call
+  ui = initial();
+  markJournalRead();
+}
+
+// ---------- derived ----------
+/** The screen `ui` calls for. A contest not entered yet still shows the week screen. */
+export function currentScreen(): Screen {
+  const { game } = ui;
+  if (!game) return 'start';
+  if (isContestEntered(game.pendingContest)) return 'contest';
+  if (ui.history) return 'history';
+  return endingShown(game) ? 'ending' : 'week';
+}
+
+/**
+ * This week's plan: the remembered one. An activity that is not open this week
+ * shows (and plays) as rest, but stays remembered for later weeks and runs.
+ */
+export const currentPlan = (game: GameState): ActivityId[] =>
+  wantedPlan(ui.prefs, slotsFor(game)).map((id) => (isAvailable(game.player, id) ? id : 'rest'));
+
+export const currentSlot = (game: GameState) => Math.min(ui.slot, slotsFor(game) - 1);
+
+// ---------- the journal ----------
+// How much of it was already on screen, so only new messages are written in.
+const journalMark = () => {
+  const last = ui.game?.log.at(-1);
+  return { week: last?.week, n: last?.messages.length ?? 0 };
+};
+let read: { week: number | undefined; n: number } = { week: undefined, n: 0 };
+export const markJournalRead = () => (read = journalMark());
+
+// ---------- drawing ----------
+let paint = () => {};
+/** Set what update() draws (see mount.tsx). */
+export const onUpdate = (draw: () => void) => (paint = draw);
+
+/**
+ * Draw the screen again. fresh: something new is on it, so it is built anew and
+ * the entrance animations play. top: scroll back to the top as well.
+ */
+export function update({ fresh = false, top = false } = {}) {
+  ui.fresh = fresh;
+  if (fresh) ui.epoch++;
+  if (currentScreen() === 'week') {
+    ui.newFrom = journalMark().week === read.week ? read.n : 0;
+    markJournalRead();
+  }
+  // Keyboard focus stays on its button, also when the screen is built anew. After
+  // a mouse click there is none, so that Enter goes back to being the shortcut.
+  const el = document.activeElement;
+  const action = el instanceof HTMLElement ? el.dataset.action : undefined;
+  const byKeyboard = !!action && el!.matches(':focus-visible');
+  if (action && !byKeyboard) (el as HTMLElement).blur();
+  paint();
+  if (byKeyboard && !el!.isConnected) document.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
+  if (top) window.scrollTo({ top: 0 });
+}

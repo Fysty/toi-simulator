@@ -1,0 +1,107 @@
+.judge { display: grid; grid-template: auto auto 1fr / 264px minmax(0, 1fr); min-height: 100vh; }
+.judge .top { grid-column: 1 / -1; margin: 0; padding: 6px 14px; background: #1f2d3d; color: #f3f6f4; border-bottom: 2px solid var(--edge); }
+.top h1 { font-size: 1.15rem; margin: 0; }
+.top button { background: #33465a; color: inherit; }
+
+.timeBar { grid-column: 1 / -1; position: relative; height: 14px; background: var(--bar); border-bottom: 2px solid var(--edge); }
+.timeBar i { display: block; height: 100%; background: var(--contest); }
+:global(.anim) .timeBar i { transition: width 0.4s steps(8); }
+.timeBar b { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(135deg, var(--bad) 0 4px, transparent 4px 8px); opacity: 0.6; }
+.finalMinutes .timeBar i { background: var(--bad); }
+
+/* ---------- side ---------- */
+.side { padding: 10px 12px; background: var(--shade); border-right: 2px solid var(--edge); display: flex; flex-direction: column; gap: 6px; }
+.side p { margin: 0; }
+.info { display: contents; }
+.clock { font-size: 2.1rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.clock small { display: block; font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+.clock.final { color: var(--bad); }
+:global(.anim) .clock.final { animation: tick 1s steps(2, jump-none) infinite; }
+@keyframes tick { to { opacity: 0.5; } }
+.line { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.line > :first-child { width: 4em; }
+.line :global(.bar) { flex: 1; }
+.score { font-size: 1.25rem; color: var(--contest); }
+
+.tasks { display: flex; flex-direction: column; margin: 4px 0; border: 2px solid var(--edge); }
+.task { display: grid; grid-template-columns: 1.2em 1fr auto; gap: 0 6px; align-items: center; width: 100%; padding: 3px 8px; border: 0; border-bottom: 1px solid var(--line); box-shadow: none; text-align: left; font-size: 0.86rem; }
+.task:last-child { border-bottom: 0; }
+.task:active:not(:disabled) { transform: none; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.taskScore { font-weight: 700; font-variant-numeric: tabular-nums; }
+.boxes { grid-column: 2 / -1; display: flex; gap: 3px; min-height: 9px; align-items: center; }
+.boxes small { font-size: 0.7rem; line-height: 1; color: var(--muted); }
+.boxes i { width: 9px; height: 9px; border: 2px solid var(--muted); }
+.boxes .solved { background: var(--accent); border-color: var(--accent); }
+.boxes .failed { border-color: var(--bad); border-style: dotted; }
+.overview kbd { margin: -2px 0; } /* must not make the row taller */
+.task.focused { box-shadow: 4px 0 0 var(--contest) inset; }
+.task.open { background: var(--mark); color: #26343b; }
+.task.open .boxes i { border-color: #26343b; }
+.task.open .boxes small { color: inherit; }
+
+.acts { display: grid; gap: 6px; }
+.acts button { font-size: 0.82rem; padding: 3px 8px; }
+
+/* ---------- main ---------- */
+.main { padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.finalMinutes .main { background: color-mix(in srgb, var(--bad) 9%, transparent); }
+.bottom { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
+.hall { border: 2px solid var(--edge); }
+
+.verdict { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; flex: none; padding: 0 12px; font-weight: 700; border: 2px solid var(--edge); background: var(--panel); }
+.verdict:global(.good) { background: var(--accent); color: var(--accent-ink); }
+.verdict:global(.bad) { background: var(--bad); color: var(--panel); }
+.verdict.none, .verdict:global(.muted) { font-weight: 400; }
+.outcome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timeOver { flex: none; font-size: 1.5rem; letter-spacing: 0.04em; }
+.toResults { flex: none; margin-left: auto; background: var(--mark); color: #26343b; font-weight: 700; }
+.toResults b { display: inline-block; }
+:global(.anim) .toResults b { animation: nudge 0.8s steps(2, jump-none) infinite alternate; }
+@keyframes nudge { to { transform: translateX(6px); } }
+.judging { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; background: var(--shade); color: var(--ink); visibility: hidden; pointer-events: none; }
+:global(.fresh) .judging { animation: judging 0.6s; }
+@keyframes judging { from, to { visibility: visible; } }
+/* While 「評測中」 shows, the result is held back everywhere else too. */
+:global(.fresh) .judged .held { animation: hold 0.6s; }
+@keyframes hold { from, to { visibility: hidden; } }
+
+.log { max-height: 128px; }
+.log > div { display: grid; grid-template-columns: 4em 1fr; border-bottom: 1px solid var(--line); padding: 2px 4px; }
+.log > .empty { display: block; border: 0; }
+.log time { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.log > :global(.good) { background: color-mix(in srgb, var(--good) 13%, transparent); }
+.log > :global(.bad) { background: color-mix(in srgb, var(--bad) 11%, transparent); }
+.log > .elsewhere { opacity: 0.5; }
+
+.rules { margin-top: 8px; font-size: 0.82rem; color: var(--muted); }
+.rules summary { cursor: pointer; }
+.rules p { max-width: 75ch; margin: 6px 0; }
+.keys { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 0; }
+.keys kbd { margin: 0; }
+
+@media (max-width: 1100px) {
+  .bottom { grid-template-columns: 1fr; }
+  .hall { display: none; }
+}
+/* Phones: time and score stay on top, the verdict at the bottom. */
+@media (max-width: 800px) {
+  .judge { display: flex; flex-direction: column; }
+  .judge .top { padding: 6px 10px; flex-wrap: nowrap; }
+  .top h1 { font-size: 1rem; }
+  .top :global(.row) { flex: none; flex-wrap: nowrap; gap: 6px; }
+  .top :global(.row) > span { display: none; }
+  .top :global(.row) button { font-size: 0.75rem; padding: 3px 6px; }
+  .side { display: contents; }
+  .tasks { display: none; }
+  .info { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; align-items: center; padding: 6px 12px; background: var(--shade); background: color-mix(in srgb, var(--bar) 60%, var(--panel)); border-bottom: 2px solid var(--edge); }
+  .clock { grid-row: 1 / span 2; font-size: 1.7rem; }
+  .info > p { display: none; }
+  .acts { grid-template-columns: 1fr 1fr; padding: 10px 10px 0; }
+  .acts button { min-height: 40px; }
+  .acts.leave { order: 1; padding: 2px 10px 14px; }
+  .main { padding: 10px; gap: 10px; flex: 1; }
+  .main > :global(.panel) { padding: 0 10px 10px; }
+  .verdict { order: 1; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
+  .ended .outcome { display: none; }
+}

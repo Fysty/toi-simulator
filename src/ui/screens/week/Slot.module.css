@@ -1,0 +1,11 @@
+/* The colours of the activity groups (Planner.module.css uses them for the activities too). */
+.code { background: var(--c-code); }
+.contest { background: var(--c-contest); }
+.school { background: var(--c-school); }
+.rest { background: var(--c-rest); }
+.slot { color: var(--ink); }
+
+/* The week plays: slots get ticked off in order. */
+button.slot.playing { outline: 0; }
+.playing::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); opacity: 0.88; animation: hold calc(var(--i) * 130ms + 60ms); }
+@keyframes hold { from, to { visibility: hidden; } }
