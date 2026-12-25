@@ -7,6 +7,27 @@ is fictional. What each source contributed is in [DESIGN.md §8](DESIGN.md#8-res
 Where these disagree with first-hand notes from the project's author (problem
 counts, camp format), the author's notes win.
 
+## School contest banks
+
+The game uses original titles, restrictions, scores, times and small cases.
+These examples informed the choice of problem families. The sample varies
+by region and year, so the styles are game design choices. The locations
+below identify the sources. Any home region can draw any of these styles
+in a new career. The game keeps its existing lengths, quotas and rules.
+
+| Source contest | Reference and design choice |
+|---|---|
+| 臺北 | The [2019 paper](https://sorahisa-rank.github.io/nhspc-reg/tpe2019/problems.pdf) gives separate credit for special conditions and small inputs. The game lets you combine independent partial solutions. |
+| 新北 | Strings, state changes and formatting draw on the 2022 板中 practice papers from the [morning](https://sorahisa-rank.github.io/nhspc-reg/ntpe2022-sim/problems-1.pdf) and [afternoon](https://sorahisa-rank.github.io/nhspc-reg/ntpe2022-sim/problems-2.pdf) sessions. These are mock papers. |
+| 桃竹苗 | [北二區 problem index](https://yuihuang.com/nhspc-hsinchu/) includes number representations and geometry. Some observations lead to short implementations. |
+| 中投 | Tree distances and timed events draw on the [2019 Taichung afternoon paper](https://cs.cysh.cy.edu.tw/competition_problem_set/%E5%8F%B0%E4%B8%AD108_%E4%B8%8B%E5%8D%88.pdf). |
+| 高雄 | The [Kaohsiung problem index](https://yuihuang.com/nhspc-kaoxiong/) includes square puzzles and cell simulations. The game mixes grid search with constructive tasks. |
+| 彰雲嘉 | Short implementations and numerical details draw on the [2019 morning paper](https://cs.cysh.cy.edu.tw/competition_problem_set/%E5%BD%B0%E9%9B%B2%E5%98%89108_%E4%B8%8A%E5%8D%88.pdf). |
+| 臺南 | A [2023 fourth-region account](https://yudong-0222.github.io/post/NHSPC112) mentions prefix sums and DP. The game rewards extending a smaller solution. |
+| 東區 | A single [2014 account](https://www.ptt.cc/bbs/SENIORHIGH/M.1416044879.A.CCF.html) describes arrays and enumeration. The generous small-input scores are an extrapolation. |
+| 高屏 | The [regional guide](https://hackmd.io/@aacp/115nhspc_info) describes the format. Sorting, intervals and route planning are a fictional mix due to limited problem evidence. |
+| NHSPC | The official [2024](https://nhspc2024.twpca.org/editorial/editorial) and [2025](https://nhspc2025.twpca.org/editorial/editorial) editorials illustrate progression from special cases to mixed techniques. The bank includes quick openers, independent special cases and reusable intermediate solutions. |
+
 ## Contestants' write-ups (心得文)
 
 ### 蛋餅的競程隨筆

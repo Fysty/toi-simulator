@@ -11,6 +11,7 @@ import { makeNpc, playerEntity } from './model.ts';
 import { describeImplementation } from './implementation.ts';
 import { generateProblems, compactProblem, planPapers } from './problems.ts';
 import { drawPrelim } from './prelim.ts';
+import { drawSchool } from './school.ts';
 import { rankContest, cutoffGap } from './ranking.ts';
 import { DAY_EVENT_CHANCE } from './rules.ts';
 import { newRun, actRun, runSummary } from './run.ts';
@@ -62,7 +63,10 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   // 二模 included: every round's problems are generated here, up front).
   const used = new Set(meta.usedNames ?? []);
   // Explicit papers (including historical demo codes) take precedence.
-  const papers = def.problemBank === 'toiPrelim' && !supplied?.[0] ? [drawPrelim(rng)] : supplied;
+  let papers = supplied;
+  if (def.problemBank && !supplied?.[0]) {
+    papers = [def.problemBank === 'toiPrelim' ? drawPrelim(rng) : drawSchool(def, rng)];
+  }
   // Other contests retain their original day-by-day RNG order.
   const planned = planPapers(def, rng, used, papers);
   for (let d = 0; d < nDays; d++) {

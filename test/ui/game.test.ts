@@ -64,7 +64,7 @@ function playContest() {
 
 test('a whole game, from the first week to the ending', () => {
   // This replay sees an award and a qualification as well as the prelims.
-  load(gameAt(0, { seed: 9, backgroundId: 'early_coder' }));
+  load(gameAt(0, { seed: 36, backgroundId: 'early_coder' }));
   for (let week = 0; !saved().ending; week++) {
     if (week === 30 || week === 90) click('lang');
     if (has('card')) click('card');

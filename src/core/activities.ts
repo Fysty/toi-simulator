@@ -100,7 +100,7 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   club: {
     zh: '資訊社社課',
     en: 'School CS club',
-    desc: { zh: '跟學長姐、同學一起學，壓力小又有動力。', en: 'Learn with upperclassmen and friends: low stress, good morale.' },
+    desc: { zh: '跟學長姐、同學一起學，有機會聽到區賽備賽建議。壓力↓、動力↑', en: 'Learn with clubmates and pick up regional contest tips. Stress ↓, motivation ↑' },
     energy: -6,
     stress: -4,
     motivation: 4,
@@ -170,20 +170,22 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
 
 export const isAvailable = (p: Player, id: ActivityId) => !!ACTIVITIES[id] && (ACTIVITIES[id].available?.(p) ?? true);
 
-export function performActivity(p: Player, id: ActivityId, ctx: Ctx) {
+/** Whether the student actually took part in this slot. */
+export function performActivity(p: Player, id: ActivityId, ctx: Ctx): boolean {
   const act = ACTIVITIES[id];
   if (!isAvailable(p, id)) {
     ctx.say(`無法進行：${act?.zh ?? id}`, `Unavailable: ${act?.en ?? id}`, 'muted');
-    return;
+    return false;
   }
   if (act.energy < 0 && p.energy + act.energy < 0) {
     p.energy += 5;
     p.stress += 2;
     ctx.say(`你太累了，${act.zh}到一半就在書桌前睡著了。`, `Too tired: you fell asleep at your desk during "${act.en}".`, 'bad');
-    return;
+    return false;
   }
   p.energy += act.energy;
   p.stress += act.stress ?? 0;
   p.motivation += act.motivation ?? 0;
   act.apply?.(p, ctx);
+  return true;
 }

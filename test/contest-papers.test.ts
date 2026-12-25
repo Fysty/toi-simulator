@@ -55,14 +55,15 @@ test('a new topic never rerolls a slot, name, difficulty or point split', () => 
   assert.deepEqual(counts, new Set([9, 10, 11]));
 });
 
-test('regional papers, NPC scores and the post-contest RNG match the previous engine', () => {
+test('replaying the old regional field preserves procedural papers, NPC scores and the post-contest RNG', () => {
   for (const id of ['regional', 'ioicamp', 'apio', 'ioi']) {
     const rng = createRng(977);
     assert.equal(planPapers(CONTESTS[id], rng, new Set()), undefined);
     assert.deepEqual(rng, createRng(977));
   }
   const g = newGame({ seed: 977 });
-  const s = autoFinish(startContest(CONTESTS.regional, g.player, g.rng), g.rng);
+  const old = { ...CONTESTS.regional, field: { ...CONTESTS.regional.field, mean: 31 } };
+  const s = autoFinish(startContest(old, g.player, g.rng), g.rng);
   assert.equal(hash(s.problemsByDay, (_, v) => typeof v === 'number' ? +v.toFixed(10) : v), '4f6a3c5fa123ca77');
   assert.equal(hash(s.npcTotals), '1a6c529547108c49');
   assert.equal(g.rng.state, 1682456881);
