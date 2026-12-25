@@ -60,6 +60,7 @@ export function newProgress(pr) {
   return {
     read: false,
     solved: new Array(k).fill(false),
+    implemented: new Array(k).fill(false),
     failed: new Array(k).fill(false),
     insight: new Array(k).fill(0), // skill bonus from failed tries (≤ INSIGHT_CAP)
     failedAt: new Array(k).fill(null), // minute of the last fail on each subtask

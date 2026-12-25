@@ -150,6 +150,15 @@ export function generateProblems(def, rng, day = 0, opts = {}) {
     const points = weights.map((w) => Math.floor((w / total) * 100));
     points[k - 1] += 100 - points.reduce((a, b) => a + b, 0);
     const covers = subtaskCovers(rng, k);
+    // Only successive non-brute main-chain solutions share an idea.
+    // A special case may be covered for points without helping the next step.
+    let previous = null;
+    const dependencies = covers.map((covered, j) => {
+      if (!covered.includes(0)) return [];
+      const links = previous === null ? [] : [{ from: previous, insight: j === k - 1 ? 4 : 6 }];
+      previous = j;
+      return links;
+    });
     problems.push({
       label: String.fromCharCode(65 + i),
       day,
@@ -163,6 +172,7 @@ export function generateProblems(def, rng, day = 0, opts = {}) {
         req: difficulty - (SUBTASK_SPREAD * (k - 1 - j)) / (k - 1),
         brute: j === 0, // first subtask is usually brute force → leans on implementation
         covers: covers[j],
+        dependencies: dependencies[j],
       })),
     });
   }

@@ -83,6 +83,8 @@ export function problemView(s, i) {
           points: x.points,
           covers: [...(x.covers ?? [])],
           solved: !!st.solved[j],
+          implemented: !!st.implemented?.[j],
+          sources: (x.dependencies ?? []).map((link) => link.from),
           failed: !!st.failed[j],
           insight: round2(clamp((Number(st.insight?.[j]) || 0) / INSIGHT_CAP, 0, 1)),
         }))

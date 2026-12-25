@@ -1,117 +1,117 @@
 {
   "headless:grinder:ordinary:4100": {
-    "state": "ca2a3744f3b441d0",
-    "results": "ca56ae36d890aa90",
-    "log": "7d980ff3d312f52e",
-    "rng": "74dbe21789f8c6e5",
-    "ending": "nhspc_top"
+    "state": "f3aa4cb6ef79d9ae",
+    "results": "ac7209a98774ed0c",
+    "log": "613e8a4cc004cf28",
+    "rng": "aa71040ef8553543",
+    "ending": "toi_camp"
   },
   "headless:balanced:early_coder:4101": {
-    "state": "c824d44e5da2d694",
-    "results": "80f3ab9617988c73",
-    "log": "be1ab2f8e91c6d0e",
-    "rng": "5e0a891ecce86011",
-    "ending": "gsat_star"
+    "state": "75973e4609599936",
+    "results": "3a23fa43f434af36",
+    "log": "baf29371f2c81109",
+    "rng": "558cb76f16b866a0",
+    "ending": "ordinary"
   },
   "headless:casual:gifted_math:4102": {
-    "state": "7f561ed9e89d1950",
-    "results": "9a835f1f55f34c94",
-    "log": "eaf0772161f553ef",
-    "rng": "ab82cec1d4a8ed3d",
+    "state": "e85add28c4df1e34",
+    "results": "3cabd4e6d8655155",
+    "log": "0440164618f1a475",
+    "rng": "814be497df79cda3",
     "ending": "ordinary"
   },
   "headless:gradesFirst:cram_kid:4103": {
-    "state": "6c53576393f54d00",
-    "results": "056e9afdfaefe8ec",
-    "log": "ae3a1810da04b965",
-    "rng": "63c61a1ec9a33514",
+    "state": "b6925f93369db584",
+    "results": "19a9cb38ec99ccf6",
+    "log": "22a21547f788969f",
+    "rng": "58ee3a336ab63821",
     "ending": "gsat_star"
   },
   "headless:reckless:science_class:4104": {
-    "state": "cd3e39c05b0cfee1",
-    "results": "8c28dfd8e8d5610e",
-    "log": "46f001d9e8d31062",
-    "rng": "f72bba4c60ac04c9",
+    "state": "b1f9194fc6d787c1",
+    "results": "bf397447bde6facc",
+    "log": "4c8cbc7985063c55",
+    "rng": "f240cbc93175e6f9",
     "ending": "burned_out"
   },
   "headless:grinder:science_class:4200": {
-    "state": "4e633cc09cf1d735",
-    "results": "2bf7f1ac46295362",
-    "log": "cb17e5f0b84e0816",
-    "rng": "53dcf0e7aa321661",
-    "ending": "toi_camp"
+    "state": "1ed73602da39438d",
+    "results": "a2c39faf00ffd1eb",
+    "log": "32fad07b144edf3b",
+    "rng": "63a75ce7c499ac15",
+    "ending": "nhspc_top"
   },
   "interactive:grinder:early_coder:4300:14": {
-    "state": "3d61e69efc805758",
-    "results": "d032742fb8fc176f",
-    "log": "a2ccf34ee2fe191d",
-    "rng": "c9435f6ec2eb4618",
-    "ending": "apcs_ace",
-    "trace": "8bc8bed1b3399280"
+    "state": "10fa28afa522f580",
+    "results": "aa3ae6be45c7773b",
+    "log": "bde00ea5186345b7",
+    "rng": "a506cb1a02689a65",
+    "ending": "camp_friends",
+    "trace": "38dfabb2a2d3a3dd"
   },
   "interactive:balanced:science_class:4301:6": {
-    "state": "86d7b6f07ec36467",
-    "results": "355315d446a0cee0",
-    "log": "33840e0e6426312d",
-    "rng": "65d71ae4041884ec",
-    "ending": "gsat_star",
-    "trace": "62bd5e2d0914bf82"
+    "state": "3507ccbd2caccb4f",
+    "results": "21c33fe7c01e44a9",
+    "log": "e0e3489c9f584366",
+    "rng": "e206b9dc1ab54a7e",
+    "ending": "nhspc_top",
+    "trace": "52077793b70fdc31"
   },
   "interactive:grinder:gifted_math:4307:4": {
-    "state": "0fe8234bde2a6faa",
-    "results": "07786325284dedb5",
-    "log": "57136f8420e9cbc7",
-    "rng": "d24b49bc906427ec",
+    "state": "dd5a41ed827ca6ba",
+    "results": "fb2a5e28191768a9",
+    "log": "b3b6ff37312191f9",
+    "rng": "f718f3b6fc4252d2",
     "ending": "nhspc_top",
-    "trace": "c5b2e85eb31c8568"
+    "trace": "cf253084b62b9593"
   },
   "interactive:grinder:gifted_math:4307:0": {
-    "state": "90cc8617580fe00d",
-    "results": "24bb336354f788e4",
-    "log": "d5c5c9c6c60aaf75",
-    "rng": "c221f2cd895f8d87",
-    "ending": "toi_camp",
-    "trace": "b46e0ec04c400f69"
+    "state": "557bd4dfee10c95f",
+    "results": "f73d510cd8649a44",
+    "log": "3c8d5f80282d30fc",
+    "rng": "d70ec427363e1c14",
+    "ending": "ioi_medal",
+    "trace": "695775124d96e03a"
   },
   "interactive:grinder:early_coder:4300:14:old-v1@20": {
-    "state": "12b68ced011db0b1",
-    "results": "40b7f136a8744388",
-    "log": "efcde0888c701696",
-    "rng": "3a8ac1acf96daabc",
+    "state": "66fd1a82ea760362",
+    "results": "164d6eb18ef9d35f",
+    "log": "13e1a5f7cbb7f6c9",
+    "rng": "6cd08ab3ff47b853",
     "ending": "ordinary",
-    "trace": "5da0131ecf3d153d"
+    "trace": "df74b9ab95abe83c"
   },
   "interactive:grinder:gifted_math:4307:4:old-v1@20": {
-    "state": "214f0a365f6eb27d",
-    "results": "a9cb7a622cef1dff",
-    "log": "786f1af33d8d7273",
-    "rng": "24b32f2abfaab0b1",
-    "ending": "ioi_medal",
-    "trace": "bb28d51120906c19"
+    "state": "ab78d3eaaf4a6d19",
+    "results": "3d5d16f2f66a537d",
+    "log": "42bd748040c1c8d8",
+    "rng": "efc6261d0db093d6",
+    "ending": "toi_camp",
+    "trace": "d7e1bdc4ed2899c7"
   },
   "interactive:grinder:gifted_math:4307:4:old-v2@30": {
-    "state": "0fe8234bde2a6faa",
-    "results": "07786325284dedb5",
-    "log": "57136f8420e9cbc7",
-    "rng": "d24b49bc906427ec",
+    "state": "dd5a41ed827ca6ba",
+    "results": "fb2a5e28191768a9",
+    "log": "b3b6ff37312191f9",
+    "rng": "f718f3b6fc4252d2",
     "ending": "nhspc_top",
-    "trace": "6bc592dbbb5051ca"
+    "trace": "9e63340893f1663f"
   },
   "interactive:grinder:gifted_math:4307:4:reload": {
-    "state": "0fe8234bde2a6faa",
-    "results": "07786325284dedb5",
-    "log": "57136f8420e9cbc7",
-    "rng": "d24b49bc906427ec",
+    "state": "dd5a41ed827ca6ba",
+    "results": "fb2a5e28191768a9",
+    "log": "b3b6ff37312191f9",
+    "rng": "f718f3b6fc4252d2",
     "ending": "nhspc_top",
-    "trace": "c5b2e85eb31c8568"
+    "trace": "cf253084b62b9593"
   },
   "save:61f9a49-mid-contest-wa:grinder:14": {
-    "state": "ab7a84de57a0c059",
-    "results": "5226f184a3be86c9",
-    "log": "734b3f3e5320364d",
-    "rng": "ff25261150dde24c",
+    "state": "c5fdd477a32f3ae3",
+    "results": "9feca0e9a0e6a8ad",
+    "log": "c1b3bfde03fc25d9",
+    "rng": "5c2478fd81c2f922",
     "ending": "ordinary",
-    "trace": "5499cbe30fc3d0a3"
+    "trace": "327f50410104a099"
   },
   "save:61f9a49-between-camp-rounds:grinder:6": {
     "state": "7e8c8597ef7a43ef",
@@ -119,15 +119,15 @@
     "log": "e330708a8a689f6e",
     "rng": "5ee163863abe9037",
     "ending": "nhspc_top",
-    "trace": "c82085fa08bbdec3"
+    "trace": "62a0ea9db698ca83"
   },
   "save:e06b001-mid-contest-wa:grinder:14": {
-    "state": "17a5b4c7f7ad1cac",
-    "results": "8d74047396144c12",
-    "log": "d84f0b19c3f83fd1",
-    "rng": "2fb6e4a26236250e",
+    "state": "8ffc6d080ab86bbf",
+    "results": "bb0fdeffb5913ab0",
+    "log": "83b10353504e6822",
+    "rng": "42297033210ac97a",
     "ending": "ordinary",
-    "trace": "f5d243923f5530f0"
+    "trace": "66f8c42d0647dd53"
   },
   "save:e06b001-between-camp-rounds:grinder:6": {
     "state": "02082a1c7df78347",
@@ -135,9 +135,9 @@
     "log": "c95fd6a72e599cf4",
     "rng": "b932e7d4cfc05c1c",
     "ending": "camp_friends",
-    "trace": "9670ab05f83bb470"
+    "trace": "33dbaaef84ec29cf"
   },
   "engine:5000:400": {
-    "runs": "ae8ed724db9bad76"
+    "runs": "c7546280f038b38f"
   }
 }
