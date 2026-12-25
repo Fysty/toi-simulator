@@ -11,16 +11,25 @@
 //             contest's scheduled week). Round k is held in week (scheduled week
 //             + k × dayGap); ranking, awards and qualification happen after the
 //             last round.
-// field:      simulated NPC opponents { size, mean, sd } on the skill scale
+// field:      simulated NPC opponents { size, mean, sd } on the skill scale;
+//             optional entrants: [min, max] contestants INCLUDING the player,
+//             rolled per contest (then size = roll − 1 NPCs)
 // difficulty: [easiest, hardest] problem difficulty
 // subtasks:   [min, max] subtasks per problem (IOI-style partial scoring).
 //             Minimum is 2 everywhere: no single 100-point all-or-nothing
 //             problem (user's notes: 「題目不該有只有 100 分一個子題」). TOI
 //             (初選, 一階, 二階) uses [4, 7], more than any other contest
 //             (「TOI 的題目子題應該要相對多」).
-// awards:     best first; `top` is the cumulative fraction of the field
+// awards:     best first; each tier reaches down to a cumulative place:
+//             `top`, a fraction of the field (round(top × size), at least 1), or
+//             `count`, a fixed number of places (wins over `top`). E.g. NHSPC
+//             一等 3, 二等 7, 三等 10 is count 3 / 10 / 20.
 // qualifies:  { id, topK } — top-K with a non-zero score, or
 //             { id, awardTiers } — anyone winning one of those award tiers
+//
+// The 區賽 entry here is the template: the game plays it in the player's home
+// region (core/region.ts contestDef), which sets its name, its field
+// (`entrants`, data/regions.ts) and its quota (`topK`).
 //
 // Sources for the numbers: see DESIGN.md §8. Problem counts and the camp
 // structure (NHSPC 9–11, 初選 5, camps 2 × 4 a week apart) come from the
@@ -43,13 +52,15 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     duration: 180,
     difficulty: [10, 55],
     subtasks: [2, 3],
-    field: { size: 80, mean: 31, sd: 12 },
+    // size / topK are placeholders: core/region.ts replaces them with the home
+    // region's field and quota (data/regions.ts).
+    field: { size: 69, mean: 31, sd: 12 },
     awards: [
       { tier: 'first', zh: '區賽一等獎', en: 'Regional 1st Prize', top: 0.05 },
       { tier: 'second', zh: '區賽二等獎', en: 'Regional 2nd Prize', top: 0.15 },
       { tier: 'third', zh: '區賽三等獎', en: 'Regional 3rd Prize', top: 0.3 },
     ],
-    qualifies: { id: 'nhspc', topK: 12 },
+    qualifies: { id: 'nhspc', topK: 7 },
   },
   nhspc: {
     zh: '全國資訊學科能力競賽（NHSPC）',
@@ -62,12 +73,14 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     duration: 300,
     difficulty: [15, 85],
     subtasks: [2, 4],
-    field: { size: 100, mean: 48, sd: 12 },
+    // 47 ± 1 contestants including the player: the 區賽 winners of every
+    // region (115學年度 資訊科: 47 places, see data/regions.ts).
+    field: { size: 46, mean: 51, sd: 12, entrants: [46, 48] },
+    // Fixed counts (user's notes): 一等 3, 二等 7, 三等 10; no 佳作.
     awards: [
-      { tier: 'first', zh: '全國一等獎', en: 'National 1st Prize', top: 0.06 },
-      { tier: 'second', zh: '全國二等獎', en: 'National 2nd Prize', top: 0.16 },
-      { tier: 'third', zh: '全國三等獎', en: 'National 3rd Prize', top: 0.32 },
-      { tier: 'honorable', zh: '全國佳作', en: 'National Honorable Mention', top: 0.5 },
+      { tier: 'first', zh: '全國一等獎', en: 'National 1st Prize', count: 3 },
+      { tier: 'second', zh: '全國二等獎', en: 'National 2nd Prize', count: 10 },
+      { tier: 'third', zh: '全國三等獎', en: 'National 3rd Prize', count: 20 },
     ],
     qualifies: { id: 'toi1', awardTiers: ['first', 'second'] },
   },

@@ -1,7 +1,10 @@
 // Ranking a final score against the field: rank, awards, qualification, cutoff.
 import type { Award, ContestDef, ContestResult } from '../types.ts';
+/** Places an award tier reaches down to (cumulative): `count`, or `top` × the field size. */
+export const awardPlaces = (a: Award, n: number) => a.count ?? Math.max(1, Math.round((a.top ?? 0) * n));
+
 export function findAward(awards: Award[] | undefined, rank: number, n: number) {
-  for (const a of awards ?? []) if (rank <= Math.max(1, Math.round(a.top * n))) return a;
+  for (const a of awards ?? []) if (rank <= awardPlaces(a, n)) return a;
   return null;
 }
 
@@ -24,7 +27,7 @@ export function rankContest(
   else if (q?.awardTiers) {
     const tiers = q.awardTiers;
     const last = def.awards.filter((a) => tiers.includes(a.tier)).at(-1)!;
-    advancing = Math.max(1, Math.round(last.top * fieldSize));
+    advancing = awardPlaces(last, fieldSize);
   }
   const qualified =
     q && score > 0 && (q.topK ? rank <= q.topK : !!award && !!q.awardTiers?.includes(award.tier)) ? q.id : null;

@@ -6,6 +6,7 @@ import { PrimaryButton } from '../../components/controls.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { roundLabel } from '../../contest/labels.ts';
 import { cx } from '../../cx.ts';
+import { withRegion } from '../../region.ts';
 import { useI18n } from '../../i18n.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
 import s from './Banner.module.css';
@@ -25,12 +26,13 @@ export function Banner({ game, class: cls }: { game: GameState; class: string })
     );
   }
   const def = CONTESTS[session.contestId];
+  const name = tr(withRegion(def, def.id, game, true));
   const label = roundLabel(def, session.day, L);
   const round = session.staged && session.nDays > 1 ? L(label, `, ${label}`) : '';
   return (
     <section class={cx(cls, s.banner)}>
       <Scene picture={contestScene(session.contestId, { bg: p.backgroundId, mood: p.stress > 70 ? 'worried' : 'calm' })} />
-      <h2>{L(`${tr(def)}${round}開始了`, `The ${tr(def)}${round} begins`)}</h2>
+      <h2>{L(`${name}${round}開始了`, `The ${name}${round} begins`)}</h2>
       <p>{L('先看看週記，這週發生了什麼事。準備好就進場。', 'Look over the journal first, then go in when you are ready.')}</p>
       <PrimaryButton command={{ type: 'enter' }}>{L('進入比賽', 'Enter the contest')}</PrimaryButton>
     </section>

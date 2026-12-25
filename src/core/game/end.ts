@@ -1,6 +1,6 @@
 // The end of the game: the ending is evaluated, then waits for 看結局.
-import { CONTESTS } from '../../data/contests.ts';
 import { evaluateEnding } from '../ending.ts';
+import { contestDef } from '../region.ts';
 import type { GameState } from '../types.ts';
 
 // The game is over. A staged contest whose later rounds fall after the last
@@ -9,7 +9,7 @@ export function endGame(state: GameState) {
   const s = state.roundContest;
   if (s) {
     state.roundContest = null;
-    const def = CONTESTS[s.contestId];
+    const def = contestDef(state, s.contestId);
     state.log.at(-1)?.messages.push({
       zh: `高中生活結束了，${def.zh}剩下的場次你沒有參加。`,
       en: `High school is over: you don't take part in the rest of the ${def.en}.`,

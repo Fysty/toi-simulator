@@ -9,6 +9,7 @@ import { runApcs } from '../contest.ts';
 import { statsSnapshot } from '../history.ts';
 import { clampPlayer, createPlayer } from '../player.ts';
 import { chance, createRng, normal, weightedPick } from '../rng.ts';
+import { rollRegion } from '../region.ts';
 import { SAVE_VERSION } from '../save.ts';
 import { finalPending } from '../selection.ts';
 import { handleContest, playNextRound } from './contests.ts';
@@ -16,15 +17,20 @@ import { endGame } from './end.ts';
 import { isEligible, slotsFor } from './schedule.ts';
 import { announceFinal } from './selection.ts';
 import { sayInto } from './messages.ts';
-import type { BackgroundId, Ctx, GameState, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
+import type { BackgroundId, RegionId, Ctx, GameState, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
 
 const RANDOM_EVENT_CHANCE = 0.35;
 
 // A new game state (plain JSON, see ../game.ts).
-export function newGame({ seed, name, backgroundId }: { seed?: number; name?: string; backgroundId?: BackgroundId } = {}): GameState {
+export function newGame(
+  { seed, name, backgroundId, region }: { seed?: number; name?: string; backgroundId?: BackgroundId; region?: RegionId } = {},
+): GameState {
   const s = (seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const rng = createRng(s);
   const player = createPlayer({ name, backgroundId, rng });
+  // Home region: rolled from the seed unless given (the roll is drawn either
+  // way, so a given region doesn't shift the rest of the game's randomness).
+  const rolled = rollRegion(rng);
   return {
     version: SAVE_VERSION,
     seed: s,
@@ -40,6 +46,7 @@ export function newGame({ seed, name, backgroundId }: { seed?: number; name?: st
     roundContest: null, // a staged (dayGap > 0) contest between rounds; see playNextRound()
     ending: null,
     endingSeen: null, // false: the game is over but the player has not pressed 看結局 yet
+    region: region ?? rolled, // where the player takes the 區賽 (data/regions.ts)
   };
 }
 

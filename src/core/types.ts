@@ -41,6 +41,17 @@ export type ActivityId =
   | 'judge' | 'book' | 'virtual' | 'upsolve' | 'stresstest' | 'project' | 'club' | 'training'
   | 'study' | 'cram' | 'rest' | 'games' | 'sports';
 export type BackgroundId = 'early_coder' | 'gifted_math' | 'ordinary' | 'cram_kid' | 'science_class';
+/** A 區賽 region (data/regions.ts). */
+export type RegionId = 'taipei' | 'newTaipei' | 'taoZhuMiao' | 'zhongTou' | 'kaohsiung' | 'zhangYunJia' | 'tainan' | 'east' | 'gaoPing';
+export interface Region extends Text {
+  id: RegionId;
+  /** 全國賽 places for 資訊科. */
+  quota: number;
+  /** 區賽 contestants including the player, rolled per year. */
+  field: [min: number, max: number];
+  /** How often a new game starts there. */
+  weight: number;
+}
 export type ContestId = 'regional' | 'nhspc' | 'ioicamp' | 'toiPrelim' | 'toi1' | 'toi2' | 'apio' | 'ioi';
 /** state.results also holds the 決選, which is not a contest of its own. */
 export type ResultId = ContestId | 'toiFinal';
@@ -218,11 +229,14 @@ export interface UpcomingEvent {
 }
 
 // ---------- contests: content ----------
+/** 'honorable' (佳作) is no longer awarded; it stays for awards in old saves. */
 export type AwardTier = 'first' | 'second' | 'third' | 'honorable' | 'gold' | 'silver' | 'bronze';
 export interface Award extends Text {
   tier: AwardTier;
-  /** Cumulative fraction of the field. */
-  top: number;
+  /** Cumulative fraction of the field (ranks ≤ round(top × field size), at least 1). */
+  top?: number;
+  /** Cumulative number of places instead of a fraction (ranks ≤ count); wins over `top`. */
+  count?: number;
 }
 
 /** What it takes to generate a day's problems. */
@@ -242,7 +256,11 @@ export interface ContestDef extends ProblemSetDef, Text {
   days?: number;
   dayGap?: number;
   duration: number;
-  field: { size: number; mean: number; sd: number };
+  /**
+   * NPC opponents. entrants: [min, max] contestants including the player,
+   * rolled per contest (size = the roll − 1); without it, `size` NPCs.
+   */
+  field: { size: number; mean: number; sd: number; entrants?: [min: number, max: number] };
   awards: Award[];
   qualifies?: { id: ContestId; topK?: number; awardTiers?: AwardTier[] };
   cohortGrowth?: number;
@@ -727,4 +745,6 @@ export interface GameState {
   ending: Ending | null;
   /** false: the game is over but 看結局 was not pressed yet. */
   endingSeen: boolean | null;
+  /** Home region: where the player takes the 區賽 (data/regions.ts). */
+  region: RegionId;
 }

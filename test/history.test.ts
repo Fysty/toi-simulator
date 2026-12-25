@@ -74,6 +74,7 @@ test('contest detail is kept with its result and linked to its week', () => {
     for (const r of s.results) {
       const entry = s.log.find((e) => e.week === r.week);
       assert.ok(entry, `log entry for ${r.contestId} @ ${r.week}`);
+      if (r.contestId === 'toiFinal') continue; // the 決選: a ranking, no problems
       const def = CONTESTS[r.contestId];
       assert.equal(r.days.length, def.days ?? 1);
       let total = 0;
@@ -159,7 +160,7 @@ test('text export lists every week and every contest', () => {
     for (const e of s.log) assert.ok(text.includes(`[${e.label[lang]}]`), e.label[lang]);
     for (const r of s.results) {
       assert.ok(text.includes(contestTextLines(r, lang)[0]), r.contestId);
-      assert.ok(text.includes(CONTESTS[r.contestId][lang]));
+      if (r.contestId !== 'toiFinal') assert.ok(text.includes(CONTESTS[r.contestId][lang]));
     }
     assert.doesNotMatch(text, /undefined|NaN|\[object Object\]/);
   }

@@ -14,6 +14,7 @@ import {
   startNextRound,
 } from '../contestSession.ts';
 import { contestDetail, statsSnapshot } from '../history.ts';
+import { contestDef, rollField } from '../region.ts';
 import { addQual, clampPlayer, hasQual } from '../player.ts';
 import {
   cohortApio,
@@ -34,7 +35,7 @@ const MISS_SCHOOL_GRADES = 3; // grades lost to a multi-week camp (spread over t
 
 export function handleContest(state: GameState, ev: ContestSlot, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
-  const def = CONTESTS[ev.id];
+  let def = contestDef(state, ev.id);
   if (isLaterRoundSlot(ev) || alreadyRunning(state, def, ctx)) return;
   if (def.skipIf && hasQual(p, def.skipIf, info.year)) {
     ctx.say(`你已經有${CONTESTS[def.skipIf].zh}資格，免考${def.zh}。`, `Already qualified for ${CONTESTS[def.skipIf].en}: you skip the ${def.en}.`, 'muted');
@@ -46,6 +47,7 @@ export function handleContest(state: GameState, ev: ContestSlot, info: WeekInfo,
     }
     return;
   }
+  def = rollField(def, state.rng); // this year's field size (the 區賽, NHSPC)
   const staged = roundGap(def) > 0;
   // TOI 一階 starts this year's selection cohort; 二階 plays against its top 12.
   if (def.id === 'toi1') createCohort(state, def, info.year);
@@ -120,7 +122,7 @@ function afterRound(state: GameState, def: ContestDef, s: Session, info: WeekInf
 export function playNextRound(state: GameState, info: WeekInfo, ctx: Ctx) {
   const s = state.roundContest;
   if (!s) return;
-  const def = CONTESTS[s.contestId];
+  const def = contestDef(state, s.contestId);
   const p = state.player;
   state.roundContest = null;
   ctx.roundContestId = def.id;
@@ -177,7 +179,7 @@ export function finishPendingContest(state: GameState): FinalizedResult | Interi
   const s = state.pendingContest;
   if (!s) throw new Error('No contest in progress');
   if (!s.finished && !s.awaitingRound) throw new Error('Contest is not finished');
-  const def = CONTESTS[s.contestId];
+  const def = contestDef(state, s.contestId);
   const info = weekInfo(s.week!);
   const entry = state.log.find((w) => w.week === s.week);
   const messages = entry ? entry.messages : [];

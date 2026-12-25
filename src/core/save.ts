@@ -7,10 +7,11 @@
 // Add a fixture saved by the old version to test/fixtures/saves/ and a golden
 // case that plays it (test/golden.test.ts).
 import { normalizeSession, normalizeRun, type OldProgress } from './contest/migrate.ts';
+import { regionFromSeed } from './region.ts';
 import { messageOf } from './util.ts';
 import type { GameState, Session } from './types.ts';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 const MIGRATIONS: Record<number, (state: GameState) => void> = {
   // 1 → 2: everything saved before migrations existed. A contest in progress
@@ -28,6 +29,12 @@ const MIGRATIONS: Record<number, (state: GameState) => void> = {
       pc.entered = pc.days?.length > 0 || !!pc.finished || !!pc.awaitingRound || !!pc.run?.events?.length || (pc.run?.t ?? 0) > 0;
     }
     if (state.ending && state.endingSeen === undefined) state.endingSeen = true;
+  },
+  // 2 → 3: home regions (state.region). An old game gets one derived from its
+  // seed, weighted like a new game's roll but without drawing from state.rng,
+  // so the rest of the game replays the same.
+  2(state) {
+    if (!state.region) state.region = regionFromSeed(state.seed);
   },
 };
 

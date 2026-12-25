@@ -10,6 +10,7 @@ import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
 import { moodOf, roomScene, type Mood } from '../../pixel/scenes.ts';
 import { titleOf } from '../../rating.ts';
+import { homeRegion } from '../../region.ts';
 import { shownStats, type StatDelta } from '../../stats.ts';
 import { ui } from '../../store.ts';
 import s from './You.module.css';
@@ -51,6 +52,7 @@ export function You({ game }: { game: GameState }) {
           </>
         ) : <small>{L('還沒考', 'Not taken yet')}</small>}
       </div>
+      <Home game={game} />
       <RatingBox game={game} />
     </section>
   );
@@ -73,6 +75,19 @@ function Skills({ now, delta }: { now: Stats; delta: StatDelta }) {
       <hr />
       <div class={s.skill}><StatRow label={L('手速', 'Speed')} value={now.speed} delta={delta.speed} /></div>
       <div class={s.skill}><StatRow label={L('除錯', 'Debugging')} value={now.debug} delta={delta.debug} /></div>
+    </div>
+  );
+}
+
+/** Where the 區賽 is taken, and how many of that region go on to the 全國賽. */
+function Home({ game }: { game: GameState }) {
+  const { L, tr } = useI18n();
+  const r = homeRegion(game);
+  if (!r) return null;
+  return (
+    <div class={s.home} title={L(`區賽在${r.zh}比，前 ${r.quota} 名晉級全國賽`, `You take the regional in ${r.en}; its top ${r.quota} go to the NHSPC`)}>
+      {L('家鄉', 'Home')} <strong>{tr(r)}</strong>
+      <small>{L(`全國賽名額 ${r.quota}`, `${r.quota} national place${r.quota === 1 ? '' : 's'}`)}</small>
     </div>
   );
 }

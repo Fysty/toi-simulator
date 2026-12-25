@@ -5,6 +5,7 @@ import { CONTESTS } from '../../data/contests.ts';
 import { selectionCut } from '../../data/hooks.ts';
 import { finalizeContest } from '../contestSession.ts';
 import { addQual, clampPlayer } from '../player.ts';
+import { contestDef } from '../region.ts';
 import { computePrelim, computeStage2, decideFinal, type PrelimResult, type Stage2Result } from '../selection.ts';
 import type { ContestDef, Ctx, FinalizedResult, GameState, Session, WeekInfo } from '../types.ts';
 
@@ -52,7 +53,7 @@ export function finalizeWithSelection(
 export function pendingResult(state: GameState) {
   const s = state.pendingContest;
   if (!s?.finished) throw new Error('Contest is not finished');
-  return finalizeWithSelection(state, s, CONTESTS[s.contestId]).r;
+  return finalizeWithSelection(state, s, contestDef(state, s.contestId)).r;
 }
 
 export const fmt1 = (x: number) => (Math.round(x * 10) / 10).toFixed(1);

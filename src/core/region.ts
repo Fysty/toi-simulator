@@ -1,0 +1,62 @@
+// The home region (state.region): where the player takes the 區賽. The region
+// sets the 區賽's size and how many of its contestants go on to NHSPC
+// (data/regions.ts); contestDef() is the contest as this game plays it.
+import { CONTESTS } from '../data/contests.ts';
+import { REGIONS, REGION_BY_ID } from '../data/regions.ts';
+import { randInt, weightedPick } from './rng.ts';
+import type { ContestDef, ContestId, GameState, Region, RegionId, Rng } from './types.ts';
+
+/** Fallback for a state without a valid region. */
+export const DEFAULT_REGION: RegionId = 'newTaipei';
+
+/** A new game's home region, weighted by `weight` (draws one number from rng). */
+export const rollRegion = (rng: Rng): RegionId => weightedPick(rng, REGIONS.map((r) => [r.id, r.weight]));
+
+/**
+ * A region picked from a seed alone, weighted like rollRegion (for saves from
+ * before regions: the same old save always gets the same region, and state.rng
+ * is not touched).
+ */
+export function regionFromSeed(seed: number): RegionId {
+  const total = REGIONS.reduce((a, r) => a + r.weight, 0);
+  // Knuth's multiplicative hash, so that nearby seeds spread over the regions.
+  let x = Math.imul((Number(seed) >>> 0) ^ 0x9e3779b9, 2654435761) >>> 0;
+  x %= total;
+  for (const r of REGIONS) {
+    if (x < r.weight) return r.id;
+    x -= r.weight;
+  }
+  return DEFAULT_REGION;
+}
+
+export const regionOf = (state: Pick<GameState, 'region'>): Region => REGION_BY_ID[state.region] ?? REGION_BY_ID[DEFAULT_REGION];
+
+/**
+ * The contest as this game plays it. For the 區賽: the region's name, its
+ * field ([min, max] entrants including the player) and its quota (top
+ * `quota` → NHSPC). Other contests are the plain CONTESTS entry.
+ */
+export function contestDef(state: Pick<GameState, 'region'>, id: ContestId): ContestDef {
+  const def = CONTESTS[id];
+  if (id !== 'regional') return def;
+  const r = regionOf(state);
+  return {
+    ...def,
+    // 「區域資訊學科能力競賽（區賽）・新北區」, as the UI writes the full name.
+    zh: `${def.zh}・${r.zh}`,
+    en: `${def.en} · ${r.en}`,
+    field: { ...def.field, entrants: r.field },
+    qualifies: { id: 'nhspc', topK: r.quota },
+  };
+}
+
+/**
+ * The def with this year's field size rolled: `field.entrants` is the number
+ * of contestants including the player, so field.size (NPCs) is one less.
+ * Draws one number from rng only when the def has `entrants`.
+ */
+export function rollField(def: ContestDef, rng: Rng): ContestDef {
+  const e = def.field.entrants;
+  if (!e) return def;
+  return { ...def, field: { ...def.field, size: randInt(rng, e[0], e[1]) - 1 } };
+}

@@ -13,6 +13,7 @@ import { GapLine, SelectionBlock } from '../../components/Selection.tsx';
 import { roundLabel } from '../../contest/labels.ts';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
+import { withRegion } from '../../region.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
 import s from './Results.module.css';
 
@@ -67,7 +68,7 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
     ? picture(r.qualified === 'ioi' ? 'national_team' : 'award', p)
     : contestScene(def.id, { bg: p.backgroundId, mood: (r.gap ?? 0) > 0 ? 'wa' : 'calm', left: 0 });
   return (
-    <Page title={<h1>{tr(def)}　{L('成績揭曉', 'Results')}</h1>}>
+    <Page title={<h1>{tr(withRegion(def, def.id, game, true))}　{L('成績揭曉', 'Results')}</h1>}>
       <div class={cx('panel', s.reveal)}>
         <div class={s.podium}>
           <Scene picture={scene} class={s.step3} />

@@ -19,6 +19,9 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 .apcs strong { font-variant-numeric: tabular-nums; }
 .apcs small { color: var(--muted); }
 
+.home { display: flex; align-items: baseline; gap: 8px; margin: 6px 10px 0; font-size: 0.95rem; }
+.home small { color: var(--muted); }
+
 .rating { display: block; width: calc(100% - 20px); margin: 10px 10px 4px; text-align: left; }
 .rating > span { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .rating strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
@@ -30,7 +33,7 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
   .room :global(.scene) { position: relative; top: 50%; transform: translateY(-58%); }
   .you > :global(.stat) { margin: 0 10px; }
   .you > :global(.stat), .skill :global(.stat) { grid-template-columns: 4.4em minmax(0, 1fr) 1.5em 1.5em; gap: 4px; font-size: 0.82rem; line-height: 30px; }
-  .skills, .apcs, .rating { grid-column: 1 / -1; }
+  .skills, .apcs, .home, .rating { grid-column: 1 / -1; }
   .skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
   .skills h2, .skills hr { grid-column: 1 / -1; }
   .skills hr { width: 100%; }

@@ -7,6 +7,7 @@ import { Scene } from '../components/Pixel.tsx';
 import { RatingChart } from '../components/RatingGraph.tsx';
 import { cx } from '../cx.ts';
 import { useI18n } from '../i18n.ts';
+import { withRegion } from '../region.ts';
 import { picture } from '../pixel/scenes.ts';
 import s from './Ending.module.css';
 
@@ -68,7 +69,7 @@ function Results({ game }: { game: GameState }) {
       <tbody>
         {game.results.map((r, i) => (
           <tr key={i}>
-            <td>{tr(contestName(r.contestId))}</td>
+            <td>{tr(withRegion(contestName(r.contestId), r.contestId, game, true))}</td>
             <td>{10 + r.year}</td>
             <td class="num">{r.score}/{r.maxScore}</td>
             <td class="num">{r.rank}/{r.fieldSize}</td>

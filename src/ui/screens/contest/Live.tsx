@@ -10,6 +10,7 @@ import { roundLabel } from '../../contest/labels.ts';
 import { focusedProblem, openProblem } from '../../contest/state.ts';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
+import { withRegion } from '../../region.ts';
 import { contestScene, type ContestMood } from '../../pixel/scenes.ts';
 import { ui } from '../../store.ts';
 import s from './Live.module.css';
@@ -66,7 +67,7 @@ function Header({ game, session }: { game: GameState; session: LiveSession }) {
   return (
     <header class={cx('top', s.top)}>
       <div>
-        <h1>{tr(def)}</h1>
+        <h1>{tr(withRegion(def, def.id, game, true))}</h1>
         <span>{session.nDays > 1 && `${roundLabel(def, session.day, L)} / ${session.nDays}`}{prev && `　${prev}`}</span>
       </div>
       <div class="row"><span>{L('考生', 'Contestant')} <strong>{game.player.name}</strong></span><Toggles /></div>

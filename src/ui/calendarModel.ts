@@ -6,6 +6,7 @@ import { roundGap } from '../core/contestSession.ts';
 import { hasQual } from '../core/player.ts';
 import { SCHEDULE } from '../data/schedule.ts';
 import { CONTESTS } from '../data/contests.ts';
+import { withRegion } from './region.ts';
 import type { ContestDef, ContestId, GameState, Lang, ScheduleEvent, Text } from '../core/types.ts';
 
 /** A stretch of a day; hours are fractional (13.5 = 13:30), day 0 = Monday. */
@@ -163,7 +164,8 @@ export function calendarEvents(state: GameState): CalendarEvent[] {
       const week = state.week + u.inWeeks;
       const def = u.ev.type === 'contest' ? CONTESTS[u.ev.id] : null;
       const skipped = !!def?.skipIf && hasQual(p, def.skipIf, weekInfo(week).year);
-      out.push(makeEvent(u.ev, week, { round: u.round ?? 0, eligible: u.eligible && !skipped, skipped }));
+      const ev = makeEvent(u.ev, week, { round: u.round ?? 0, eligible: u.eligible && !skipped, skipped });
+      out.push({ ...ev, name: withRegion(ev.name, ev.id, state) });
     }
     // upcomingEvents leaves out flavor weeks (過年).
     for (let w = state.week; w < TOTAL_WEEKS; w++) {
