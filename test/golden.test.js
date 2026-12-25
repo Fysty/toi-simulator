@@ -48,11 +48,15 @@ const keyOf = ([mode, persona, bg, seed, scripted, opts]) =>
   (opts?.oldSave ? `:old-${opts.oldSave.shape}@${opts.oldSave.at}` : '') +
   (opts?.reload ? ':reload' : '');
 
+// Raw contest days retain unrounded skills, difficulties and times. Node
+// versions can differ in their last bits. Round only when hashing this replay.
+const engineValue = (_, v) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(12)) : v;
+
 for (const c of CASES) {
   const [mode, persona, bg, seed, scripted, opts] = c;
   const key = keyOf(c);
   test(`golden ${key}`, () => {
-    if (mode === 'engine') return check(key, { runs: hash(engineDays(seed, scripted)) });
+    if (mode === 'engine') return check(key, { runs: hash(engineDays(seed, scripted), engineValue) });
     // Interactive games also hash every contest action, the events it logged and
     // the run right after it (clock, stress, progress incl. insight and topic
     // evidence), so small changes in the contest rules show up even when they
