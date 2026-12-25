@@ -1,0 +1,97 @@
+/* ---------- the overview ---------- */
+/* Fixed columns and button sizes: ticking a subtask must not move anything. */
+.problems { table-layout: fixed; }
+.problems th:nth-child(1) { width: 2em; }
+.problems th:nth-child(3), .problems th:nth-child(4) { width: 5.5em; }
+.problems th:nth-child(5) { width: 3.5em; }
+.problems th:nth-child(6) { width: 38%; }
+.problems .unread td { color: var(--muted); }
+.problems .unread td strong { color: var(--ink); }
+/* The problem the keyboard acts on. */
+.problems .focused > td:first-child { box-shadow: 3px 0 0 var(--contest) inset; }
+.detail, .back { display: none; }
+
+/* ---------- guesses ---------- */
+.beliefs { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: center; margin-top: 2px; }
+.guess { display: inline-flex; align-items: center; white-space: nowrap; color: var(--muted); }
+.guessBar { display: inline-block; flex: none; width: 28px; height: 5px; background: var(--bar); overflow: hidden; margin-right: 3px; }
+.guessBar > i { display: block; height: 100%; background: var(--contest); }
+
+/* ---------- subtasks ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; align-items: center; }
+.chip { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2em; text-align: center; font-size: 0.78rem; padding: 1px 5px; border: 2px solid var(--line); box-shadow: none; font-variant-numeric: tabular-nums; line-height: 1.4; }
+.chip:disabled { opacity: 1; }
+.chip.solved { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+/* Stuck last time, but can be rethought: dashed red, dots = accumulated insight. */
+.chip.failed { color: var(--bad); border-color: var(--bad); border-style: dashed; }
+.chip.picked { background: var(--mark); border-color: #26343b; color: #26343b; }
+.chip.covered { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 22%, transparent); }
+.chip.pending { border-color: var(--contest); box-shadow: 0 0 0 1px var(--contest) inset; }
+.dots { font-style: normal; font-size: 0.7em; letter-spacing: -1px; margin-left: 2px; vertical-align: 0.15em; }
+/* Mouse preview: this one and what it includes; what a click adds and drops. */
+.chip.pointed { outline: 2px solid var(--contest); outline-offset: 0; }
+.chip.included { outline: 2px dashed var(--contest); outline-offset: 0; }
+.chip.adds { background: color-mix(in srgb, var(--mark) 40%, var(--panel)); color: var(--ink); }
+.chip.drops { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mark) 60%, var(--panel)) 0 4px, var(--panel) 4px 8px); color: var(--ink); }
+
+.planLine { min-height: 1.6em; line-height: 1.6; font-variant-numeric: tabular-nums; }
+/* One line always, also with the hover preview; in the table it may run on under the next columns. */
+.name .planLine { margin-top: 2px; white-space: nowrap; }
+.planNext { color: var(--contest); }
+
+/* ---------- actions ---------- */
+/* Flex on an inner div, so the <td> stays a table cell (its border is the row line). */
+.actions { display: flex; flex-wrap: wrap; gap: 4px; }
+/* Room for the key hint on both sides, so it never changes a button's width. */
+.actions button { position: relative; padding-inline: 2.5em; font-size: 0.85rem; }
+.actions button kbd { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); margin: 0; }
+.actions button:global(.primary) { min-width: 11em; padding-block: 6px; }
+
+/* ---------- a problem's page ---------- */
+.head { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--edge); margin-bottom: 8px; }
+.head h2 { font-size: 1.3rem; }
+.score { margin-left: auto; font-size: 1.4rem; }
+.page > p { margin: 6px 0; }
+.page .planLine { margin-top: 10px; }
+.page .actions { margin-top: 4px; }
+.subtasks { max-width: 640px; margin-top: 8px; table-layout: fixed; }
+.subtasks th:nth-child(1) { width: 18%; }
+.subtasks th:nth-child(2) { width: 29%; }
+.subtasks th:nth-child(4) { width: 25%; }
+/* The statement is never readable: just enough to feel like a problem. */
+.paper { padding: 4px 0; max-width: 560px; }
+.paper i { display: block; height: 6px; margin: 6px 0; background: var(--line); }
+.sealed i { background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 10px); }
+
+@media (max-width: 1100px) {
+  .problems th:nth-child(6) { width: 30%; }
+}
+/* Phones: each problem is a card: name, status, score and 詳細資訊; guesses; subtasks; actions. */
+@media (max-width: 800px) {
+  .problems, .problems tbody { display: block; }
+  .problems thead { display: none; }
+  .problems tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; gap: 6px 8px; align-items: center; padding: 12px 0; border-bottom: 2px solid var(--line); }
+  .problems td { border: 0; padding: 0; }
+  .problems .focused > td:first-child { box-shadow: none; }
+  .problems td:nth-child(3) { display: none; }
+  .problems .name { display: contents; }
+  .name > :global(.link) { grid-area: 1 / 2; }
+  .name > .detail { grid-area: 1 / 5; }
+  .name > div { grid-column: 1 / -1; margin: 0; }
+  .problems td:nth-child(1) { grid-area: 1 / 1; }
+  .problems td:nth-child(4) { grid-area: 1 / 3; font-size: 0.8rem; }
+  .problems td:nth-child(5) { grid-area: 1 / 4; font-size: 1.1rem; }
+  .problems .acts { grid-column: 1 / -1; }
+  .detail { display: block; font-size: 0.8rem; padding: 4px 8px; }
+  .chip { min-width: 44px; min-height: 34px; font-size: 0.86rem; }
+  .actions, .page .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .actions button { min-height: 40px; padding-inline: 8px; }
+  .actions :global(.primary) { grid-column: 1 / -1; }
+
+  .page { padding-top: 10px; }
+  .back { display: block; margin-bottom: 8px; }
+  .head { flex-wrap: wrap; }
+  .head h2 { font-size: 1.15rem; margin: 0; }
+  /* What sticks to the top and bottom must not cover what is scrolled to. */
+  .head, .problems tr { scroll-margin: 130px 0 60px; }
+}

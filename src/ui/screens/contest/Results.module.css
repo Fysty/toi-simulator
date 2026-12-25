@@ -1,0 +1,15 @@
+.podium { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 20px; align-items: center; margin-bottom: 12px; }
+.podium :global(.scene) { border: 2px solid var(--edge); }
+.score { font-size: 1.4rem; margin-bottom: 6px; }
+.score strong { font-size: 1.5em; font-variant-numeric: tabular-nums; }
+.interim :global(.gap) { font-size: 1.4rem; }
+
+/* The results come in one by one. */
+:global(.fresh) .reveal .step1 { animation: hold 0.3s; }
+:global(.fresh) .reveal .step2 { animation: hold 0.9s; }
+:global(.fresh) .reveal .step3 { animation: hold 1.6s; }
+@keyframes hold { from, to { visibility: hidden; } }
+
+@media (max-width: 800px) {
+  .podium { grid-template-columns: 1fr; }
+}
