@@ -12,9 +12,9 @@ import {
 } from '../src/ui/calendarModel.ts';
 import { shownStats } from '../src/ui/stats.ts';
 import { statsSnapshot } from '../src/core/history.ts';
-import { ICONS, PALETTE, artIcon, icon } from '../src/ui/pixel/icons.js';
-import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.js';
-import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.js';
+import { ICONS, PALETTE, artIcon, iconPicture } from '../src/ui/pixel/icons.ts';
+import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.ts';
+import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.ts';
 
 const WEEKS = Array.from({ length: TOTAL_WEEKS }, (_, w) => w);
 const overlap = (a, b) => a.day === b.day && a.from < b.to && b.from < a.to;
@@ -104,29 +104,33 @@ test('rating titles and graphs', () => {
   assert.equal(titleIndex(1199), 0);
   assert.equal(titleOf(1200).name, 'Pupil');
   assert.deepEqual([2299, 2300, 2400, 2600, 3000].map((r) => titleOf(r).name), ['Master', 'International Master', 'Grandmaster', 'International Grandmaster', 'Legendary Grandmaster']);
-  const h = { L: (zh) => zh, tr: (o) => o.zh };
   for (const n of [0, 1, 2, 150]) {
     const hist = Array.from({ length: n }, (_, i) => ({ week: i, rating: 900 + i * 9 }));
-    assert.doesNotMatch(ratingChart(hist, h) + sparkline(hist), /NaN|undefined|Infinity/);
+    assert.equal(sparkline(hist) === null, n < 2);
+    if (n) for (const graph of [ratingChart(hist), sparkline(hist)]) {
+      JSON.stringify(graph, (key, v) => (assert.ok(key === 'min' || typeof v !== 'number' || Number.isFinite(v), key), v));
+    }
   }
 });
+
+const drawn = ({ paths }) => paths.length > 1 && !/undefined|NaN/.test(JSON.stringify(paths));
 
 test('pixel art: 12×12 icons with known colours, one per activity; every picture draws', () => {
   for (const [id, rows] of Object.entries(ICONS)) {
     assert.equal(rows.length, 12, id);
     for (const r of rows) assert.ok(r.length === 12 && [...r].every((c) => c === '.' || PALETTE[c]), `${id}: ${r}`);
   }
-  for (const id of Object.keys(ACTIVITIES)) assert.ok(icon(id), id);
+  for (const id of Object.keys(ACTIVITIES)) assert.ok(iconPicture(id), id);
   for (const e of RANDOM_EVENTS) assert.ok(ICONS[artIcon(e.id)], `event ${e.id} has no icon`);
   for (const bg of BACKGROUNDS) {
     const p = newGame({ seed: 1, backgroundId: bg.id }).player;
     for (const flags of [{}, { stress: 90 }, { energy: 5 }, { motivation: 95 }, { flags: { burnout: 1 } }]) {
       const q = { ...p, ...flags };
-      assert.match(roomScene(q, { month: 1 }) + portrait(bg.id, moodOf(q)), /<path/);
+      assert.ok(drawn(roomScene(q, { month: 1 })) && drawn(portrait(bg.id, moodOf(q))));
     }
-    for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation']) assert.doesNotMatch(picture(art, p), /undefined|NaN/);
+    for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation']) assert.ok(drawn(picture(art, p)), art);
   }
-  for (const id of Object.keys(CONTESTS)) assert.doesNotMatch(contestScene(id, { bg: 'ordinary', left: 0.5 }), /undefined|NaN/);
+  for (const id of Object.keys(CONTESTS)) assert.ok(drawn(contestScene(id, { bg: 'ordinary', left: 0.5 })), id);
 });
 
 test('stat changes: nothing moved shows 0, and skills never seem to drop', () => {

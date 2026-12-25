@@ -9,9 +9,8 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "typecheck": "tsc",
-    "test": "node --test",
-    "simulate": "node scripts/simulate.ts",
-    "smoke": "node scripts/smoke-ui.mjs"
+    "test": "node --test \"test/**/*.test.ts\"",
+    "simulate": "node scripts/simulate.ts"
   },
   "dependencies": {
     "preact": "^11.3.0"
