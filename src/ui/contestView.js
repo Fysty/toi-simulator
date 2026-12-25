@@ -329,7 +329,7 @@ function taskNav(s, h) {
     const boxes = v.read ? v.subtasks.map((x) => `<i class="${x.solved ? 'done' : x.failed ? 'failed' : ''}"></i>`).join('') : `<small>${L('未讀', 'unread')}</small>`;
     return `<button class="task ${open === i ? 'open' : ''} ${focusOf(s) === i ? 'focus' : ''}" data-action="c:open:${i}"><b>${esc(v.label)}</b><span class="t-name">${esc(tr(v.name))}</span><span class="t-score">${v.read ? v.score : ''}</span><span class="t-subs">${boxes}</span></button>`;
   }).join('');
-  return `<nav class="tasks"><button class="task over ${open === null ? 'open' : ''}" data-action="c:over"><b>≡</b><span class="t-name">${L('總覽', 'Overview')}</span></button>${items}</nav>`;
+  return `<nav class="tasks"><button class="task over ${open === null ? 'open' : ''}" data-action="c:over"><b>≡</b><span class="t-name">${L('總覽', 'Overview')}</span>${open !== null && h.kbd ? h.kbd('Backspace') : ''}</button>${items}</nav>`;
 }
 
 // The verdict strip right after a submission: 「評測中…」, then the result.
@@ -372,7 +372,7 @@ function keyLine(run, onPage, { L, kbd }) {
   const labels = `${run.problems[0].label}</kbd>–<kbd>${run.problems.at(-1).label}`;
   const items = [
     [kbd('@').replace('@', labels), L('選題', 'pick a problem')],
-    onPage ? [kbd('⌫'), L('回總覽', 'overview')] : [kbd('↵'), L('進入單題', 'open it')],
+    onPage ? [kbd('Backspace'), L('回總覽', 'overview')] : [kbd('↵'), L('進入單題', 'open it')],
     [`${kbd('1')}–${kbd('9')}`, L('選子題', 'tick subtasks')],
     [kbd('W'), L('讀題、寫子題', 'read / write')],
     [kbd('T'), L('對拍', 'stress-test')],

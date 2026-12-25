@@ -85,6 +85,7 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
 .t-subs i.done { background: var(--accent); border-color: var(--accent); }
 .t-subs i.failed { border-color: var(--bad); border-style: dotted; }
 .task.over .t-subs { display: none; }
+.task.over kbd { margin: -2px 0; } /* must not make the row taller */
 .task.focus { box-shadow: 4px 0 0 var(--contest) inset; }
 .task.open { background: var(--mark); color: #26343b; }
 .task.open .t-subs i { border-color: #26343b; }

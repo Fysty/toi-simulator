@@ -222,7 +222,7 @@ function renderHelp() {
       ${row(['A', '…', 'K'], L('選題（用題號）', 'Pick a problem by its label'))}
       ${row(['↑', '↓'], L('上一題 / 下一題', 'Previous / next problem'))}
       ${row(['↵'], L('進入單題頁', 'Open its page'))}
-      ${row(['⌫'], L('回總覽', 'Back to the overview'))}
+      ${row(['Backspace'], L('回總覽', 'Back to the overview'))}
       ${row(['V'], L('切換總覽和單題頁', 'Switch between overview and problem page'))}
       ${row(['1', '…', '9'], L('勾選 / 取消第 N 個子題', 'Tick / untick subtask N'))}
       ${row(['W'], L('讀題；寫選好的子題（或除錯、壓常）', 'Read it; write the ticked subtasks (or debug / optimize)'))}

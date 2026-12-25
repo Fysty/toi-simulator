@@ -533,6 +533,7 @@ if (staged) {
   if (app.innerHTML.includes('class="problems"') || !app.innerHTML.includes('task-page')) fail('v did not open the problem page');
   key('a'); if (!/<h2>A\. /.test(app.innerHTML)) fail('a letter did not switch the open problem');
   key('b'); const e2 = nEvents(); key('Enter'); if (nEvents() !== e2 || !app.innerHTML.includes('task-page')) fail('Enter did something on a problem page');
+  if (!/class="task over [^>]*>.*?<kbd>Backspace<\/kbd><\/button>/.test(app.innerHTML)) fail('no key hint on 總覽');
   key('Backspace'); check('key back');
   if (!app.innerHTML.includes('class="problems"') || focusRow()?.i !== 1) fail('Backspace did not go back to the overview');
   if (!/<p class="key-line/.test(app.innerHTML)) fail('no key line');
