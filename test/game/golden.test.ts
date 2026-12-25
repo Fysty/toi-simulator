@@ -22,7 +22,7 @@ const CASES: Case[] = [
   ...['grinder', 'balanced', 'casual', 'gradesFirst', 'reckless'].map((p, i): Case => ['headless', p, ['ordinary', 'early_coder', 'gifted_math', 'cram_kid', 'science_class'][i], 4100 + i]),
   ['headless', 'grinder', 'science_class', 4200],
   // Interactive: the 4th value is how many scripted actions start each contest
-  // day (the greedy policy plays the rest). 4361 reaches 二階, APIO and the
+  // day (the greedy policy plays the rest). 4326 reaches 二階, APIO and the
   // 決選, then the IOI with zero scripted actions, including reloads.
   ['interactive', 'grinder', 'early_coder', 4300, 14],
   ['interactive', 'balanced', 'science_class', 4301, 6],
@@ -35,7 +35,7 @@ const CASES: Case[] = [
   // and save/load at a day break and between the rounds of a staged camp.
   ['interactive', 'grinder', 'early_coder', 4300, 14, { oldSave: { shape: 'v1', at: 20 } }],
   ['interactive', 'grinder', 'gifted_math', 4307, 4, { oldSave: { shape: 'v1', at: 20 } }],
-  ['interactive', 'grinder', 'gifted_math', 4361, 4, { oldSave: { shape: 'v2', at: 30 } }],
+  ['interactive', 'grinder', 'gifted_math', 4326, 4, { oldSave: { shape: 'v2', at: 30 } }],
   ['interactive', 'grinder', 'gifted_math', 4307, 4, { reload: true }],
   // Real saves written by older versions (test/fixtures/saves/<commit>-…):
   // 61f9a49 is from before reading / subtask sets / retries, e06b001 from

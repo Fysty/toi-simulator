@@ -14,6 +14,7 @@ export const SKILL_SOFTCAP = 40; // larger = slower diminishing returns
 // - diminishing returns: each point is harder than the last
 // - prerequisites: learning far beyond your foundations is slow
 // - motivation and fatigue scale everything (mildly: practice time dominates)
+// - high stress makes practice less effective (stressFactor)
 export function learnGain(p: Player, topicId: TopicId, base: number) {
   const cur = p.skills[topicId];
   const prereq = TOPIC_BY_ID[topicId].prereq;
@@ -22,8 +23,16 @@ export function learnGain(p: Player, topicId: TopicId, base: number) {
   const diminishing = 1 / (1 + cur / SKILL_SOFTCAP);
   const mood = 0.6 + p.motivation / 250;
   const fatigue = fatigueFactor(p.energy);
-  return base * LEARN_RATE * p.talent * diminishing * mood * fatigue * prereqFactor;
+  return base * LEARN_RATE * p.talent * diminishing * mood * fatigue * stressFactor(p.stress) * prereqFactor;
 }
+
+// Stressed practice sticks less (user's notes: stress should matter): full
+// effect up to STRESS_LEARN_FROM, then down linearly to STRESS_LEARN_MIN at 100.
+// Applies to the topics and to speed, debug and impl.
+export const STRESS_LEARN_FROM = 50;
+export const STRESS_LEARN_MIN = 0.5;
+export const stressFactor = (stress: number) =>
+  1 - (1 - STRESS_LEARN_MIN) * Math.max(0, Math.min(1, (stress - STRESS_LEARN_FROM) / (100 - STRESS_LEARN_FROM)));
 
 // Tired study is less efficient: full speed above 30 energy, 70% when empty.
 export const fatigueFactor = (energy: number) => 0.7 + 0.3 * Math.max(0, Math.min(1, energy / 30));
@@ -34,11 +43,12 @@ export function learn(p: Player, topicId: TopicId, base: number) {
   return gain;
 }
 
-// Same diminishing curve for the general skills (speed, debug, impl).
+// Same diminishing curve for the general skills (speed, debug, impl), and the
+// same stress penalty; no motivation or fatigue.
 export const GENERAL_STATS = ['speed', 'debug', 'impl'] as const;
 export type GeneralStat = (typeof GENERAL_STATS)[number];
 export function grow(p: Player, stat: GeneralStat, base: number) {
-  p[stat] += (base * p.talent) / (1 + p[stat] / 40);
+  p[stat] += (base * p.talent * stressFactor(p.stress)) / (1 + p[stat] / 40);
 }
 
 // Weakest topic whose prerequisites are in reasonable shape.

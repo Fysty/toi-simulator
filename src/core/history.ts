@@ -14,11 +14,17 @@ import { BACKGROUND_BY_ID } from '../data/backgrounds.ts';
 import { ACTIVITIES } from './activities.ts';
 import { weekInfo } from './calendar.ts';
 import { contestDef } from './region.ts';
+import { APIO_MEDAL_PLACES } from './selection.ts';
 import { round1 as r1 } from './util.ts';
 import type {
   ActivityId, ContestDef, ContestDetail, ContestId, DailyParts, FinalizedResult, GameState, Lang, Localize, LogEntry,
   Player, ResultEntry, RunEvent, RunEventKind, SelectionSummary, Skills, Stats, Text, Tone, TopicId, TopicWeight, Translate,
 } from './types.ts';
+
+export const apioTeamLine = (rank: number): Text => ({
+  zh: `APIO 臺灣隊內第 ${rank} 名。隊內前 ${APIO_MEDAL_PLACES} 名（含同分）有得牌資格，所有人的分數都計入決選。`,
+  en: `You ranked ${rank} in Taiwan. The top ${APIO_MEDAL_PLACES} including ties are eligible for medals. All scores count toward selection.`,
+});
 
 // ---------- recording ----------
 

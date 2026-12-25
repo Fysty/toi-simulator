@@ -6,6 +6,10 @@ import { parentNag } from '../core/parents.ts';
 import type { RandomEvent } from '../core/types.ts';
 import { BLOG_EVENTS } from './blogEvents.ts';
 
+/** The 大學演算法培訓班 invite needs 實作 ≥ TRAINING_IMPL or a rating ≥ TRAINING_RATING (and motivation ≥ 70). */
+export const TRAINING_IMPL = 25;
+export const TRAINING_RATING = 1500;
+
 // Random weekly events. At most one fires per week (see game.ts).
 // when(state, info) → eligible?   apply(player, ctx)
 export const RANDOM_EVENTS: RandomEvent[] = [
@@ -96,7 +100,8 @@ export const RANDOM_EVENTS: RandomEvent[] = [
   {
     id: 'training_invite',
     weight: 3,
-    when: (s) => !s.player.flags.trainingClass && s.player.motivation >= 70 && s.player.impl >= 25,
+    // Either solid 實作 or an online rating of 1500 gets you in.
+    when: (s) => !s.player.flags.trainingClass && s.player.motivation >= 70 && (s.player.impl >= TRAINING_IMPL || (s.player.rating ?? 0) >= TRAINING_RATING),
     apply(p, c) {
       p.flags.trainingClass = true;
       c.say('你錄取了大學資工系辦的演算法培訓班！（解鎖新活動）', 'You got into a university algorithms program! (new activity unlocked)', 'good');
@@ -113,7 +118,7 @@ export const RANDOM_EVENTS: RandomEvent[] = [
       p.flags.teacherPush = true;
       p.motivation += 10;
       p.stress += 3;
-      grow(p, 'impl', 0.5);
+      grow(p, 'impl', 1);
       c.say(
         '資訊老師把你叫到辦公室：「我幫你報名區賽了，去試試看。」你根本還沒準備好。',
         'Your CS teacher calls you into the office: "I signed you up for the regional contest. Give it a try." You are nowhere near ready.',

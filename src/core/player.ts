@@ -1,10 +1,10 @@
 import { TOPIC_IDS } from '../data/topics.ts';
 import { BACKGROUND_BY_ID } from '../data/backgrounds.ts';
 import { normal } from './rng.ts';
-import { clamp } from './util.ts';
+import { clamp, SKILL_MAX } from './util.ts';
 import { initialFavour } from './parents.ts';
 import type { BackgroundId, Look, ParentType, Player, Rng, Skills, TopicId } from './types.ts';
-export { clamp }; // re-exported: many modules import clamp from player.ts
+export { clamp, SKILL_MAX }; // re-exported: many modules import clamp from player.ts
 
 // Hidden talent: a learning-speed multiplier. Log-normal, so most students sit
 // near the median and true prodigies are rare. With these values roughly
@@ -67,15 +67,21 @@ export function createPlayer({ name = '小明', backgroundId = 'ordinary', look,
   return p;
 }
 
+/** Clamp the topics, speed, debug and impl of a player, an NPC or a snapshot to 0–SKILL_MAX (in place). */
+export function clampSkills<T extends Pick<Player, 'skills' | 'speed' | 'debug' | 'impl'>>(e: T) {
+  e.speed = clamp(e.speed, 0, SKILL_MAX);
+  e.debug = clamp(e.debug, 0, SKILL_MAX);
+  e.impl = clamp(e.impl, 0, SKILL_MAX);
+  for (const id of TOPIC_IDS) if (typeof e.skills[id] === 'number') e.skills[id] = clamp(e.skills[id], 0, SKILL_MAX);
+  return e;
+}
+
 export function clampPlayer(p: Player) {
   p.energy = clamp(p.energy, 0, 100);
   p.stress = clamp(p.stress, 0, 100);
   p.motivation = clamp(p.motivation, 0, 100);
   p.grades = clamp(p.grades, 0, 100);
-  p.speed = clamp(p.speed, 0, 120);
-  p.debug = clamp(p.debug, 0, 120);
-  p.impl = clamp(p.impl, 0, 120);
-  for (const id of TOPIC_IDS) p.skills[id] = clamp(p.skills[id], 0, 120);
+  clampSkills(p);
   if (p.favour) {
     p.favour.teacher = clamp(p.favour.teacher, 0, 100);
     p.favour.parents = clamp(p.favour.parents, 0, 100);

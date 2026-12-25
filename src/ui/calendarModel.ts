@@ -43,8 +43,8 @@ export interface CalendarEvent {
   skipped?: boolean;
   round?: number;
 }
-/** A week to draw; with a granted 公假 a school week has more slots. */
-type SeededWeek = Pick<GameState, 'week' | 'seed'> & Partial<Pick<GameState, 'leave'>>;
+/** A week to draw; a granted 公假 or 重補修 (player.flags.makeUpWeeks) changes its slots. */
+type SeededWeek = Pick<GameState, 'week' | 'seed'> & Partial<Pick<GameState, 'leave' | 'player'>>;
 
 const DAY_MS = 864e5;
 const WEEK0 = Date.UTC(2026, 7, 3); // Monday of game week 0

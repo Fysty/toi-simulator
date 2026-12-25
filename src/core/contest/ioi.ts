@@ -3,7 +3,7 @@ import { TOPIC_IDS } from '../../data/topics.ts';
 import { shuffle, weightedPick } from '../rng.ts';
 import type { ContestDef, Rng } from '../types.ts';
 import { internationalProblem } from './internationalProblem.ts';
-import { makeNpc } from './model.ts';
+import { makeNpc, NPC_GENERAL } from './model.ts';
 
 export interface IoiEdition {
   level: 'friendly' | 'regular' | 'hard' | 'severe';
@@ -19,7 +19,9 @@ export function makeIoiNpc(rng: Rng, field: ContestDef['field']) {
   if (average >= 50) return npc;
   const gap = 1.35 * (50 - average);
   for (const id of TOPIC_IDS) npc.skills[id] = Math.max(0, npc.skills[id] - gap);
-  for (const stat of ['speed', 'impl', 'debug'] as const) npc[stat] = Math.max(0, npc[stat] - 0.9 * gap);
+  // Fundamentals drop by the field's general share of the gap, as they were drawn.
+  const share = field.general ?? NPC_GENERAL;
+  for (const stat of ['speed', 'impl', 'debug'] as const) npc[stat] = Math.max(0, npc[stat] - share * gap);
   return npc;
 }
 
@@ -82,13 +84,16 @@ export function drawIoiCards(rng: Rng, previous: string[] = []) {
 }
 
 export function ioiProblem(c: IoiCard, index: number, day: number) {
-  const intricate = c.format !== 'ordinary' || c.minutes >= 140;
+  // Scale the full implementation before pricing partial solutions. Keep
+  // the six-minute floor for small cases and the same costs for all entrants.
+  const minutes = c.minutes * 1.25;
+  const intricate = c.format !== 'ordinary' || minutes >= 140;
   const card = { ...c, outputOnly: c.format === 'output', smallLimit: c.family === 'weighted' ? 8 : undefined };
   return internationalProblem(card, IOI_PLANS[c.plan], day, index, intricate, (_, j) => {
     const req = c.requirements[j];
     // The cost is for one implementation, including any groups it covers.
     // A small standalone case can still be cheap on a long problem.
-    const writeMinutes = Math.round(6 + (c.minutes - 6) * (req / c.difficulty) ** 2.9);
+    const writeMinutes = Math.round(6 + (minutes - 6) * (req / c.difficulty) ** 2.9);
     return {
       req, writeMinutes,
       complexity: req <= 30 ? 'simple' : req <= 55 ? 'normal' : intricate || req >= 85 ? 'intricate' : 'tricky',

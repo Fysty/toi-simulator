@@ -11,6 +11,8 @@ import { CONTESTS } from '../../src/data/contests.ts';
 import { SCHEDULE } from '../../src/data/schedule.ts';
 import {
   WEIGHTS,
+  APIO_MEDAL_PLACES,
+  apioStanding,
   prelimScore,
   stage2Score,
   finalScore,
@@ -193,6 +195,39 @@ test('no APIO result: the 決選 still happens, with 第二階段 = 80/20', () =
   assert.equal(hasQual(s.player, 'ioi', 0), f.rank <= 4);
 });
 
+test('APIO medal eligibility includes ties for sixth and excludes the next score', () => {
+  assert.equal(APIO_MEDAL_PLACES, 6);
+  const teammates = [240, 215, 205, 203, 200, 190, 190, 141, 120, 97, 91];
+  assert.deepEqual(apioStanding(190, teammates), { rank: 6, eligible: true });
+  assert.deepEqual(apioStanding(189, teammates), { rank: 8, eligible: false });
+});
+
+test('APIO outside the team cut keeps the raw score for selection but gets no medal', () => {
+  const s = playTo(campGame(advancingSeed()), APIO);
+  advanceWeek(s, autoPlan(s), { interactiveContests: true });
+  autoPlayPendingContest(s);
+  const exam = s.pendingContest!;
+  // A clear international first with a low score, behind the camp cohort.
+  exam.npcTotals.fill(0);
+  exam.days[0].run.score = 30;
+  const before = structuredClone(s.selection);
+  const rng = { ...s.rng };
+  const preview = pendingResult(s);
+  assert.equal(preview.rank, 1);
+  assert.ok(preview.apioTeamRank! > APIO_MEDAL_PLACES);
+  assert.equal(preview.award, null);
+  assert.deepEqual(pendingResult(s), preview);
+  assert.deepEqual(s.selection, before);
+  assert.deepEqual(s.rng, rng);
+  const result = finishPendingContest(s) as FinalizedResult;
+  assert.equal(result.apioTeamRank, preview.apioTeamRank);
+  assert.equal(result.award, null);
+  assert.ok(!s.player.awards.some(a => a.contestId === 'apio'));
+  assert.equal(s.selection!.player.apio, 30);
+  const final = s.results.find(r => r.contestId === 'toiFinal')!.selection as FinalSummary;
+  assert.equal(final.rows.find(r => r.you)!.apioPct, 10);
+});
+
 test('save / load mid-cohort and replays: identical, deterministic', () => {
   const seed = advancingSeed();
   const a = playTo(campGame(seed), APIO + 2);
@@ -217,15 +252,17 @@ test('interactive camps: the result screen preview matches the applied result', 
       const rngBefore = { ...s.rng };
       const copy = JSON.parse(JSON.stringify(s));
       const r = finishPendingContest(s) as FinalizedResult;
-      if (finished && ['toi1', 'toi2'].includes(r.contestId)) {
+      if (finished && ['toi1', 'toi2', 'apio'].includes(r.contestId)) {
         const preview = pendingResult(copy);
         assert.deepEqual(copy.rng, rngBefore, 'preview draws no randomness');
         assert.deepEqual(preview.selection, r.selection);
+        assert.deepEqual(preview.award, r.award);
+        assert.equal(preview.apioTeamRank, r.apioTeamRank);
         checked++;
       }
     }
   }
-  assert.equal(checked, 2);
+  assert.equal(checked, 3);
   assert.ok(s.results.some((r) => r.contestId === 'toiFinal'));
 });
 

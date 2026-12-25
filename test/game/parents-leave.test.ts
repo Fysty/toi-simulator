@@ -246,7 +246,7 @@ test('the grinder asks for 公假 before contests', () => {
 });
 
 test('save migration 4 → 5: parents from the seed, 好感, no request; no rng', () => {
-  assert.equal(SAVE_VERSION, 5);
+  assert.ok(SAVE_VERSION >= 5);
   const s = newGame({ seed: 21, backgroundId: 'cram_kid' });
   const plan = makeAutoPlanner('balanced');
   for (let i = 0; i < 12 && !s.pendingContest; i++) advanceWeek(s, plan(s));

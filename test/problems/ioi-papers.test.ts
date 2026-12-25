@@ -28,7 +28,7 @@ test('72 IOI cards have bilingual limits, independent skill thresholds and legal
     assert.equal(groups.reduce((a, g) => a + g.points, 0), 100, p.name.zh);
     assert.deepEqual(groups.map(g => g.req), c.requirements);
     assert.equal(groups.at(-1)!.req, p.difficulty);
-    assert.equal(groups.at(-1)!.writeMinutes, c.minutes);
+    assert.equal(groups.at(-1)!.writeMinutes, Math.round(c.minutes * 1.25));
     assert.deepEqual(groups.at(-1)!.covers, groups.slice(1).map((_, j) => j));
     for (const lang of ['zh', 'en'] as const) {
       assert.ok(p.limits?.[lang] && p.name[lang] && groups.every(g => g.rule?.[lang]));
@@ -129,8 +129,8 @@ test('only the easiest full solution can change, even when it is on day two', ()
       const prior = p.subtasks.at(-2)!;
       assert.equal(p.difficulty, full.req);
       assert.ok(full.req >= 60 && full.req > prior.req && full.req < original.difficulty);
-      assert.equal(full.writeMinutes, Math.round(cards[i].minutes * 0.78));
-    assert.ok(full.writeMinutes > prior.writeMinutes!);
+      assert.equal(full.writeMinutes, Math.round(original.subtasks.at(-1)!.writeMinutes! * 0.78));
+      assert.ok(full.writeMinutes > prior.writeMinutes!);
       assert.deepEqual(full, { ...original.subtasks.at(-1), req: full.req, writeMinutes: full.writeMinutes });
     }
   }
@@ -153,7 +153,8 @@ test('only the lower end of the IOI field changes, without extra draws', () => {
     adjusted++;
     const gap = 1.35 * (50 - average);
     for (const id of TOPIC_IDS) assert.equal(b.skills[id], Math.max(0, a.skills[id] - gap));
-    for (const k of ['speed', 'impl', 'debug'] as const) assert.equal(b[k], Math.max(0, a[k] - 0.9 * gap));
+    const share = field.general ?? 0.9;
+    for (const k of ['speed', 'impl', 'debug'] as const) assert.equal(b[k], Math.max(0, a[k] - share * gap));
     assert.equal(b.stress, a.stress);
   }
   assert.ok(adjusted > 150 && adjusted < 280);

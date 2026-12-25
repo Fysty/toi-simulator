@@ -16,6 +16,9 @@
 //             + k × dayGap); ranking, awards and qualification happen after the
 //             last round.
 // field:      simulated NPC opponents { size, mean, sd } on the skill scale;
+//             optional general: their speed / debug / impl as a share of their
+//             level (default 0.9, NPC_GENERAL in core/contest/model.ts; 1 at the
+//             TOI camps, APIO and IOI, where everyone has years of contest craft);
 //             optional entrants: [min, max] contestants INCLUDING the player,
 //             rolled per contest (then size = roll − 1 NPCs)
 // difficulty: [easiest, hardest] problem difficulty
@@ -87,7 +90,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     subtasks: [2, 4],
     // 47 ± 1 contestants including the player: the 區賽 winners of every
     // region (115學年度 資訊科: 47 places, see data/regions.ts).
-    field: { size: 46, mean: 51, sd: 12, entrants: [46, 48] },
+    field: { size: 46, mean: 51, sd: 15, entrants: [46, 48] },
     // Fixed counts (user's notes): 一等 3, 二等 7, 三等 10; no 佳作.
     awards: [
       { tier: 'first', zh: '全國一等獎', en: 'National 1st Prize', count: 3 },
@@ -154,7 +157,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     // ~30 campers incl. the player (要點 五(1): 28–30). These NPCs are the
     // year's selection cohort (see core/selection.ts): ranked on the 複選
     // (mocks 80% + 平時 20%), the top 12 go on to 二階.
-    field: { size: 29, mean: 63, sd: 8 },
+    field: { size: 29, mean: 56, sd: 8, general: 1 },
     awards: [],
     qualifies: { id: 'toi2', topK: 12 },
   },
@@ -178,8 +181,8 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     // training, and the team is picked in the 決選 after APIO (第二階段 =
     // mocks 75% + 平時 15% + APIO 10%; 決選 = 複選 40% + 第二階段 60%, top 4).
     // `field` and `qualifies` are the fallback for old saves without a cohort.
-    cohortGrowth: 4,
-    field: { size: 11, mean: 70, sd: 6 },
+    cohortGrowth: 6,
+    field: { size: 11, mean: 70, sd: 6, general: 1 },
     awards: [],
     qualifies: { id: 'ioi', topK: 4 },
   },
@@ -193,7 +196,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     duration: 300,
     difficulty: [50, 95],
     subtasks: [3, 6],
-    field: { size: 300, mean: 55, sd: 14 },
+    field: { size: 300, mean: 55, sd: 14, general: 1 },
     awards: [
       { tier: 'gold', zh: 'APIO 金牌', en: 'APIO Gold', top: 1 / 12 },
       { tier: 'silver', zh: 'APIO 銀牌', en: 'APIO Silver', top: 0.25 },
@@ -208,9 +211,16 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     days: 2,
     problemsPerDay: 3,
     duration: 300,
-    difficulty: [55, 100],
+    // Only for generated papers (the fallback): the IOI draws from its bank,
+    // whose hardest subtasks go up to req 100. Capped at 95 because skills cap
+    // at 100 (solveChance = sigmoid((eff − req) / 5)).
+    difficulty: [55, 95],
     subtasks: [3, 6],
-    field: { size: 340, mean: 62, sd: 15 },
+    // A wide field (makeIoiNpc spreads out the weaker entrants); general 1:
+    // the opponents' speed / debugging / 實作 match their topic level, so the
+    // player's fundamentals alone don't win gold (DESIGN.md §3.3: gold in
+    // 5–15% of IOI entries).
+    field: { size: 340, mean: 62, sd: 15, general: 1 },
     awards: [
       { tier: 'gold', zh: 'IOI 金牌', en: 'IOI Gold Medal', top: 1 / 12 },
       { tier: 'silver', zh: 'IOI 銀牌', en: 'IOI Silver Medal', top: 0.25 },

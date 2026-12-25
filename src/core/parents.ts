@@ -18,7 +18,8 @@
 //   exam < 60          teacher −6, parents −8 × upset (hands-off 0)
 //   社課, per slot      teacher +1
 //   grades < 50        teacher −1 a week (falling behind in class)
-//   award / 晉級        teacher +4 each, parents +3 each
+//   award / 晉級        teacher +6 each, parents +3 each
+//   rating milestone   teacher +3 (1400 / 1700 / 2000, once each; activities.ts)
 //   national team      teacher +10, parents +10
 //   公假 granted        teacher −3, parents −1; denied: teacher −6, parents −3
 import { pick, weightedPick } from './rng.ts';
@@ -94,7 +95,7 @@ export function favourAfterExam(p: Player, score: number) {
 /** After a contest result: each award and each 晉級 (the same for every type). */
 export function favourAfterContest(p: Player, award: boolean, qualified: boolean) {
   const n = Number(award) + Number(qualified);
-  if (n) addFavour(p, 4 * n, 3 * n);
+  if (n) addFavour(p, 6 * n, 3 * n);
 }
 
 export const favourForNationalTeam = (p: Player) => addFavour(p, 10, 10);

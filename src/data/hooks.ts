@@ -118,7 +118,7 @@ function ioicampLearning(state: GameState, r: FinalizedResult, def: ContestDef, 
   learn(p, ctx.focus, 2);
   grow(p, 'debug', 0.8);
   grow(p, 'speed', 0.6);
-  grow(p, 'impl', 0.3);
+  grow(p, 'impl', 0.6);
   p.motivation += 6;
   const [a, b] = lectures.map((id) => TOPIC_BY_ID[id]);
   ctx.say(

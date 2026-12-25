@@ -7,7 +7,10 @@ import { finalizeContest } from '../contestSession.ts';
 import { favourForNationalTeam } from '../parents.ts';
 import { addQual, clampPlayer } from '../player.ts';
 import { sessionDef } from '../region.ts';
-import { computePrelim, computeStage2, decideFinal, type PrelimResult, type Stage2Result } from '../selection.ts';
+import {
+  computeApio, computePrelim, computeStage2, decideFinal, finalPending,
+  type ApioResult, type PrelimResult, type Stage2Result,
+} from '../selection.ts';
 import type { ContestDef, Ctx, FinalizedResult, GameState, Session, WeekInfo } from '../types.ts';
 
 // ---------- TOI selection (複選 / 第二階段 / 決選), see selection.ts ----------
@@ -15,14 +18,22 @@ import type { ContestDef, Ctx, FinalizedResult, GameState, Session, WeekInfo } f
  * Finalize a finished session, with the selection scores of a cohort camp
  * (一階: 複選 rank and the top-12 cut; 二階: the 第二階段 parts so far, the
  * team waits for the 決選). Pure: the result screen previews it.
- * prelim / stage2: the selection computation behind r, for the cohort camps.
+ * APIO medal eligibility also depends on the cohort. Return the simulated
+ * scores so finishSession can commit the same draw after the preview.
  */
 export function finalizeWithSelection(
   state: GameState,
   s: Session,
   def: ContestDef,
-): { r: FinalizedResult; prelim?: PrelimResult; stage2?: Stage2Result } {
+  year = s.year,
+): { r: FinalizedResult; prelim?: PrelimResult; stage2?: Stage2Result; apio?: ApioResult } {
   const r = finalizeContest(s, def);
+  if (def.id === 'apio' && finalPending(state, year)) {
+    const apio = computeApio(state.selection!, s, r.score, state.rng, CONTESTS.toi2.cohortGrowth);
+    r.apioTeamRank = apio.rank;
+    if (!apio.eligible) r.award = null;
+    return { r, apio };
+  }
   const stage = s.cohort?.stage;
   if (stage === 'toi1') {
     const res = computePrelim(state, s, state.player, def);

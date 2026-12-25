@@ -111,7 +111,8 @@ export const ENDINGS: (Ending & { test: (p: Player) => boolean })[] = [
   },
   {
     id: 'credit_trouble',
-    test: (p) => !!p.flags.scienceClass && (p.flags.creditsFailed ?? 0) >= 3,
+    // Any student: failed finals (game/week.ts) and, in 科學班, the humanities credits event.
+    test: (p) => (p.flags.creditsFailed ?? 0) >= 3,
     zh: '暑修常客',
     en: 'Summer School Regular',
     desc: {

@@ -78,6 +78,8 @@ export interface Flags {
   projectProgress?: number;
   projectWarnings?: number;
   creditsFailed?: number;
+  /** Vacation weeks left of 重補修 (make-up classes after a failed final): 3 slots instead of 6. */
+  makeUpWeeks?: number;
   qualExam?: 'exempt' | 'pass' | 'fail';
   campCount?: number;
   campFriends?: boolean;
@@ -92,6 +94,8 @@ export interface Flags {
   teacherPush?: boolean;
   regionalTip?: boolean;
   regionalPracticeYear?: number;
+  /** The highest online rating milestone (RATING_MILESTONES) the CS teacher has noticed. */
+  ratingNoticed?: number;
 }
 
 export interface Apcs {
@@ -220,6 +224,8 @@ export interface Ctx {
   state: GameState;
   /** Leave contests to the player instead of auto-playing them. */
   interactive?: boolean;
+  /** Earlier successful slots in this week, excluding failed attempts. */
+  completed?: readonly ActivityId[];
   /** What was actually played this week. */
   plan?: ActivityId[];
   /** The staged contest whose later round is this week. */
@@ -260,6 +266,8 @@ export interface CustomSlot extends ScheduleBase, Text {
 export interface SimpleSlot extends ScheduleBase, Text {
   type: 'exam' | 'apcs' | 'gsat' | 'flavor' | 'selection';
   id?: string;
+  /** A semester's final exam: failing it loses a credit (game/week.ts). */
+  final?: boolean;
 }
 export type ScheduleEvent = ContestSlot | CustomSlot | SimpleSlot;
 
@@ -313,7 +321,7 @@ export interface ContestDef extends ProblemSetDef, Text {
    * NPC opponents. entrants: [min, max] contestants including the player,
    * rolled per contest (size = the roll − 1); without it, `size` NPCs.
    */
-  field: { size: number; mean: number; sd: number; entrants?: [min: number, max: number] };
+  field: { size: number; mean: number; sd: number; general?: number; entrants?: [min: number, max: number] };
   awards: Award[];
   qualifies?: { id: ContestId; topK?: number; awardTiers?: AwardTier[] };
   cohortGrowth?: number;
@@ -643,6 +651,8 @@ export interface ContestResult {
   qualified: ContestId | null;
 }
 export interface FinalizedResult extends ContestResult {
+  /** Rank within this year's APIO delegation, including ties. */
+  apioTeamRank?: number;
   days: { problems: CompactProblem[]; run: RunSummary }[];
   review: Review | null;
   dayEvent: (Text & { id: string }) | null;
@@ -676,6 +686,7 @@ export interface ContestDetail {
   weeks?: number[];
 }
 export interface ResultEntry extends Partial<ContestDetail> {
+  apioTeamRank?: number;
   week: number;
   year: number;
   contestId: ResultId;

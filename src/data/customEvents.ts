@@ -33,7 +33,7 @@ export function nationalTraining(stage: number) {
     learn(p, ctx.focus, 4);
     grow(p, 'speed', 1.2);
     grow(p, 'debug', 1.2);
-    grow(p, 'impl', 0.5);
+    grow(p, 'impl', 1);
     p.energy -= 10;
     const { zh, en } = NATIONAL_TRAINING[stage];
     if (stage === NATIONAL_TRAINING.length - 1) {

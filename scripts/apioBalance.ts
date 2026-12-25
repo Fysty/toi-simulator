@@ -6,7 +6,7 @@ import { awardPlaces, rankContest } from '../src/core/contest/ranking.ts';
 import { autoFinish, currentScore, startContest } from '../src/core/contestSession.ts';
 import { newGame } from '../src/core/game.ts';
 import { createRng } from '../src/core/rng.ts';
-import { cohortApio, decideFinal, finalTable } from '../src/core/selection.ts';
+import { commitApio, computeApio, decideFinal, finalTable } from '../src/core/selection.ts';
 import { CONTESTS } from '../src/data/contests.ts';
 import { playCamps, profiles } from './campTrial.ts';
 import { args, distribution, n } from './contestBalance.ts';
@@ -32,12 +32,13 @@ function year(seed: number) {
     s.entity = playerEntity(game.player);
     s.run!.me = { ...s.entity, form: s.run!.me.form, stress: s.run!.me.stress };
     const score = currentScore(autoFinish(s, rng));
-    const award = rankContest(def, score, field).award?.tier ?? null;
-    cohortApio(game, s, score, rng, CONTESTS.toi2.cohortGrowth);
+    const resultApio = computeApio(cohort, s, score, rng, CONTESTS.toi2.cohortGrowth);
+    commitApio(cohort, resultApio, rng);
+    const award = resultApio.eligible ? rankContest(def, score, field).award?.tier ?? null : null;
     const result = decideFinal(game);
     const scores = cohort.advanced!.map(id => id === 'you' ? score : cohort.npcs[id].apio!);
     return [{
-      profile, score, award, points: s.days[0].run.perProblem, scores,
+      profile, score, award, teamRank: resultApio.rank, points: s.days[0].run.perProblem, scores,
       before: estimate.me.rank, after: result.rank, inside: result.inside,
       fourthOut: !cohort.team!.includes(estimate.ranked[result.topK - 1].id),
       fifthIn: cohort.team!.includes(estimate.ranked[result.topK].id),
