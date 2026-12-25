@@ -105,7 +105,9 @@ test('一階: 複選 = 80/20 on a 30-camper cohort, top 12 go on; 二階 plays e
   assert.equal(r1.fieldSize, CONTESTS.toi1.field.size + 1);
   const x = r1.selection;
   assert.equal(x.stage, 'prelim');
-  near(x.score, 0.8 * x.mockPct + 0.2 * x.daily, 0.06);
+  // Displayed percentages and scores are rounded independently to tenths.
+  near(sel.player.prelim, 0.8 * sel.player.mock1 + 0.2 * sel.player.daily1, 0.006);
+  near(x.score, sel.player.prelim, 0.051);
   near(x.mockPct, (100 * (x.mocks[0] + x.mocks[1])) / x.mockMax);
   // Every camper's 複選 and the 12th place cutoff.
   const all = [sel.player, ...sel.npcs].map((c) => c.prelim).sort((a, b) => b - a);

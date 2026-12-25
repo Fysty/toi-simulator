@@ -45,7 +45,13 @@ export const trueView = (pr) => ({ topics: problemTopics(pr), shift: 0 });
 // Insight and fresh eyes from earlier failed tries add to effective skill.
 export function subCost(run, pr, st, view, j) {
   const sub = pr.subtasks[j];
-  const req = sub.req + view.shift;
+  // Apply only the strongest prior solution. Unlike retry insight this is
+  // a reduction in difficulty, also reflected in the estimated writing time.
+  let insight = 0;
+  for (const link of sub.dependencies ?? []) {
+    if (st.implemented?.[link.from]) insight = Math.max(insight, link.insight);
+  }
+  const req = sub.req + view.shift - insight;
   const bonus = retryBonus(st, j, run.t);
   const eff = effectiveSkill(run.me, { topics: view.topics }, sub) + bonus;
   return { p: solveChance(eff, req), minutes: solveMinutes(run.me, { ...sub, req }, eff), bonus };

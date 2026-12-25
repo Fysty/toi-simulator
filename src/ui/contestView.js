@@ -189,6 +189,18 @@ function beliefLine(v, { L, tr, esc }) {
   return `<div class="small beliefs"><span class="muted">${L('你的猜測', 'Your guess')}：</span>${body}</div>`;
 }
 
+// A covered score alone doesn't supply a solution for reuse.
+function reuseHint(v, j, L) {
+  const target = v.subtasks[j];
+  if (target.solved || v.hacked) return '';
+  return target.sources.map((from) => {
+    const source = v.subtasks[from];
+    if (source.implemented) return `<strong class="good">${L(`可沿用子題 ${from + 1} 的解法`, `Using solution ${from + 1}`)}</strong>`;
+    if (source.solved) return '';
+    return L(`先寫出子題 ${from + 1} 可降低難度`, `Solve subtask ${from + 1} directly to make this easier`);
+  }).filter(Boolean).join(' · ');
+}
+
 // Everything shown about one problem: shared by the overview row and the problem page.
 function problemParts(s, i, h) {
   const { L, esc } = h;
@@ -288,7 +300,11 @@ function liveRow(s, i, h) {
   return `<tr${cls ? ` class="${cls}"` : ''} data-problem="${i}">
     <td><strong>${esc(v.label)}</strong></td>
     <td class="pcell">${nameButton(i, v, h)}${beliefLine(v, h)}
-      <div class="subs">${chipList.join('')}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div>${planLine}</td>
+      <div class="subs">${chipList.join('')}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div>${planLine}
+      ${v.subtasks.map((_, j) => {
+        const hint = reuseHint(v, j, L);
+        return hint ? `<div class="small muted">${subLabel(j, L)} · ${hint}</div>` : '';
+      }).join('')}</td>
     <td class="num">${est}</td>
     <td class="${scls}"${v.stuck ? ` title="${esc(L('目前的子題都卡住了，但還能換個角度再想', 'Every open subtask is stuck for now, but you can still rethink them'))}"` : ''}>${status}</td>
     <td class="num"><strong>${v.score}</strong></td>
@@ -307,16 +323,21 @@ function problemPage(s, i, h) {
   }
   const rows = v.subtasks.map((x, j) => {
     const also = (x.covers ?? []).filter((k) => k !== j).map((k) => k + 1);
-    const note = x.solved ? L('已通過', 'solved')
+    const hint = reuseHint(v, j, L);
+    const estimate = !x.solved && !v.hacked && v.status === 'idle' ? perceivedAttempt(s, i, [j]) : null;
+    const note = x.implemented ? L('已寫出', 'implemented')
+      : x.solved ? L('已通過', 'solved')
       : v.pending?.includes(j) ? L('待修正', 'needs a fix')
       : sel.includes(j) ? L('準備寫', 'picked')
       : cover.has(j) ? L('會一起通過', 'covered')
       : x.failed ? L('卡住，可再想', 'can rethink') : '';
-    return `<tr><td>${subLabel(j, L)}</td><td>${chipList[j]}</td><td class="muted">${also.length ? L(`包含子題 ${also.join('、')}`, `includes ${also.join(', ')}`) : ''}</td><td>${note}</td></tr>`;
+    return `<tr><td>${subLabel(j, L)}</td><td>${chipList[j]}</td><td class="muted">${also.length ? L(`包含子題 ${also.join('、')}`, `includes ${also.join(', ')}`) : ''}
+      ${hint ? `<div class="small">${hint}</div>` : ''}</td><td>${note}
+      ${estimate ? `<div class="small muted">~${Math.round(estimate.minutes)}′ · ${feel(estimate.p, L)} · +${estimate.gain}</div>` : ''}</td></tr>`;
   }).join('');
   return `<div class="task-page">${head}${paper}
     <p>${L('估計難度', 'Estimated difficulty')} <strong>${est}</strong>${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</p>${beliefLine(v, h)}
-    <table class="subtasks"><tr><th>${L('子題', 'Subtask')}</th><th>${L('分數（點選要寫的）', 'Points (click to pick)')}</th><th></th><th></th></tr>${rows}</table>
+    <table class="subtasks"><tr><th>${L('子題', 'Subtask')}</th><th>${L('分數（點選要寫的）', 'Points (click to pick)')}</th><th>${L('涵蓋與沿用', 'Coverage & reuse')}</th><th>${L('單寫預估', 'Solo estimate')}</th></tr>${rows}</table>
     ${planLine}<div class="c-actions">${main}${test}${hack}</div></div>`;
 }
 

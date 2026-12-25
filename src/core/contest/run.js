@@ -311,6 +311,11 @@ function judge(run, i, info, rng) {
 function accept(run, i, S, rng) {
   const st = run.progress[i];
   const pr = run.problems[i];
+  // Older saves have no record of which solutions were actually written.
+  st.implemented ??= st.solved.map(() => false);
+  for (const j of S) {
+    if (!S.some((k) => pr.subtasks[k].covers?.includes(j))) st.implemented[j] = true;
+  }
   const now = coverClosure(pr, S).filter((j) => !st.solved[j]);
   const retry = isRetry(st, S);
   let points = 0;

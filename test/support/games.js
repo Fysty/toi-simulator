@@ -30,7 +30,7 @@ export function loadFixture(name) {
   }
 }
 
-export const hash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 16);
+export const hash = (x, replacer) => createHash('sha256').update(JSON.stringify(x, replacer)).digest('hex').slice(0, 16);
 
 export function headless(persona, backgroundId, seed) {
   const plan = makeAutoPlanner(persona);
