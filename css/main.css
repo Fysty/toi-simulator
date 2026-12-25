@@ -38,9 +38,10 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 .rating-box { display: block; width: calc(100% - 20px); margin: 10px 10px 4px; text-align: left; }
 .rating-box > span { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .rating-box strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
-.rating-spark { display: block; width: 100%; height: 46px; margin-top: 4px; }
-.rating-spark > * { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.rating-spark path { stroke-width: 9; }
+.rating-spark { position: relative; height: 46px; margin-top: 4px; }
+.rating-spark svg { display: block; width: 100%; height: 100%; }
+.rating-spark polyline { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.rating-spark i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: currentColor; }
 
 /* timetable */
 .plan { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
@@ -90,8 +91,7 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 
 /* The week plays: slots get ticked off in order. */
 .playing .slot { outline: 0; }
-.playing .slot::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); animation: hold-tick 1ms calc(var(--i) * 130ms + 60ms) steps(1) both; }
-@keyframes hold-tick { from { opacity: 0; } to { opacity: 0.88; } }
+.playing .slot::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); opacity: 0.88; animation: hold calc(var(--i) * 130ms + 60ms); }
 
 /* One row of slots right above the activities. */
 .slot-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; margin-bottom: 18px; }
@@ -136,7 +136,7 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 .log-week.big .when::before { content: '★ '; color: var(--bad); }
 .log-week:not(.latest) { opacity: 0.78; }
 .msg { display: flex; align-items: flex-start; gap: 6px; }
-.anim .msg.new { animation: write 0.35s steps(6) both; }
+.anim .msg.new { animation: write 0.35s steps(6); }
 @keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 
 /* ---------- drawers and moments ---------- */
@@ -149,7 +149,7 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 .moment.wide { width: min(760px, calc(100vw - 24px)); max-height: 92vh; overflow: auto; }
 .moment.wide .selection { text-align: left; }
 .moment svg.scene { border: 2px solid var(--edge); margin-bottom: 10px; }
-.fresh .moment svg.scene { animation: develop 0.5s steps(5) both; }
+.fresh .moment svg.scene { animation: develop 0.5s steps(5); }
 @keyframes develop { from { clip-path: inset(50% 0); } to { clip-path: inset(0); } }
 
 /* rating graph */

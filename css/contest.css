@@ -108,21 +108,20 @@ table.problems tr.focus > td:first-child { box-shadow: 3px 0 0 var(--contest) in
 .to-results b { display: inline-block; }
 .anim .to-results b { animation: nudge 0.8s steps(2, jump-none) infinite alternate; }
 @keyframes nudge { to { transform: translateX(6px); } }
-.verdict .judging { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; background: var(--shade); color: var(--ink); opacity: 0; pointer-events: none; }
-.fresh .verdict .judging { animation: judging 0.6s steps(1) both; }
-@keyframes judging { from { opacity: 1; } to { opacity: 0; } }
+.verdict .judging { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; background: var(--shade); color: var(--ink); visibility: hidden; pointer-events: none; }
+.fresh .verdict .judging { animation: judging 0.6s; }
+@keyframes judging { from, to { visibility: visible; } }
 /* While 「評測中」 shows, the result is held back everywhere else too. */
-.fresh .cms:has(.judged) :is(.log > div:first-child, .live-score, .hall) { animation: hold 0.6s steps(1) both; }
-@keyframes hold { from { opacity: 0; } to { opacity: 1; } }
+.fresh .cms:has(.judged) :is(.log > div:first-child, .live-score, .hall) { animation: hold 0.6s; }
 
 /* ---------- results ---------- */
 .podium { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 20px; align-items: center; margin-bottom: 12px; }
 .podium svg.scene { border: 2px solid var(--edge); }
 .final-score strong { font-size: 1.5em; font-variant-numeric: tabular-nums; }
-.fresh .reveal .step1 { animation: hold 0.3s steps(1) both; }
-.fresh .reveal .step2 { animation: hold 0.9s steps(1) both; }
-.fresh .reveal .step3 { animation: hold 1.6s steps(1) both; }
-.fresh .reveal svg.scene { animation: hold 1.6s steps(1) both; }
+.fresh .reveal .step1 { animation: hold 0.3s; }
+.fresh .reveal .step2 { animation: hold 0.9s; }
+.fresh .reveal .step3 { animation: hold 1.6s; }
+.fresh .reveal svg.scene { animation: hold 1.6s; }
 
 @media (max-width: 1100px) { .cms-bottom { grid-template-columns: 1fr; } .hall { display: none; } }
 /* ---------- phones: time and score stay on top, problems are cards, the verdict stays at the bottom ---------- */

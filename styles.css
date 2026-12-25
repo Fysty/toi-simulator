@@ -112,7 +112,11 @@ button > kbd:first-child { margin-left: 0; }
 .help-card td:first-child { white-space: nowrap; }
 .help-card td kbd { margin-left: 0; opacity: 0.8; }
 
-/* Animations play only inside .anim (the header toggle); entrances only inside .fresh. */
+/* Animations play only inside .anim (the header toggle); entrances only inside .fresh.
+   No entrance may depend on an animation's last frame staying on screen: Safari
+   can fail to paint it. So nothing is held by a fill mode; the plain styles are the end. */
+/* Hidden while it runs, then simply there. */
+@keyframes hold { from, to { visibility: hidden; } }
 .r0 { color: var(--r0); } .r1 { color: var(--r1); } .r2 { color: var(--r2); } .r3 { color: var(--r3); }
 .r4 { color: var(--r4); } .r5, .r6 { color: var(--r5); } .r7, .r8, .r9 { color: var(--r7); }
 /* Legendary grandmasters get the first letter in the text colour. */

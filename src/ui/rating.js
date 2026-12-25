@@ -55,9 +55,10 @@ export function sparkline(hist) {
   const lines = titleRuns(vals)
     .map(({ title, pts }) => `<polyline class="${TITLES[title].cls}" points="${pts.map(([i, r]) => `${X(i)},${Y(r)}`).join(' ')}"/>`)
     .join('');
-  // Stretched to the box; the end dot is a zero-length line, so it stays round.
-  const end = `${X(vals.length - 1)} ${Y(vals.at(-1))}`;
-  return `<svg class="rating-spark" viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">${lines}<path class="${titleOf(vals.at(-1)).cls}" d="M${end}L${end}"/></svg>`;
+  // The graph is stretched to the box, so the end dot is an element on top of it:
+  // drawn inside the svg, it comes out as a wide ellipse in Safari.
+  const at = `left:${((X(vals.length - 1) / 120) * 100).toFixed(2)}%;top:${((Y(vals.at(-1)) / 40) * 100).toFixed(2)}%`;
+  return `<div class="rating-spark"><svg viewBox="0 0 120 40" preserveAspectRatio="none" aria-hidden="true">${lines}</svg><i class="${titleOf(vals.at(-1)).cls}" style="${at}"></i></div>`;
 }
 
 export function ratingChart(hist, { L }) {
