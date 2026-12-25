@@ -103,6 +103,13 @@ export function onKeyDown(ev: KeyboardEvent) {
     }
     return;
   }
+  if (ui.about) { // nothing behind it reacts
+    if (key === 'Escape') {
+      ev.preventDefault();
+      dispatch({ type: 'about', open: false });
+    }
+    return;
+  }
   if (ui.playing || ui.judging || ui.entering) {
     ev.preventDefault();
     if (!ev.repeat) skipAnimation();

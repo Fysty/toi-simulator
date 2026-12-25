@@ -442,3 +442,20 @@ test('a skill that goes past 20 lights up', () => {
   assert.ok(Math.round(saved().player.impl) >= 20);
   assert.ok($$('.skills > div')[0].classList.contains('reached'), '實作');
 });
+
+test('About shows the version, on the start and week screens; the keys do nothing behind it', () => {
+  load(null);
+  click('about:true');
+  assert.match(text('.about'), /版本：testing build/, 'CI did not build it');
+  key('Enter');
+  assert.ok(has('start'), 'no game starts behind it');
+  click('about:false');
+  assert.ok(!$('.about'));
+
+  load(gameAt(3));
+  click('about:true');
+  key('Enter');
+  assert.equal(saved().week, 3, 'no week is played behind it');
+  key('Escape');
+  assert.ok(!$('.about'));
+});

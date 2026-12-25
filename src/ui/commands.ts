@@ -22,6 +22,7 @@ import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, t
 export type Command =
   | ContestCommand
   | { type: 'lang' | 'anim' | 'help' }
+  | { type: 'about'; open: boolean }
   | { type: 'start' | 'reset' }
   /** The opening: the next line, or straight into the game. */
   | { type: 'introNext' | 'introSkip' }
@@ -44,7 +45,7 @@ export type Command =
   | { type: 'close' | 'card' };
 
 /** A command as a string, for the page (data-action) and the UI test. */
-export const commandId = ({ type, ...args }: Command) => [type, ...(Object.values(args) as (string | number | undefined)[])].filter((x) => x !== undefined).join(':');
+export const commandId = ({ type, ...args }: Command) => [type, ...(Object.values(args) as (string | number | boolean | undefined)[])].filter((x) => x !== undefined).join(':');
 
 const WEEK_ANIM_MS = 1000;
 // Contest commands after which the screen shows something new.
@@ -68,6 +69,9 @@ export function dispatch(c: Command) {
       return update();
     case 'help':
       ui.help = !ui.help;
+      return update();
+    case 'about':
+      ui.about = c.open;
       return update();
   }
   const { game } = ui;

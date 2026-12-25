@@ -1,0 +1,8 @@
+/* The padding is on .body: a click on the dialog itself is one on the backdrop. */
+.about { width: min(380px, 92vw); padding: 0; color: var(--ink); background: var(--panel); border: 2px solid var(--edge); box-shadow: 6px 6px 0 var(--edge); }
+.about::backdrop { background: rgba(15, 22, 28, 0.55); }
+.body { padding: 14px 18px; }
+.body p { margin: 8px 0 0; }
+.head { display: flex; justify-content: space-between; align-items: center; }
+.head h2 { margin: 0; }
+.version { user-select: all; overflow-wrap: anywhere; }
