@@ -9,11 +9,12 @@
 import { normalizeSession, normalizeRun, type OldProgress } from './contest/migrate.ts';
 import { isTopicId } from '../data/topics.ts';
 import { initialFavour, parentsFromSeed } from './parents.ts';
+import { clampSkills } from './player.ts';
 import { regionFromSeed } from './region.ts';
 import { messageOf } from './util.ts';
 import type { Entity, GameState, Session, Stats } from './types.ts';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 const MIGRATIONS: Record<number, (state: GameState) => void> = {
   // 1 → 2: everything saved before migrations existed. A contest in progress
@@ -71,6 +72,17 @@ const MIGRATIONS: Record<number, (state: GameState) => void> = {
       if (!p.favour) p.favour = initialFavour(p);
     }
     if (state.leave === undefined) state.leave = null;
+  },
+  // 5 → 6: every skill caps at 100 (it was 120). The player, the entities of
+  // a contest in progress (session.entity, run.me) and the camp cohort's NPCs
+  // are clamped to 0–100; the history snapshots stay as they were. No rng.
+  5(state) {
+    if (state.player) clampSkills(state.player);
+    for (const s of [state.pendingContest, state.roundContest]) {
+      if (s?.entity) clampSkills(s.entity);
+      if (s?.run?.me) clampSkills(s.run.me);
+    }
+    for (const n of state.selection?.npcs ?? []) if (n.e) clampSkills(n.e);
   },
 };
 

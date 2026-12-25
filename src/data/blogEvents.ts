@@ -22,7 +22,7 @@ export const BLOG_EVENTS: RandomEvent[] = [
     when: (s, info) => info.weekOfYear >= 10 && info.weekOfYear <= 11,
     apply(p, c) {
       p.energy -= 4;
-      grow(p, 'impl', 0.5);
+      grow(p, 'impl', 1);
       c.say(
         '區賽可以帶紙本資料。你花了一個晚上整理 codebook：線段樹、並查集、快速冪，全部印出來夾好。',
         'The regional contest allows printed notes. You spend an evening putting together a codebook: segment tree, DSU, fast power, all printed and clipped.',

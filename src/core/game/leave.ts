@@ -12,7 +12,7 @@ import { upcomingEvents } from './schedule.ts';
 import type { GameState, LeaveRequest } from '../types.ts';
 
 /** Both 好感 must be at least this to ask. */
-export const LEAVE_MIN_FAVOUR = 50;
+export const LEAVE_MIN_FAVOUR = 40;
 /** A contest further away than this many weeks gives no proximity bonus. */
 export const LEAVE_HORIZON = 8;
 /** Grades lost in a granted 公假 week (on top of the weekly drift). */
@@ -71,7 +71,7 @@ export function leaveBlock(state: GameState): LeaveBlock | null {
 /**
  * The chance (0.05–0.95, rounded to 0.01) that a 公假 request this week is
  * granted, or null if the player can't ask (leaveBlock).
- * 0.10 + 0.60 × nearness + 0.25 × (lower 好感 − 50) / 50, where nearness is 1
+ * 0.10 + 0.60 × nearness + 0.25 × (lower 好感 − 40) / 60, where nearness is 1
  * in a contest week and falls to 0 at LEAVE_HORIZON weeks.
  */
 export function leaveChance(state: GameState): number | null {

@@ -58,29 +58,51 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 * Topics: 數學, 貪心, 思維構造, 資料結構, 動態規劃, 圖論, 字串, 計算幾何.
 * Scale: ~20 APCS level 3 · ~45 NHSPC regular · ~65 TOI 2nd stage · ~80+ IOI medal.
+  **Every skill caps at 100** (user's notes: 「不知道為甚麼上限不是全都 100」):
+  the topics, speed, debug and impl of the player (`clampPlayer`) and of
+  every NPC (`makeNpc`, the grown camp cohort) are 0–100 (`SKILL_MAX`), and
+  the contest formulas reach their best at 100. Saves from version 5 are
+  clamped on load (no rng).
 * `gain = base × LEARN_RATE × talent × 1/(1+skill/SKILL_SOFTCAP) × mood × fatigue × prereq`
 * If a skill is >10 above its weakest prerequisite, learning it is at 40% speed
   (you can't really learn 圖論 without 資料結構). 貪心 and 資料結構 have no
   prerequisite now, 動態規劃 needs 數學 (they used to need 實作).
 * **General skills** (user's notes: 「實作應該是 general skill，像是除錯、手速」):
-  speed (手速), debug (除錯) and **impl (實作)**, 0–100+, grown by
+  speed (手速), debug (除錯) and **impl (實作)**, 0–100, grown by
   `grow()` (`base × talent / (1 + stat/40)`, no motivation or fatigue). 實作
-  is not a topic and no problem has it as one. It grows from writing code:
-  刷題 (+0.3 base), 線上比賽 (+0.2), 練對拍 (+0.5), 科學班專題 (+0.2),
-  IOICamp (+0.3), 國手培訓 (+0.5), the teacher's 區賽 push (+0.5). A grinder
-  ends 高三 around 70, a balanced player around 50 (speed and debug end
-  higher: they grow faster). NPCs get impl like speed and debug
-  (`base × 0.9 + N(0, 8)`).
+  is not a topic and no problem has it as one. It grows from writing code
+  (doubled in the stat tuning, 「實作要好提升、有用一點」): 刷題 (+0.6 base),
+  線上比賽 (+0.4), 練對拍 (+1), 資訊社社課 (+0.3), 科學班專題 (+0.4),
+  IOICamp (+0.6), 國手培訓 (+1), the teacher's 區賽 push and the codebook
+  event (+1). A grinder starts 高二 / 高三 near impl 64 / 88, close to its
+  speed (66 / 90) and debug (67 / 95); a balanced player near 40 / 59.
+  NPCs get impl like speed and debug (`base × 0.9 + N(0, 8)`).
+* Speed: writing time × `1.6 − speed/100` (×1.6 at 0, ×0.6 at 100). Debug:
+  the WA chance's base 0.25 × `1 − 0.8 × debug/100` (`DEBUG_CUT`; 0.05 at
+  100, about what debug 100 gave under the old 120 cap).
 * **What impl does** (knobs in `contest/model.ts`, centred on `IMPL_MID` = 50,
   so a typical contestant is unchanged and topic skill still decides what you
   can solve):
-  * every subtask's writing time × `1 + 0.3 × (50 − impl)/100` (impl 0 → ×1.15,
-    100 → ×0.85, `IMPL_TIME`);
-  * the WA chance's debug term × `1 + 0.4 × (50 − impl)/100` (×1.2 … ×0.8,
+  * every subtask's writing time × `1 + 0.5 × (50 − impl)/100` (impl 0 → ×1.25,
+    100 → ×0.75, `IMPL_TIME`);
+  * the WA chance's debug term × `1 + 0.6 × (50 − impl)/100` (×1.3 … ×0.7,
     `IMPL_BUG`);
   * brute-force subtasks: `effSkill = max(s, 0.5 s + 0.5 impl)` (`IMPL_BRUTE`);
   * APCS: on the 實作 exam each topic counts as `0.5 impl + 0.5 skill`
     (`APCS_IMPL_W`); the concept test is `(數學 + 資料結構 + 貪心)/3`.
+  * On the bank papers +10 impl is now worth about as much as +10 debug: an
+    all-50 entrant at NHSPC gains +9.0 points from impl and +9.5 from debug
+    (before: +6.1 / +9.2; speed +12, all eight topics +54).
+* **讀演算法書** gives `base 7` on a focus topic below 30, 4 below 45, 2 above
+  (was 5.5 / 2), and **資訊社社課** adds debug +0.3 and impl +0.3 to its topic
+  practice, stress −4, motivation +4 and teacher 好感. The balanced persona
+  reads the book while its focus topic is below 15 (once a week) and goes
+  to the club in its fun slot every third school week.
+* **Rating** (線上比賽): the first time it reaches 1400, 1700 and 2000 the CS
+  teacher notices (teacher 好感 +3 and a line in the journal, once each:
+  `RATING_MILESTONES`, `player.flags.ratingNoticed`). The 大學演算法培訓班
+  invite (`training_invite`) comes with impl ≥ 25 **or** rating ≥ 1500
+  (plus motivation ≥ 70).
 * Old saves (version ≤ 3) move `skills.impl` to `impl` (player, history
   snapshots, a contest in progress, the camp cohort). Problems of a saved
   session keep an 'impl' topic, which reads the impl stat; `TOPIC_BY_ID`
@@ -238,11 +260,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 20/35/49 | 98% | 94% | 37% | 5.4% | ~1% | 0 |
-| balanced | 18/33/45 | 82% | 54% | 5% | 0.6% | 0 | 0 |
-| casual | 16/25/32 | 11% | 0.8% | 0 | 0 | 0 | 0 |
-| gradesFirst | 12/20/27 | 4% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 15/23/32 | 54% | 24% | 0.4% | 0 | 0 | 12.6 |
+| grinder | 21/36/50 | 98% | 82% | 31% | 4.2% | ~1% | 0 |
+| balanced | 22/36/49 | 87% | 48% | 7.6% | 0.6% | 0 | 0 |
+| casual | 17/27/35 | 38% | 0.8% | 0 | 0 | 0 | 0 |
+| gradesFirst | 12/20/27 | 20% | 0 | 0 | 0 | 0 | 0 |
+| reckless | 15/24/32 | 62% | 12% | 0 | 0 | 0 | 12.5 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -287,7 +309,7 @@ background gave 81.6% (86.4% before). At NHSPC a level-60 entrant earned
 a bye in 63.8% of contests (76.7% before). Run `scripts/schoolBalance.ts`
 with and without `--generated` to compare single contests.
 
-Field means after retuning: 區賽 26 · NHSPC 51 · 初選 38 · 一階 63 (29 NPCs) ·
+Field means after retuning: 區賽 26 · NHSPC 51 · 初選 38 · 一階 67 (29 NPCs) ·
 二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62 before adjustment.
 For sampled IOI opponents whose eight topic skills average below 50, subtract
 1.35 times the gap to 50 from each topic and 90% of that adjustment from
@@ -302,6 +324,20 @@ at ≥ 60%, keeps 好感 higher with its grades) about 12. Before (40 games):
 grinder 45.5% 二階 / 10.5% 國手, balanced 55% 一階; after, 40 games: grinder
 43.5% / 7%, balanced 64% 一階; the 100-game numbers in the table are inside
 the targets (grinder 二階 25–40%, 國手 3–8%; balanced 一階 40–60%).
+
+Re-measured after the stat tuning (§3.1, §3.4: impl growth doubled and
+stronger in contests, every skill capped at 100, rating milestones, 公假
+from 好感 40, a better book and club). Before, on the same seeds (100
+games): grinder 97% / 70% / 32.8% 二階 / 5.2% 國手, balanced 81% / 30.4% 一階
+(already below target after the school banks), casual 21% 全國賽,
+gradesFirst 8.2%, reckless 53% / 6.2% and 12.6 burnouts. Before retuning:
+grinder 47% 二階 / 11.2% 國手 (impl near 90 by 高三 and more 公假),
+balanced 47.8% 一階 (the book and club, more 公假). Retuned: the 一階
+field mean 63 → 67, which moves only the camps (二階's field is the cohort +
+4). Weak players reach the 全國賽 more often (casual 21% → 38%,
+gradesFirst 8% → 20%): impl and the club help most on the short 區賽 papers.
+The grinder now gets about 7 公假 weeks a game (12 asks), the balanced
+player about 17 (24 asks).
 
 Talent is log-normal (median ≈ 0.97, clamped 0.6–1.6), so prodigies are rare.
 Open issue: reckless players burn out about every 10 weeks. That's probably too
@@ -325,16 +361,20 @@ From the user's notes 「爸媽不要一直不高興」 and 「請公假」.
   differs (the intended clue, with the parents' lines). Exam ≥ 85: +6 / +6;
   60–84: +2 / +2; < 60: teacher −6, parents −8 × upset (hands-off 0). 社課 +1
   teacher per slot; grades < 50: teacher −1 a school week. Each award or
-  晉級: teacher +4, parents +3. National team +10 / +10.
+  晉級: teacher +6 (was +4), parents +3. National team +10 / +10. Each
+  online rating milestone (1400 / 1700 / 2000, the first time; §3.1):
+  teacher +3. All of these are the same for every parent type.
   The panel shows each week's change (from the history snapshots) and, right
   after asking for 公假, what that cost.
-* **公假** (`game/leave.ts`): once a school week when both 好感 ≥ 50.
+* **公假** (`game/leave.ts`): once a school week when both 好感 ≥ 40
+  (`LEAVE_MIN_FAVOUR`, was 50: a grinder's teacher 好感 used to sink below
+  50 by 高二 and stay there).
   `leaveBlock` says why it can't be asked, and the week screen shows it:
   `busy` (game over or a contest waiting), `vacation` (放假中), `asked`
   (這週已經請過了), `camp` (a missSchool camp the player is in, which already
   costs grades: 這週本來就不用上課), `burnout` (every slot is rest: 先休息吧),
   `favour` (老師和家長的好感不夠). Chance = 0.10 + 0.60 × nearness +
-  0.25 × (lower 好感 − 50) / 50, clamped 5–95%; nearness is 1 in the week of
+  0.25 × (lower 好感 − 40) / 60, clamped 5–95%; nearness is 1 in the week of
   the next contest the player is entered in or eligible for and 0 at 8 weeks
   or more (「任一周都可以請，但是越接近比賽成功率越高」). Granted: 6 slots that
   week, grades −2.5, 好感 −3 / −1; denied: 好感 −6 / −3. `requestLeave` sets

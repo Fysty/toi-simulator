@@ -66,8 +66,8 @@ test('replaying the old regional field preserves procedural papers, NPC scores a
   const old = { ...CONTESTS.regional, field: { ...CONTESTS.regional.field, mean: 31 } };
   const s = autoFinish(startContest(old, g.player, g.rng), g.rng);
   assert.equal(hash(s.problemsByDay, (_, v) => typeof v === 'number' ? +v.toFixed(10) : v), '4f6a3c5fa123ca77');
-  assert.equal(hash(s.npcTotals), '1a6c529547108c49');
-  assert.equal(g.rng.state, 1682456881);
+  assert.equal(hash(s.npcTotals), 'f69e47936dfe72a6');
+  assert.equal(g.rng.state, 1938221669);
 });
 
 test('both camp papers are fixed before NPC play and survive the break between rounds', () => {

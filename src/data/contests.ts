@@ -154,7 +154,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     // ~30 campers incl. the player (要點 五(1): 28–30). These NPCs are the
     // year's selection cohort (see core/selection.ts): ranked on the 複選
     // (mocks 80% + 平時 20%), the top 12 go on to 二階.
-    field: { size: 29, mean: 63, sd: 8 },
+    field: { size: 29, mean: 67, sd: 8 },
     awards: [],
     qualifies: { id: 'toi2', topK: 12 },
   },

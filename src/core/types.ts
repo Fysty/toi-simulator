@@ -92,6 +92,8 @@ export interface Flags {
   teacherPush?: boolean;
   regionalTip?: boolean;
   regionalPracticeYear?: number;
+  /** The highest online rating milestone (RATING_MILESTONES) the CS teacher has noticed. */
+  ratingNoticed?: number;
 }
 
 export interface Apcs {

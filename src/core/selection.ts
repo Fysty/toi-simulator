@@ -19,7 +19,7 @@
 // contest is played (APIO); computing a standing from a finished session is
 // pure, so the result screen can preview it without touching the rng.
 import { normal } from './rng.ts';
-import { clamp } from './player.ts';
+import { clamp, SKILL_MAX } from './player.ts';
 import { makeNpc } from './contest.ts';
 import { simulateRun } from './contestSession.ts';
 import { round1 as r1, round2 as r2, sum } from './util.ts';
@@ -177,10 +177,10 @@ export function grown(e: Entity, growth = 0): Entity {
   const g = Number(growth) || 0;
   return {
     ...e,
-    skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, v + g])) as Skills,
-    speed: clamp(e.speed + g * 0.5, 0, 100),
-    debug: clamp(e.debug + g * 0.5, 0, 100),
-    impl: clamp(e.impl + g * 0.5, 0, 100),
+    skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, clamp(v + g, 0, SKILL_MAX)])) as Skills,
+    speed: clamp(e.speed + g * 0.5, 0, SKILL_MAX),
+    debug: clamp(e.debug + g * 0.5, 0, SKILL_MAX),
+    impl: clamp(e.impl + g * 0.5, 0, SKILL_MAX),
     form: 0,
   };
 }

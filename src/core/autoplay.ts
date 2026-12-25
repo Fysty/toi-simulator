@@ -31,6 +31,9 @@ interface Persona extends Text {
   slot(c: SlotCtx): ActivityId;
 }
 
+// The balanced persona reads the book while its focus topic is below this.
+const BOOK_BELOW = 15;
+
 const has = (p: Player, id: ActivityId) => !!ACTIVITIES[id] && isAvailable(p, id);
 // First available activity among the candidates.
 const first = (p: Player, ...ids: ActivityId[]) => ids.find((id) => has(p, id)) ?? 'rest';
@@ -62,10 +65,13 @@ const PERSONA_DEFS: Record<string, Persona> = {
       if (c.energy < 40) return 'rest';
       if (c.stress > 45) return first(p, 'sports', 'games', 'rest');
       if (!c.vacation && c.count.study < (c.grades < 72 ? 2 : 1)) return first(p, 'study');
-      if (i === n - 1) return first(p, c.week % 2 ? 'sports' : 'games', 'rest');
+      // Every third school week the fun slot is the CS club instead.
+      if (i === n - 1) return first(p, !c.vacation && c.week % 3 === 0 ? 'club' : c.week % 2 ? 'sports' : 'games', 'rest');
       if (c.vacation && i === n - 2) return first(p, c.week % 2 ? 'games' : 'sports', 'rest');
       if (!c.count.training && has(p, 'training')) return 'training';
       if (i % 3 === 2) return first(p, (['virtual', 'upsolve', 'stresstest'] as const)[c.week % 3], 'upsolve', 'judge');
+      // A brand-new focus topic: one slot with the book first.
+      if (!c.count.book && p.skills[weakestTopic(p)] < BOOK_BELOW) return first(p, 'book', 'judge');
       return first(p, 'judge');
     },
   },
