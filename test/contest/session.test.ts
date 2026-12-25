@@ -21,10 +21,11 @@ import { autoPlan } from '../../src/core/autoplay.ts';
 import { formatEvent } from '../../src/core/history.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { HOOKS } from '../../src/data/hooks.ts';
+import type { Action, ContestDef, ContestId, FinalizedResult, GameState, Message, Session, TopicId, Text } from '../../src/core/types.ts';
 
 const strongPlayer = (seed = 1) => {
   const p = createPlayer({ rng: createRng(seed) });
-  for (const k of Object.keys(p.skills)) p.skills[k] = 50;
+  for (const k of Object.keys(p.skills) as TopicId[]) p.skills[k] = 50;
   p.speed = 50;
   p.debug = 50;
   return p;
@@ -32,15 +33,15 @@ const strongPlayer = (seed = 1) => {
 
 // A scripted "human": read everything, stress-test before each attempt, fix
 // what breaks, hack stuck problems, rest when nervous.
-function scriptedAction(s) {
+function scriptedAction(s: Session): Action {
   const run = s.run;
   if (canAct(run, { type: 'read' })) return { type: 'read' };
-  if (run.me.stress > 70) return { type: 'rest' };
-  for (let i = 0; i < run.problems.length; i++) {
+  if (run!.me.stress > 70) return { type: 'rest' };
+  for (let i = 0; i < run!.problems.length; i++) {
     if (canAct(run, { type: 'optimize', problem: i })) return { type: 'optimize', problem: i };
     if (canAct(run, { type: 'hack', problem: i })) return { type: 'hack', problem: i };
   }
-  return autoAction(run) ?? { type: 'end' };
+  return autoAction(run!) ?? { type: 'end' };
 }
 
 test('a session is deterministic per seed for the same actions', () => {
@@ -54,7 +55,7 @@ test('a session is deterministic per seed for the same actions', () => {
 });
 
 test('a session survives a JSON round-trip mid-contest', () => {
-  const play = (roundTrip) => {
+  const play = (roundTrip: boolean) => {
     let rng = createRng(4242);
     let s = startContest(CONTESTS.nhspc, strongPlayer(), rng);
     let n = 0;
@@ -70,7 +71,7 @@ test('a session survives a JSON round-trip mid-contest', () => {
 test('the session result has the runContest shape plus a review', () => {
   const rng = createRng(5);
   const r = finalizeContest(autoFinish(startContest(CONTESTS.toi1, strongPlayer(), rng), rng));
-  for (const k of ['score', 'maxScore', 'rank', 'fieldSize', 'topScore', 'median', 'cutoff', 'award', 'qualified', 'days', 'review']) {
+  for (const k of ['score', 'maxScore', 'rank', 'fieldSize', 'topScore', 'median', 'cutoff', 'award', 'qualified', 'days', 'review'] as const) {
     assert.ok(k in r, k);
   }
   assert.equal(r.days.length, 2);
@@ -87,7 +88,7 @@ test('the session result has the runContest shape plus a review', () => {
 // subtasks, so the session AI is somewhat stronger than the old one; field
 // means in contests.ts are tuned for that.
 test('the auto policy is in the same range as the old simulateRun', () => {
-  for (const id of ['regional', 'nhspc', 'toi1', 'ioi']) {
+  for (const id of ['regional', 'nhspc', 'toi1', 'ioi'] as const) {
     const def = CONTESTS[id];
     const rng = createRng(11);
     let legacy = 0;
@@ -104,7 +105,7 @@ test('the auto policy is in the same range as the old simulateRun', () => {
 });
 
 test('the cutoff gap is computed correctly', () => {
-  const def = { id: 'x', problemsPerDay: 1, awards: [], qualifies: { id: 'y', topK: 2 } };
+  const def = { id: 'x', problemsPerDay: 1, awards: [], qualifies: { id: 'y', topK: 2 } } as unknown as ContestDef;
   const r = rankContest(def, 50, [100, 58, 40]);
   assert.equal(r.cutoff, 58);
   assert.equal(r.qualified, null);
@@ -118,19 +119,19 @@ test('the cutoff gap is computed correctly', () => {
 test('reading all problems reveals difficulty estimates and costs time', () => {
   const rng = createRng(8);
   const s = startContest(CONTESTS.nhspc, strongPlayer(), rng);
-  s.run.me.stress = 20;
-  assert.ok(s.run.problems.every((_, i) => estimatedDifficulty(s, i) === null));
-  const t = s.run.t;
+  s.run!.me.stress = 20;
+  assert.ok(s.run!.problems.every((_, i) => estimatedDifficulty(s, i) === null));
+  const t = s.run!.t;
   act(s, { type: 'read' }, rng);
-  assert.ok(s.run.t > t);
-  assert.ok(s.run.problems.every((_, i) => typeof estimatedDifficulty(s, i) === 'number'));
+  assert.ok(s.run!.t > t);
+  assert.ok(s.run!.problems.every((_, i) => typeof estimatedDifficulty(s, i) === 'number'));
   assert.equal(canAct(s.run, { type: 'read' }), false);
 });
 
 test('repairing counterexamples reduces WA on matched drafts and leaves TLE to optimization', () => {
   const def = CONTESTS.toi1;
   const p = createPlayer({ rng: createRng(1) });
-  for (const k of Object.keys(p.skills)) p.skills[k] = 120;
+  for (const k of Object.keys(p.skills) as TopicId[]) p.skills[k] = 120;
   p.debug = 0;
   p.stress = 60;
   const rng = createRng(3);
@@ -142,10 +143,11 @@ test('repairing counterexamples reduces WA on matched drafts and leaves TLE to o
     actRun(start, { type: 'read' }, rng);
     const subtasks = [start.problems[0].subtasks.length - 1];
     let plainStatus;
-    for (const mode of ['plain', 'tested']) {
+    for (const mode of ['plain', 'tested'] as const) {
       const run = structuredClone(start);
       const trial = createRng(i + 1);
       const st = run.progress[0];
+      const idle = () => st.status === 'idle'; // a call, because actRun changes st
       if (mode === 'tested') {
         actRun(run, { type: 'test', problem: 0, subtasks }, trial);
         if (canAct(run, { type: 'repair', problem: 0 })) actRun(run, { type: 'repair', problem: 0 }, trial);
@@ -160,7 +162,7 @@ test('repairing counterexamples reduces WA on matched drafts and leaves TLE to o
         tle++;
         assert.equal(canAct(run, { type: 'attempt', problem: 0 }), false);
         for (let k = 0; k < 5 && st.status === 'tle'; k++) actRun(run, { type: 'optimize', problem: 0 }, trial);
-        if (st.status === 'idle' && st.solved.every(Boolean)) fixed++;
+        if (idle() && st.solved.every(Boolean)) fixed++;
       }
     }
   }
@@ -170,7 +172,7 @@ test('repairing counterexamples reduces WA on matched drafts and leaves TLE to o
 
 test('submissions need a gap, except in the last minutes', () => {
   // A finished fix is handed in right after another submission made at `last`.
-  const resubmit = (t, last) => {
+  const resubmit = (t: number, last: number) => {
     const rng = createRng(2);
     const run = newRun({ ...strongPlayer(), form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
     run.t = t;
@@ -190,7 +192,7 @@ test('submissions need a gap, except in the last minutes', () => {
 
 test('running out of time on a break is not unfinished work', () => {
   const rng = createRng(2);
-  const last = (solved, action) => {
+  const last = (solved: boolean, action: Action) => {
     const run = newRun({ ...strongPlayer(), form: 0 }, generateProblems(CONTESTS.regional, rng), 100);
     run.t = 99;
     for (const st of run.progress) {
@@ -199,7 +201,7 @@ test('running out of time on a break is not unfinished work', () => {
     }
     actRun(run, action, rng);
     assert.ok(run.over);
-    return formatEvent(run.events.at(-1), run.problems, (zh) => zh, (o) => o.zh).text;
+    return formatEvent(run.events.at(-1)!, run.problems, (zh) => zh, (o) => (o as Text).zh).text;
   };
   assert.equal(last(true, { type: 'rest' }), '01:40 🎉 時間到，全部寫完了！');
   assert.equal(last(false, { type: 'rest' }), '01:40 ⌛ 時間到了');
@@ -223,11 +225,11 @@ test('hacking a stuck problem gives a few partial points at most', () => {
 });
 
 test('interactive contests wait for the player and apply results + hooks', () => {
-  const calls = [];
-  const hook = (state, r, def) => calls.push([def.id, r.score]);
+  const calls: [ContestId, number][] = [];
+  const hook = (state: GameState, r: FinalizedResult, def: ContestDef) => calls.push([def.id, r.score]);
   HOOKS.afterContest.push(hook);
   try {
-    const play = (interactive) => {
+    const play = (interactive: boolean) => {
       const s = newGame({ seed: 77, backgroundId: 'ordinary' });
       let contests = 0;
       while (!s.ending) {
@@ -241,7 +243,7 @@ test('interactive contests wait for the player and apply results + hooks', () =>
           autoPlayPendingContest(copy);
           const r = finishPendingContest(copy);
           assert.equal(r.week, week);
-          assert.ok(copy.log.find((w) => w.week === week).messages.some((m) => m.tone === 'contest' && m.zh.includes('分')));
+          assert.ok(copy.log.find((w: { week: number }) => w.week === week).messages.some((m: Message) => m.tone === 'contest' && m.zh.includes('分')));
           Object.assign(s, copy);
           assert.equal(s.pendingContest, null);
         }

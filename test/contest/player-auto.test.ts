@@ -23,10 +23,11 @@ import { NOISE_READ } from '../../src/core/contest/rules.ts';
 import { trueView } from '../../src/core/contest/sets.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { TOPIC_IDS } from '../../src/data/topics.ts';
+import type { SeenSession, TopicId } from '../../src/core/types.ts';
 
 const player = (seed = 1, level = 45) => {
   const p = createPlayer({ rng: createRng(seed) });
-  for (const k of Object.keys(p.skills)) p.skills[k] = level + ((k.length * 7) % 13);
+  for (const k of Object.keys(p.skills) as TopicId[]) p.skills[k] = level + ((k.length * 7) % 13);
   p.speed = level;
   p.debug = level;
   p.stress = 55; // above 50: the estimate's noise depends on stress too
@@ -37,22 +38,22 @@ const player = (seed = 1, level = 45) => {
 // difficulty shifted by d, and the noise moved so the estimates stay the same.
 // Everything the player can see (subtasks, points, covers, beliefs, estimates,
 // own stats, clock) is unchanged.
-function twin(s, d) {
+function twin<S extends SeenSession>(s: S, d: number): S {
   const t = structuredClone(s);
   const run = t.run;
-  run.problems.forEach((pr, i) => {
+  run!.problems.forEach((pr, i) => {
     const before = estimatedDifficulty(t, i);
-    pr.topics = (pr.topics ?? [{ id: pr.primary, w: 1 }]).map((x) => ({
+    pr.topics = (pr.topics ?? [{ id: pr.primary!, w: 1 }]).map((x) => ({
       id: TOPIC_IDS[(TOPIC_IDS.indexOf(x.id) + 3) % TOPIC_IDS.length],
       w: x.w,
     }));
     pr.difficulty += d;
     for (const sub of pr.subtasks) sub.req += d;
     if (before !== null) {
-      const st = run.progress[i];
-      const sd = NOISE_READ / Math.sqrt(1 + (st.obs ?? 0)) + Math.max(0, run.me.stress - 50) / 5;
+      const st = run!.progress[i];
+      const sd = NOISE_READ / Math.sqrt(1 + (st.obs ?? 0)) + Math.max(0, run!.me.stress - 50) / 5;
       t.noise[t.day][i] -= d / sd;
-      assert.ok(Math.abs(estimatedDifficulty(t, i) - before) < 1e-9);
+      assert.ok(Math.abs(estimatedDifficulty(t, i)! - before) < 1e-9);
     }
   });
   return t;
@@ -62,7 +63,7 @@ test('the player policy never reads true topics or true difficulty', () => {
   let steps = 0;
   let npcDiffers = 0;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
-    for (const id of ['toiPrelim', 'toi1', 'nhspc']) {
+    for (const id of ['toiPrelim', 'toi1', 'nhspc'] as const) {
       const rng = createRng(seed * 31 + id.length);
       const s = startContest(CONTESTS[id], player(seed), rng);
       let guard = 0;
@@ -71,7 +72,7 @@ test('the player policy never reads true topics or true difficulty', () => {
         for (const d of [-15, 12]) {
           const t = twin(s, d);
           assert.deepEqual(playerAutoAction(t), a, `${id} seed ${seed} step ${guard} d ${d}`);
-          if (JSON.stringify(autoAction(t.run)) !== JSON.stringify(autoAction(s.run))) npcDiffers++;
+          if (JSON.stringify(autoAction(t.run!)) !== JSON.stringify(autoAction(s.run!))) npcDiffers++;
         }
         steps++;
         act(s, a, rng);
@@ -90,7 +91,7 @@ test('the player policy uses the beliefs: changing them can change the decision'
     const s = startContest(CONTESTS.toi1, player(seed), rng);
     act(s, { type: 'read' }, rng);
     const t = structuredClone(s);
-    for (const st of t.run.progress) st.belief = [{ id: TOPIC_IDS[seed % TOPIC_IDS.length], conf: 0.9 }];
+    for (const st of t.run!.progress) st.belief = [{ id: TOPIC_IDS[seed % TOPIC_IDS.length], conf: 0.9 }];
     if (JSON.stringify(playerAutoAction(t)) !== JSON.stringify(playerAutoAction(s))) differs++;
   }
   assert.ok(differs > 0);

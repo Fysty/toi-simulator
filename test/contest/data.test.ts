@@ -11,13 +11,13 @@ import { SCHEDULE } from '../../src/data/schedule.ts';
 
 test('NHSPC sets have 9–11 problems and both ends of the range occur', () => {
   const rng = createRng(2026);
-  const seen = new Set();
+  const seen = new Set<number>();
   for (let i = 0; i < 200; i++) {
     const n = generateProblems(CONTESTS.nhspc, rng).length;
     assert.ok(n >= 9 && n <= 11, `n=${n}`);
     seen.add(n);
   }
-  assert.ok(seen.has(9) && seen.has(11), `seen ${[...seen]}`);
+  assert.ok(seen.has(9) && seen.has(11), `seen ${[...seen].join()}`);
   assert.equal(CONTESTS.nhspc.duration, 300);
 });
 
@@ -27,7 +27,7 @@ test('TOI 初選 has 5 problems in 3 hours', () => {
 });
 
 test('TOI camps: 2 rounds × 4 problems, a week apart', () => {
-  for (const id of ['toi1', 'toi2']) {
+  for (const id of ['toi1', 'toi2'] as const) {
     const def = CONTESTS[id];
     assert.equal(def.days, 2, id);
     assert.equal(def.dayGap, 1, id);
@@ -48,8 +48,8 @@ const contestWeeks = () =>
 test('camp rounds fall in March (一階) and April (二階), clear of other contests', () => {
   const all = contestWeeks();
   const month = { toi1: 3, toi2: 4 };
-  for (const id of ['toi1', 'toi2']) {
-    const { weeks } = all.find((c) => c.id === id);
+  for (const id of ['toi1', 'toi2'] as const) {
+    const { weeks } = all.find((c) => c.id === id)!;
     assert.equal(weeks.length, 2, id);
     for (const w of weeks) {
       assert.equal(weekInfo(w).month, month[id], `${id} week ${w}`);
@@ -58,7 +58,7 @@ test('camp rounds fall in March (一階) and April (二階), clear of other cont
       }
     }
   }
-  const toi2End = Math.max(...all.find((c) => c.id === 'toi2').weeks);
-  const apio = SCHEDULE.find((e) => e.id === 'apio').week;
+  const toi2End = Math.max(...all.find((c) => c.id === 'toi2')!.weeks);
+  const apio = SCHEDULE.find((e) => e.id === 'apio')!.week;
   assert.ok(toi2End < apio, '二階 must end before APIO');
 });

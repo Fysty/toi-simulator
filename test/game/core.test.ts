@@ -65,7 +65,7 @@ test('stronger contestants score higher on average', () => {
 });
 
 test('a full game is deterministic, ends, and survives JSON save/load', () => {
-  const play = (roundTrip) => {
+  const play = (roundTrip: boolean) => {
     let s = newGame({ seed: 123, backgroundId: 'early_coder' });
     while (!s.ending) {
       advanceWeek(s, autoPlan(s));
@@ -76,7 +76,7 @@ test('a full game is deterministic, ends, and survives JSON save/load', () => {
   const a = play(false);
   const b = play(true);
   assert.equal(a.week, TOTAL_WEEKS);
-  assert.ok(a.ending.id);
+  assert.ok(a.ending!.id);
   assert.deepEqual(a.player, b.player);
   assert.deepEqual(a.results, b.results);
 });

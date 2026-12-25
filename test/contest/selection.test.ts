@@ -22,24 +22,25 @@ import {
   planPractice,
 } from '../../src/core/selection.ts';
 import { selectionLines } from '../../src/core/history.ts';
+import type { FinalSummary, FinalizedResult, GameState, Session, TopicId } from '../../src/core/types.ts';
 
-const TOI1 = SCHEDULE.find((e) => e.id === 'toi1').week;
-const TOI2 = SCHEDULE.find((e) => e.id === 'toi2').week;
-const APIO = SCHEDULE.find((e) => e.id === 'apio').week;
-const near = (a, b, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
+const TOI1 = SCHEDULE.find((e) => e.id === 'toi1')!.week;
+const TOI2 = SCHEDULE.find((e) => e.id === 'toi2')!.week;
+const APIO = SCHEDULE.find((e) => e.id === 'apio')!.week;
+const near = (a: number, b: number, eps = 0.051) => assert.ok(Math.abs(a - b) <= eps, `${a} vs ${b}`);
 
 // A game in year 0 just before 一階, with the 一階 qualification and a given skill level.
-function campGame(seed, level = 75) {
+function campGame(seed: number, level = 75) {
   const s = newGame({ seed, backgroundId: 'ordinary' });
   s.week = TOI1;
   s.player.qualifications.push('toi1@0');
-  for (const k of Object.keys(s.player.skills)) s.player.skills[k] = level;
+  for (const k of Object.keys(s.player.skills) as TopicId[]) s.player.skills[k] = level;
   s.player.speed = level;
   s.player.debug = level;
   return s;
 }
 
-const playTo = (s, week, { roundTrip = false, hook } = {}) => {
+const playTo = (s: GameState, week: number, { roundTrip = false, hook }: { roundTrip?: boolean; hook?: (s: GameState) => void } = {}) => {
   while (s.week < week) {
     advanceWeek(s, autoPlan(s));
     hook?.(s);
@@ -94,44 +95,44 @@ test('平時成績: parts add up, practice in the plan counts', () => {
 
 test('一階: 複選 = 80/20 on a 30-camper cohort, top 12 go on; 二階 plays exactly those NPCs', () => {
   const seed = advancingSeed();
-  let toi2Session = null;
+  let toi2Session: Session | null = null;
   const s = campGame(seed);
   playTo(s, TOI1 + 2);
   const sel = s.selection;
-  assert.equal(sel.year, 0);
-  assert.equal(sel.npcs.length, CONTESTS.toi1.field.size);
+  assert.equal(sel!.year, 0);
+  assert.equal(sel!.npcs.length, CONTESTS.toi1.field.size);
   const r1 = s.results.find((r) => r.contestId === 'toi1');
-  assert.equal(r1.fieldSize, CONTESTS.toi1.field.size + 1);
-  const x = r1.selection;
-  assert.equal(x.stage, 'prelim');
+  assert.equal(r1!.fieldSize, CONTESTS.toi1.field.size + 1);
+  const x = r1!.selection;
+  assert.equal(x!.stage, 'prelim');
   // Displayed percentages and scores are rounded independently to tenths.
-  near(sel.player.prelim, 0.8 * sel.player.mock1 + 0.2 * sel.player.daily1, 0.006);
-  near(x.score, sel.player.prelim, 0.051);
-  near(x.mockPct, (100 * (x.mocks[0] + x.mocks[1])) / x.mockMax);
+  near(sel!.player.prelim!, 0.8 * sel!.player.mock1! + 0.2 * sel!.player.daily1!, 0.006);
+  near(x!.score, sel!.player.prelim!, 0.051);
+  near(x!.mockPct, (100 * (x!.mocks[0] + x!.mocks[1])) / x!.mockMax);
   // Every camper's 複選 and the 12th place cutoff.
-  const all = [sel.player, ...sel.npcs].map((c) => c.prelim).sort((a, b) => b - a);
-  near(x.cutoff, all[11]);
-  for (const n of sel.npcs) near(n.prelim, 0.8 * n.mock1 + 0.2 * n.daily1, 0.011);
-  assert.equal(r1.rank, sel.player.rank1);
-  assert.equal(!!r1.qualified, r1.rank <= 12);
-  assert.equal(sel.advanced.length, 12);
-  const top = [{ id: 'you', rank: sel.player.rank1 }, ...sel.npcs.map((n) => ({ id: n.id, rank: n.rank1 }))]
-    .sort((a, b) => a.rank - b.rank)
+  const all = [sel!.player, ...sel!.npcs].map((c) => c.prelim).sort((a, b) => b! - a!);
+  near(x!.cutoff, all[11]!);
+  for (const n of sel!.npcs) near(n.prelim!, 0.8 * n.mock1! + 0.2 * n.daily1!, 0.011);
+  assert.equal(r1!.rank, sel!.player.rank1);
+  assert.equal(!!r1!.qualified, r1!.rank <= 12);
+  assert.equal(sel!.advanced!.length, 12);
+  const top = [{ id: 'you', rank: sel!.player.rank1 }, ...sel!.npcs.map((n) => ({ id: n.id, rank: n.rank1 }))]
+    .sort((a, b) => a.rank! - b.rank!)
     .slice(0, 12)
     .map((c) => c.id);
-  assert.deepEqual(sel.advanced, top);
-  assert.ok(sel.advanced.includes('you'));
-  assert.equal(r1.gap, 0);
+  assert.deepEqual(sel!.advanced, top);
+  assert.ok(sel!.advanced.includes('you'));
+  assert.equal(r1!.gap, 0);
   assert.ok(selectionLines(x, 'zh')[0].includes('× 80%'));
 
   // 二階: the same NPC entities (after the month's growth), nobody else.
   const field = cohortField(s, CONTESTS.toi2, 0);
-  const ids = sel.advanced.filter((id) => id !== 'you');
-  assert.deepEqual(field.cohort.ids, ids);
-  assert.deepEqual(field.npcs, ids.map((id) => grown(sel.npcs[id].e, CONTESTS.toi2.cohortGrowth)));
+  const ids = sel!.advanced.filter((id) => id !== 'you');
+  assert.deepEqual(field!.cohort.ids, ids);
+  assert.deepEqual(field!.npcs, ids.map((id) => grown(sel!.npcs[id].e, CONTESTS.toi2.cohortGrowth)));
   playTo(s, TOI2 + 1, { hook: (st) => (toi2Session = st.roundContest ?? toi2Session) });
-  assert.deepEqual(toi2Session.cohort.ids, ids);
-  assert.equal(toi2Session.npcByDay[0].length, 11);
+  assert.deepEqual(toi2Session!.cohort!.ids, ids);
+  assert.equal(toi2Session!.npcByDay![0].length, 11);
 });
 
 test('二階 does not decide the team; the 決選 after APIO does (75/15/10, then 40/60)', () => {
@@ -139,12 +140,12 @@ test('二階 does not decide the team; the 決選 after APIO does (75/15/10, the
   const s = campGame(seed, 85);
   playTo(s, TOI2 + 2);
   const r2 = s.results.find((r) => r.contestId === 'toi2');
-  assert.equal(r2.qualified, null);
-  assert.equal(r2.pendingFinal, true);
-  assert.equal(r2.selection.stage, 'stage2');
-  assert.equal(r2.fieldSize, 12);
+  assert.equal(r2!.qualified, null);
+  assert.equal(r2!.pendingFinal, true);
+  assert.equal(r2!.selection!.stage, 'stage2');
+  assert.equal(r2!.fieldSize, 12);
   assert.equal(hasQual(s.player, 'ioi', 0), false, 'no IOI flag before APIO');
-  assert.equal(s.selection.phase, 'final');
+  assert.equal(s.selection!.phase, 'final');
   assert.ok(upcomingEvents(s, 10).some((u) => u.ev.id === 'toi_final'), '決選 in the calendar while pending');
   playTo(s, APIO);
   assert.equal(hasQual(s.player, 'ioi', 0), false);
@@ -152,21 +153,22 @@ test('二階 does not decide the team; the 決選 after APIO does (75/15/10, the
   const f = s.results.find((r) => r.contestId === 'toiFinal');
   assert.ok(f, '決選 recorded');
   assert.equal(f.week, APIO);
-  assert.equal(f.selection.apio, true);
-  assert.equal(s.selection.phase, 'done');
+  const final = f.selection as FinalSummary;
+  assert.equal(final.apio, true);
+  assert.equal(s.selection!.phase, 'done');
   assert.equal(f.fieldSize, 12);
-  for (const row of f.selection.rows) {
-    near(row.stage2, 0.75 * row.mockPct + 0.15 * row.daily + 0.1 * row.apioPct, 0.11);
+  for (const row of final.rows) {
+    near(row.stage2, 0.75 * row.mockPct + 0.15 * row.daily + 0.1 * row.apioPct!, 0.11);
     near(row.final, 0.4 * row.prelim + 0.6 * row.stage2, 0.11);
   }
-  const finals = f.selection.rows.map((r) => r.final);
+  const finals = final.rows.map((r) => r.final);
   assert.deepEqual(finals, [...finals].sort((a, b) => b - a));
-  near(f.selection.cutoff, finals[3]);
+  near(final.cutoff, finals[3]);
   assert.equal(hasQual(s.player, 'ioi', 0), f.rank <= 4);
   assert.equal(!!f.qualified, f.rank <= 4);
   // The cohort sat APIO.
-  for (const id of s.selection.advanced) {
-    const rec = id === 'you' ? s.selection.player : s.selection.npcs[id];
+  for (const id of s.selection!.advanced!) {
+    const rec = id === 'you' ? s.selection!.player : s.selection!.npcs[id];
     assert.equal(typeof rec.apio, 'number');
   }
   assert.ok(!upcomingEvents(s, 10).some((u) => u.ev.id === 'toi_final'));
@@ -182,8 +184,9 @@ test('no APIO result: the 決選 still happens, with 第二階段 = 80/20', () =
   assert.ok(!s.results.some((r) => r.contestId === 'apio'));
   const f = s.results.find((r) => r.contestId === 'toiFinal');
   assert.ok(f);
-  assert.equal(f.selection.apio, false);
-  for (const row of f.selection.rows) {
+  const final = f.selection as FinalSummary;
+  assert.equal(final.apio, false);
+  for (const row of final.rows) {
     assert.equal(row.apioPct, null);
     near(row.stage2, 0.8 * row.mockPct + 0.2 * row.daily, 0.11);
   }
@@ -213,7 +216,7 @@ test('interactive camps: the result screen preview matches the applied result', 
       const finished = s.pendingContest.finished;
       const rngBefore = { ...s.rng };
       const copy = JSON.parse(JSON.stringify(s));
-      const r = finishPendingContest(s);
+      const r = finishPendingContest(s) as FinalizedResult;
       if (finished && ['toi1', 'toi2'].includes(r.contestId)) {
         const preview = pendingResult(copy);
         assert.deepEqual(copy.rng, rngBefore, 'preview draws no randomness');
@@ -230,12 +233,12 @@ test('old saves: a camp without a cohort falls back to the independent field', (
   const s = campGame(3);
   playTo(s, TOI1 + 1);
   // Simulate a save from before cohorts: the running camp has no cohort.
-  delete s.roundContest.cohort;
-  delete s.roundContest.npcPerfect;
+  delete s.roundContest!.cohort;
+  delete s.roundContest!.npcPerfect;
   s.selection = null;
   playTo(s, APIO + 2);
   const r1 = s.results.find((r) => r.contestId === 'toi1');
-  assert.equal(r1.selection, undefined);
+  assert.equal(r1!.selection, undefined);
   assert.ok(!s.results.some((r) => r.contestId === 'toiFinal'));
   const r2 = s.results.find((r) => r.contestId === 'toi2');
   if (r2) {
@@ -256,7 +259,7 @@ test('history: the text export lists the 複選, 第二階段 and 決選 lines',
   const en = exportText(s, 'en');
   assert.ok(en.includes('Stage-1 score = mocks') && en.includes('TOI Final Selection'));
   const f = s.results.find((r) => r.contestId === 'toiFinal');
-  const line = contestLine(f, 'zh');
-  assert.ok(f.qualified ? line.includes('晉級') : /差 \d+\.\d 分入選國手/.test(line), line);
+  const line = contestLine(f!, 'zh');
+  assert.ok(f!.qualified ? line.includes('晉級') : /差 \d+\.\d 分入選國手/.test(line), line);
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(s)));
 });

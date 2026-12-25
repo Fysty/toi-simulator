@@ -8,10 +8,11 @@ import { SCHEDULE } from '../../src/data/schedule.ts';
 import { REGIONS } from '../../src/data/regions.ts';
 import { REGIONAL } from '../../src/data/problems/highSchool/regional.ts';
 import { STYLES } from '../../src/data/problems/highSchool/styles.ts';
+import type { ActivityId, GameState, Message } from '../../src/core/types.ts';
 
-const exam = SCHEDULE.find(e => e.id === 'regional').week;
-const advice = m => m.art === 'regional_tip' || m.art === 'regional_practice';
-const play = (s, plan) => advanceWeek(s, { plan, focus: 'math' }, { interactiveContests: true });
+const exam = SCHEDULE.find(e => e.id === 'regional')!.week;
+const advice = (m: Message) => m.art === 'regional_tip' || m.art === 'regional_practice';
+const play = (s: GameState, plan: ActivityId[]) => advanceWeek(s, { plan, focus: 'math' }, { interactiveContests: true });
 
 test('the club preview gives bilingual tips about the styles that appear on the saved paper', () => {
   for (const region of REGIONS) {
@@ -19,16 +20,16 @@ test('the club preview gives bilingual tips about the styles that appear on the 
     const { main, secondary } = regionalMix(g);
     const [first] = play(g, clubPlan).filter(advice);
     assert.equal(first.art, 'regional_tip');
-    for (const lang of ['zh', 'en']) {
+    for (const lang of ['zh', 'en'] as const) {
       assert.ok(first[lang].includes(region[lang]));
       assert.ok(first[lang].includes(STYLES[main].advice[lang]));
     }
     g = migrateSave(JSON.stringify(g));
     const [second] = play(g, clubPlan).filter(advice);
     assert.equal(second.art, 'regional_practice');
-    for (const lang of ['zh', 'en']) assert.ok(second[lang].includes(STYLES[secondary].practice[lang]));
+    for (const lang of ['zh', 'en'] as const) assert.ok(second[lang].includes(STYLES[secondary].practice[lang]));
     while (g.week <= exam) assert.ok(!play(g, clubPlan).some(advice));
-    const titles = g.pendingContest.run.problems.map(p => p.name.zh);
+    const titles = g.pendingContest!.run!.problems.map(p => p.name.zh);
     for (const style of [main, secondary]) {
       const chosen = REGIONAL[style].flat().filter(c => titles.includes(c.name.zh));
       assert.ok(chosen.some(STYLES[style].matches));
@@ -38,7 +39,7 @@ test('the club preview gives bilingual tips about the styles that appear on the 
 });
 
 test('club and training help only when attended, with one chance per school week', () => {
-  const messages = (seed, plan, options = {}) => {
+  const messages = (seed: number, plan: ActivityId[], options: { week?: number; training?: boolean; burnout?: number; energy?: number } = {}) => {
     const s = newGame({ seed });
     s.week = options.week ?? 4;
     s.player.flags.trainingClass = options.training ?? true;

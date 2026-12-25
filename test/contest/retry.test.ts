@@ -27,10 +27,11 @@ import {
   FRESH_CAP,
 } from '../../src/core/contestSession.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
+import type { Session, TopicId } from '../../src/core/types.ts';
 
-const entity = (level) => {
+const entity = (level: number) => {
   const p = createPlayer({ rng: createRng(1) });
-  for (const k of Object.keys(p.skills)) p.skills[k] = level;
+  for (const k of Object.keys(p.skills) as TopicId[]) p.skills[k] = level;
   return { skills: { ...p.skills }, speed: level, debug: level, impl: level, stress: 0, form: 0 };
 };
 
@@ -52,7 +53,7 @@ test('a failed subtask can be attempted again', () => {
   const n = run.events.length;
   assert.ok(actRun(run, { type: 'attempt', problem: 0, subtasks: [0] }, rng));
   const ev = run.events.slice(n).find((e) => e.kind === 'stuck');
-  assert.equal(ev.retry, true);
+  assert.equal(ev!.retry, true);
   // Solved subtasks still can't be chosen; hacking still ends real work.
   st.solved[1] = true;
   assert.equal(canAct(run, { type: 'attempt', problem: 0, subtasks: [1] }), false);
@@ -75,9 +76,9 @@ test('insight accumulates on each failed try and is capped', () => {
   // Related subtasks (anything covering the brute force) learn a little too.
   const last = run.problems[0].subtasks.length - 1;
   assert.ok(st.insight[last] > 0 && st.insight[last] <= INSIGHT_CAP);
-  const v = problemView({ run, noise: [[0]], day: 0 }, 0);
-  assert.equal(v.subtasks[0].insight, 1);
-  assert.ok(v.subtasks.every((x) => x.insight >= 0 && x.insight <= 1));
+  const v = problemView({ run, noise: [[0]], day: 0 } as unknown as Session, 0);
+  assert.equal(v!.subtasks![0].insight, 1);
+  assert.ok(v!.subtasks!.every((x) => x.insight >= 0 && x.insight <= 1));
 });
 
 test('fresh eyes is 0 right after failing and grows with time away, capped', () => {
@@ -116,12 +117,12 @@ test('a retry has at least the first-try chance in the same state', () => {
     actRun(run, { type: 'attempt', problem: 0, subtasks: [last] }, rng);
     if (!run.progress[0].failed[last]) continue;
     const again = attemptInfo(run, 0, [last]);
-    assert.ok(again.retry);
-    assert.ok(again.p >= first.p, `${again.p} < ${first.p}`);
-    assert.ok(again.p > first.p, 'insight helps');
+    assert.ok(again!.retry);
+    assert.ok(again!.p >= first!.p, `${again!.p} < ${first!.p}`);
+    assert.ok(again!.p > first!.p, 'insight helps');
     actRun(run, { type: 'rest' }, rng);
     actRun(run, { type: 'rest' }, rng);
-    assert.ok(attemptInfo(run, 0, [last]).p > again.p, 'fresh eyes help');
+    assert.ok(attemptInfo(run, 0, [last])!.p > again!.p, 'fresh eyes help');
     checked++;
   }
   assert.ok(checked >= 5, `checked ${checked}`);
@@ -131,17 +132,17 @@ test('perceivedAttempt reports retries and their bonus', () => {
   const rng = createRng(5);
   const s = startContest(CONTESTS.toi1, { ...createPlayer({ rng: createRng(5) }), stress: 0 }, rng);
   act(s, { type: 'read' }, rng);
-  const st = s.run.progress[0];
+  const st = s.run!.progress[0];
   const before = perceivedAttempt(s, 0, [0]);
-  assert.equal(before.retry, false);
-  assert.equal(before.bonus, 0);
+  assert.equal(before!.retry, false);
+  assert.equal(before!.bonus, 0);
   st.failed[0] = true;
-  st.failedAt[0] = s.run.t - 3 * FRESH_RATE;
+  st.failedAt[0] = s.run!.t - 3 * FRESH_RATE;
   st.insight[0] = 5;
   const after = perceivedAttempt(s, 0, [0]);
-  assert.equal(after.retry, true);
-  assert.equal(after.bonus, 8);
-  assert.ok(after.p >= before.p);
+  assert.equal(after!.retry, true);
+  assert.equal(after!.bonus, 8);
+  assert.ok(after!.p >= before!.p);
 });
 
 test('a successful retry logs ac with retry: true', () => {
@@ -175,8 +176,8 @@ test('the greedy policy retries failed subtasks when it is worth it', () => {
   });
   run.t = 60;
   const a = autoAction(run);
-  assert.equal(a.type, 'attempt');
-  assert.equal(a.problem, 0);
+  assert.equal(a!.type, 'attempt');
+  assert.equal(a!.problem, 0);
 });
 
 test('a player who only ever retries still cannot exceed the time limit', () => {
@@ -199,7 +200,7 @@ test('a player who only ever retries still cannot exceed the time limit', () => 
 test('an old session without insight fields is migrated on load and plays', () => {
   const rng = createRng(12);
   const p = createPlayer({ rng: createRng(12) });
-  for (const k of Object.keys(p.skills)) p.skills[k] = 50;
+  for (const k of Object.keys(p.skills) as TopicId[]) p.skills[k] = 50;
   const s = startContest(CONTESTS.toi1, p, rng);
   act(s, { type: 'read' }, rng);
   for (let k = 0; k < 3; k++) act(s, { type: 'attempt', problem: 0 }, rng);
@@ -211,7 +212,7 @@ test('an old session without insight fields is migrated on load and plays', () =
   }
   migrateSession(old);
   const v = problemView(old, 0);
-  assert.ok(v.subtasks.every((x) => x.insight === 0));
+  assert.ok(v!.subtasks!.every((x) => x.insight === 0));
   assert.ok(perceivedAttempt(old, 0));
   canAct(old.run, { type: 'attempt', problem: 0, subtasks: [0] });
   assert.ok(Array.isArray(old.run.progress[0].insight));

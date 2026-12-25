@@ -19,7 +19,7 @@ export default defineConfig(
   },
   {
     // What tsconfig.json covers is also checked with type information.
-    files: ['src/**', 'scripts/**', 'demo/**', 'test/ui/**', 'vite.config.ts'],
+    files: ['src/**', 'scripts/**', 'demo/**', 'test/**', 'vite.config.ts'],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: { parserOptions: { projectService: true } },
   },
@@ -29,11 +29,12 @@ export default defineConfig(
     rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'error' },
   },
   {
-    files: ['test/ui/**'],
+    files: ['test/**'],
     rules: {
       // node:test waits for its tests by itself.
       '@typescript-eslint/no-floating-promises': ['error', { allowForKnownSafeCalls: [{ from: 'package', package: 'node:test', name: ['test'] }] }],
       // Tests poke at raw JSON from storage.
+      '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
       '@typescript-eslint/no-unsafe-call': 'off',
       '@typescript-eslint/no-unsafe-member-access': 'off',

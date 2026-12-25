@@ -22,8 +22,9 @@ import {
   compactEvent,
 } from '../../src/core/history.ts';
 import { contestDef } from '../../src/core/region.ts';
+import type { BackgroundId, GameState, Player, Skills } from '../../src/core/types.ts';
 
-const play = (persona, seed, bg = 'early_coder', opts = {}) => {
+const play = (persona: string, seed: number, bg: BackgroundId = 'early_coder', opts: { interactiveContests?: boolean } = {}) => {
   const plan = makeAutoPlanner(persona);
   const s = newGame({ seed, backgroundId: bg });
   while (!s.ending) {
@@ -37,11 +38,11 @@ const play = (persona, seed, bg = 'early_coder', opts = {}) => {
   return s;
 };
 
-const games = new Map();
+const games = new Map<string, GameState>();
 const game = (persona = 'grinder', seed = 11, interactive = false) => {
   const k = `${persona}|${seed}|${interactive}`;
   if (!games.has(k)) games.set(k, play(persona, seed, 'early_coder', { interactiveContests: interactive }));
-  return games.get(k);
+  return games.get(k)!;
 };
 
 test('every week records the plan, focus and a stats snapshot', () => {
@@ -53,21 +54,21 @@ test('every week records the plan, focus and a stats snapshot', () => {
     const leave = e.messages.some((m) => m.art === 'leave' && m.tone === 'good');
     assert.ok(Array.isArray(e.plan) && e.plan.length === (weekInfo(e.week).vacation || leave ? 6 : 4), `plan of week ${e.week}`);
     for (const id of e.plan) assert.ok(ACTIVITIES[id], id);
-    assert.ok(TOPIC_IDS.includes(e.focus));
-    for (const id of TOPIC_IDS) assert.equal(typeof e.stats.skills[id], 'number');
-    for (const k of ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug']) assert.ok(Number.isFinite(e.stats[k]), k);
+    assert.ok(TOPIC_IDS.includes(e.focus!));
+    for (const id of TOPIC_IDS) assert.equal(typeof e.stats!.skills[id], 'number');
+    for (const k of ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug'] as const) assert.ok(Number.isFinite(e.stats![k]), k);
   }
   // The last snapshot matches the player (rounded).
-  const last = s.log.at(-1).stats;
-  assert.equal(last.stress, Math.round(s.player.stress));
-  assert.equal(last.skills.dp, Math.round(s.player.skills.dp * 10) / 10);
+  const last = s.log.at(-1)!.stats;
+  assert.equal(last!.stress, Math.round(s.player.stress));
+  assert.equal(last!.skills.dp, Math.round(s.player.skills.dp * 10) / 10);
 });
 
 test('burned-out weeks record rest as the plan actually played', () => {
   const s = newGame({ seed: 3, backgroundId: 'ordinary' });
   s.player.flags.burnout = 1;
   advanceWeek(s, { plan: ['judge', 'judge', 'judge', 'judge', 'judge', 'judge'], focus: 'dp' });
-  assert.ok(s.log[0].plan.every((id) => id === 'rest'));
+  assert.ok(s.log[0].plan!.every((id) => id === 'rest'));
   assert.equal(s.log[0].focus, 'dp');
 });
 
@@ -80,9 +81,9 @@ test('contest detail is kept with its result and linked to its week', () => {
       assert.ok(entry, `log entry for ${r.contestId} @ ${r.week}`);
       if (r.contestId === 'toiFinal') continue; // the 決選: a ranking, no problems
       const def = CONTESTS[r.contestId];
-      assert.equal(r.days.length, def.days ?? 1);
+      assert.equal(r.days!.length, def.days ?? 1);
       let total = 0;
-      for (const d of r.days) {
+      for (const d of r.days!) {
         assert.equal(d.perProblem.length, d.problems.length);
         assert.equal(d.perProblem.reduce((a, b) => a + b, 0), d.score);
         total += d.score;
@@ -97,12 +98,12 @@ test('contest detail is kept with its result and linked to its week', () => {
       }
       assert.equal(total, r.score);
       if (r.weeks) {
-        assert.equal(r.weeks.length, r.days.length);
+        assert.equal(r.weeks.length, r.days!.length);
         assert.equal(r.weeks.at(-1), r.week);
       }
     }
     // The grouped history shows each contest in its week.
-    const shown = historyByTerm(s).flatMap((t) => t.weeks.flatMap((w) => w.contests.map((r) => [r, w.entry.week])));
+    const shown = historyByTerm(s).flatMap((t) => t.weeks.flatMap((w) => w.contests.map((r) => [r, w.entry.week] as const)));
     assert.equal(shown.length, s.results.length);
     for (const [r, w] of shown) assert.equal(r.week, w);
   }
@@ -118,18 +119,18 @@ test('interactive and headless play record the same history', () => {
   assert.deepEqual(a.results[0], b.results[0]);
   // Same contests in the same weeks (scores may differ once the runs drift).
   assert.deepEqual(a.results.map((r) => [r.week, r.contestId]), b.results.map((r) => [r.week, r.contestId]));
-  const keys = (rs) => rs.map((r) => Object.keys(r).sort().join(','));
+  const keys = (rs: object[]) => rs.map((r) => Object.keys(r).sort().join(','));
   assert.deepEqual(new Set(keys(a.results)), new Set(keys(b.results)));
   const first = a.results[0].week;
-  const before = (s) => s.log.filter((e) => e.week < first).map((e) => [e.plan, e.focus, e.stats]);
+  const before = (s: GameState) => s.log.filter((e) => e.week < first).map((e) => [e.plan, e.focus, e.stats]);
   assert.deepEqual(before(a), before(b));
 });
 
 test('stat deltas', () => {
   const a = statsSnapshot({
-    skills: Object.fromEntries(TOPIC_IDS.map((id) => [id, 10])),
+    skills: Object.fromEntries(TOPIC_IDS.map((id) => [id, 10])) as Skills,
     speed: 10, debug: 10, impl: 10, energy: 80, stress: 30, motivation: 60, grades: 70, rating: null, apcs: null, gsat: null,
-  });
+  } as Player);
   const b = structuredClone(a);
   b.skills.dp = 12;
   b.skills.graph = 10.3; // below the threshold
@@ -159,7 +160,7 @@ test('stat deltas', () => {
 
 test('text export lists every week and every contest', () => {
   const s = game();
-  for (const lang of ['zh', 'en']) {
+  for (const lang of ['zh', 'en'] as const) {
     const text = exportText(s, lang);
     for (const e of s.log) assert.ok(text.includes(`[${e.label[lang]}]`), e.label[lang]);
     for (const r of s.results) {
@@ -176,7 +177,7 @@ test('text export lists every week and every contest', () => {
 });
 
 test('a full game saves well under 500 KB', () => {
-  for (const [persona, seed] of [['grinder', 11], ['grinder', 1], ['balanced', 21]]) {
+  for (const [persona, seed] of [['grinder', 11], ['grinder', 1], ['balanced', 21]] as const) {
     const s = persona === 'grinder' && seed === 11 ? game() : game(persona, seed);
     const kb = JSON.stringify(s).length / 1024;
     assert.ok(kb < 500, `${persona} ${seed}: ${kb.toFixed(0)} KB`);
@@ -196,12 +197,12 @@ test('old saves (messages only, short results) still format', () => {
       { week: 2, label: weekInfo(2).label, messages: [{ zh: '🏁 比賽', en: '🏁 Contest', tone: 'contest' }] },
     ],
     results: [{ week: 2, year: 0, contestId: 'nhspc', score: 120, maxScore: 600, rank: 30, fieldSize: 80, award: null, qualified: null, gap: 5, review: null }],
-  };
+  } as unknown as GameState;
   const terms = historyByTerm(old);
   assert.equal(terms.length, 1);
   assert.ok(terms[0].weeks.every((w) => w.deltas.length === 0));
   assert.equal(terms[0].weeks[2].contests.length, 1);
-  for (const lang of ['zh', 'en']) {
+  for (const lang of ['zh', 'en'] as const) {
     const text = exportText(old, lang);
     assert.doesNotMatch(text, /undefined|NaN|\[object Object\]/);
     for (const e of old.log) assert.ok(text.includes(e.label[lang]));

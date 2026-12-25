@@ -16,10 +16,11 @@ import {
 import { TOTAL_WEEKS } from '../../src/core/calendar.ts';
 import { autoPlan } from '../../src/core/autoplay.ts';
 import { withContest } from '../support/withContest.ts';
+import type { ContestDef, ContestId, GameState } from '../../src/core/types.ts';
 
-const ID = 'zzStaged';
+const ID = 'zzStaged' as string as ContestId;
 const WEEK = 5;
-const baseDef = (extra = {}) => ({
+const baseDef = (extra: Partial<ContestDef> = {}): ContestDef => ({
   id: ID,
   zh: '測試選訓營',
   en: 'Test Camp',
@@ -37,11 +38,11 @@ const baseDef = (extra = {}) => ({
   ...extra,
 });
 
-const playTo = (s, week, opts) => {
+const playTo = (s: GameState, week: number, opts?: { interactiveContests?: boolean }) => {
   while (s.week < week) advanceWeek(s, autoPlan(s), opts);
 };
-const ours = (s) => s.results.filter((r) => r.contestId === ID);
-const weekMsgs = (s, w) => s.log.find((x) => x.week === w).messages;
+const ours = (s: GameState) => s.results.filter((r) => r.contestId === ID);
+const weekMsgs = (s: GameState, w: number) => s.log.find((x) => x.week === w)!.messages;
 
 test('dayGap 1: rounds fire in consecutive weeks; result and hooks only after the last round', () => {
   withContest(baseDef(), [WEEK], (calls) => {
@@ -77,7 +78,7 @@ test('dayGap 1: rounds fire in consecutive weeks; result and hooks only after th
 
 test('a JSON round-trip between rounds replays the same game', () => {
   withContest(baseDef(), [WEEK], () => {
-    const play = (roundTrip) => {
+    const play = (roundTrip: boolean) => {
       let s = newGame({ seed: 32, backgroundId: 'early_coder' });
       playTo(s, WEEK + 1);
       assert.ok(s.roundContest);
@@ -112,7 +113,7 @@ test('interactive: one pending screen per round, with an interim standing in bet
       const r = finishPendingContest(s);
       assert.equal(s.pendingContest, null);
       if (pc.day === 0) {
-        assert.equal(r.interim, true);
+        assert.ok('interim' in r && r.interim);
         assert.equal(r.round, 1);
         assert.equal(r.total, r.roundScore);
         assert.ok(r.rank >= 1 && r.rank <= r.fieldSize);
@@ -127,7 +128,7 @@ test('interactive: one pending screen per round, with an interim standing in bet
         assert.match(up[0].name.en, /Round 2/);
         s = JSON.parse(JSON.stringify(s)); // save / load between rounds
       } else {
-        assert.ok(!r.interim);
+        assert.ok(!('interim' in r));
         assert.equal(r.days.length, 2);
         assert.equal(r.score, r.days[0].run.score + r.days[1].run.score);
         assert.equal(calls.length, 1);
@@ -159,12 +160,12 @@ test('a schedule entry in a later round week does not double-fire', () => {
     playTo(s, WEEK + 4);
     assert.equal(ours(s).length, 1);
     assert.equal(calls.length, 1);
-    assert.equal(s.results.find((r) => r.contestId === ID).week, WEEK + 1);
+    assert.equal(s.results.find((r) => r.contestId === ID)!.week, WEEK + 1);
   });
 });
 
 test('eligibility is checked at round 1 only', () => {
-  withContest(baseDef({ entry: 'zzPass' }), [WEEK], (calls) => {
+  withContest(baseDef({ entry: 'zzPass' as string as ContestId }), [WEEK], (calls) => {
     const s = newGame({ seed: 36, backgroundId: 'ordinary' });
     s.player.qualifications.push('zzPass@0');
     playTo(s, WEEK + 1);
@@ -198,7 +199,7 @@ test('a game that ends between rounds does not crash', () => {
 test('dayGap 0 (or missing) behaves exactly like before', () => {
   const noGap = baseDef();
   delete noGap.dayGap;
-  const play = (def) =>
+  const play = (def: ContestDef) =>
     withContest(def, [WEEK], (calls) => {
       const s = newGame({ seed: 38, backgroundId: 'early_coder' });
       playTo(s, WEEK + 1);

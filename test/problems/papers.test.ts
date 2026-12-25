@@ -11,22 +11,23 @@ import { paperPool } from '../../src/core/contest/paperPool.ts';
 import { prelimPapers } from '../../src/core/contest/prelim.ts';
 import { PRELIM_POOLS as slots } from '../../src/data/problems/toiPrelim/index.ts';
 import { hash } from '../support/games.ts';
+import type { Problem, TopicId, TopicMix } from '../../src/core/types.ts';
 
-const prelim = CONTESTS.toiPrelim.topicRule;
+const prelim = CONTESTS.toiPrelim.topicRule!;
 const ok = { excess: 0, missing: 0 };
 
 test('only primary topics count, across both rounds of each camp', () => {
   assert.deepEqual(topicGap(['ds', 'ds', 'ds', 'graph', 'math'], prelim), ok);
   assert.deepEqual(topicGap(['ds', 'ds', 'ds', 'graph', 'graph'], prelim), { excess: 0, missing: 1 });
   assert.deepEqual(topicGap(['ds', 'ds', 'ds', 'ds', 'graph'], prelim), { excess: 1, missing: 1 });
-  for (const id of ['toi1', 'toi2']) {
-    const rule = CONTESTS[id].topicRule;
-    const first = ['ds', 'ds', 'ds', 'dp'];
+  for (const id of ['toi1', 'toi2'] as const) {
+    const rule = CONTESTS[id].topicRule!;
+    const first: TopicId[] = ['ds', 'ds', 'ds', 'dp'];
     assert.deepEqual(topicGap([...first, 'dp', 'math', 'math', 'graph'], rule), ok);
     assert.equal(topicGap([...first, 'ds', 'math', 'math', 'graph'], rule).excess, 1);
   }
-  assert.throws(() => primaryOf({ label: 'A', secondary: 'math' }), /primary topic for A/);
-  assert.throws(() => primaryOf({ label: 'B', primary: 'unknown' }), /primary topic for B/);
+  assert.throws(() => primaryOf({ label: 'A', secondary: 'math' } as TopicMix), /primary topic for A/);
+  assert.throws(() => primaryOf({ label: 'B', primary: 'unknown' as TopicId }), /primary topic for B/);
 });
 
 test('a new topic never rerolls a slot, name, difficulty or point split', () => {
@@ -35,19 +36,19 @@ test('a new topic never rerolls a slot, name, difficulty or point split', () => 
     for (let seed = 0; seed < 100; seed++) {
       const rng = createRng(seed);
       const control = createRng(seed);
-      const { days, fallback } = planPapers(def, rng, new Set());
+      const { days, fallback } = planPapers(def, rng, new Set())!;
       assert.equal(fallback, undefined);
       assert.equal(days.length, def.days);
       const all = days.flat();
-      assert.deepEqual(topicGap(all.map(primaryOf), def.topicRule), ok);
+      assert.deepEqual(topicGap(all.map(primaryOf), def.topicRule!), ok);
       assert.equal(new Set(all.map(p => p.name.zh)).size, all.length);
       if (def.id === 'nhspc') counts.add(all.length);
-      const used = new Set();
+      const used = new Set<string>();
       for (const [day, paper] of days.entries()) {
         const base = generateProblems({ ...def, topicRule: undefined }, control, day, { used });
-        const slots = ps => ps.map(p => [p.name, p.day, p.label, p.difficulty, p.subtasks]);
+        const slots = (ps: Problem[]) => ps.map(p => [p.name, p.day, p.label, p.difficulty, p.subtasks]);
         assert.deepEqual(slots(paper), slots(base));
-        assert.ok(paper.every(p => p.primary === p.topics[0].id && p.secondary === (p.topics[1] ?? p.topics[0]).id));
+        assert.ok(paper.every(p => p.primary === p.topics![0].id && p.secondary === (p.topics![1] ?? p.topics![0]).id));
       }
       assert.deepEqual(rng, control);
     }
@@ -56,7 +57,7 @@ test('a new topic never rerolls a slot, name, difficulty or point split', () => 
 });
 
 test('replaying the old regional field preserves procedural papers, NPC scores and the post-contest RNG', () => {
-  for (const id of ['regional', 'ioicamp', 'apio', 'ioi']) {
+  for (const id of ['regional', 'ioicamp', 'apio', 'ioi'] as const) {
     const rng = createRng(977);
     assert.equal(planPapers(CONTESTS[id], rng, new Set()), undefined);
     assert.deepEqual(rng, createRng(977));
@@ -78,37 +79,37 @@ test('both camp papers are fixed before NPC play and survive the break between r
     assert.deepEqual(s.problemsByDay, other.problemsByDay);
     assert.notDeepEqual(s.npcTotals, other.npcTotals);
     const before = structuredClone(s.problemsByDay);
-    assert.deepEqual(s.run.problems, before[0]);
+    assert.deepEqual(s.run!.problems, before[0]);
     autoFinish(s, g.rng);
     assert.ok(s.awaitingRound);
     g.roundContest = s;
     const loaded = migrateSave(JSON.stringify(g));
     for (const state of [g, loaded]) {
-      const session = startNextRound(state.roundContest, state.player, state.rng);
-      assert.deepEqual(session.run.problems, before[1]);
+      const session = startNextRound(state.roundContest!, state.player, state.rng);
+      assert.deepEqual(session.run!.problems, before[1]);
       autoFinish(session, state.rng);
     }
     assert.deepEqual(loaded.rng, g.rng);
-    assert.deepEqual(loaded.roundContest.days, JSON.parse(JSON.stringify(s.days)));
-    assert.deepEqual(loaded.roundContest.npcTotals, s.npcTotals);
+    assert.deepEqual(loaded.roundContest!.days, JSON.parse(JSON.stringify(s.days)));
+    assert.deepEqual(loaded.roundContest!.npcTotals, s.npcTotals);
   }
 });
 
 test('an impossible pool reports the smallest shortfall and explicit rounds are preserved', () => {
   const def = CONTESTS.toi1;
-  const { days, fallback } = planPapers(def, createRng(3), new Set(), [], ['dp']);
+  const { days, fallback } = planPapers(def, createRng(3), new Set(), [], ['dp'])!;
   assert.deepEqual(fallback, { excess: 5, missing: 3 });
   assert.equal(days.flat().length, 8);
   assert.ok(days.flat().every(p => p.primary === 'dp'));
   const fixed = structuredClone(days);
   const mixed = planPapers(def, createRng(3), new Set(), [fixed[0]]);
-  assert.deepEqual(mixed.days[0], days[0]);
-  assert.deepEqual(mixed.fallback, { excess: 1, missing: 0 });
-  assert.ok(mixed.days[1].every(p => p.primary !== 'dp'));
+  assert.deepEqual(mixed!.days[0], days[0]);
+  assert.deepEqual(mixed!.fallback, { excess: 1, missing: 0 });
+  assert.ok(mixed!.days[1].every(p => p.primary !== 'dp'));
   const g = newGame({ seed: 3 });
   g.pendingContest = startContest(def, g.player, g.rng, { papers: fixed });
   assert.deepEqual(g.pendingContest.problemsByDay, days);
-  assert.deepEqual(migrateSave(g).pendingContest.problemsByDay, days);
+  assert.deepEqual(migrateSave(g).pendingContest!.problemsByDay, days);
 });
 
 test('all paper codes still replay, only eligible combinations can be freshly drawn', () => {
@@ -123,8 +124,8 @@ test('all paper codes still replay, only eligible combinations can be freshly dr
   // Exercise every bin of the uniform random draw, including the last.
   for (const [i, index] of eligible.entries()) {
     const seed = freshSeed(undefined, () => (i + 0.5) / eligible.length);
-    assert.equal(seed % combinations, index);
-    draw(seed).forEach(p => seen.add(p.id));
+    assert.equal(seed! % combinations, index);
+    draw(seed!).forEach(p => seen.add(p.id));
   }
   assert.equal(seen.size, 25);
   let fewest = Infinity;
@@ -135,10 +136,10 @@ test('all paper codes still replay, only eligible combinations can be freshly dr
     const available = candidates(previous);
     fewest = Math.min(fewest, available.length);
     const next = freshSeed(previous, () => nextFloat(rng));
-    assert.ok(next >= 0 && next < 1_000_000);
-    assert.ok(available.includes(next % combinations));
-    assert.ok(draw(next).every(p => !previous.includes(p)));
-    assert.deepEqual(topicGap(draw(next).map(primaryOf), prelim), ok);
+    assert.ok(next! >= 0 && next! < 1_000_000);
+    assert.ok(available.includes(next! % combinations));
+    assert.ok(draw(next!).every(p => !previous.includes(p)));
+    assert.deepEqual(topicGap(draw(next!).map(primaryOf), prelim), ok);
   }
   assert.equal(fewest, 967);
   const one = paperPool(slots.map(pool => [pool[0]]), prelim);

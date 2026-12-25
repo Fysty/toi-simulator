@@ -9,13 +9,14 @@ import { PARENT_ODDS, WARMING_RESULTS, favourAfterContest, favourAfterExam, init
 import { SCHEDULE } from '../../src/data/schedule.ts';
 import { FIXTURES, loadFixture } from '../support/fixtures.ts';
 import { play } from '../support/games.ts';
+import type { GameState, ParentType, Player, PlayerAward } from '../../src/core/types.ts';
 
 const TYPES = PARENT_ODDS.map(([t]) => t);
 // Words that would name the hidden type.
 const NAMING = /strict|hands[- ]?off|warming|嚴格|開明|放任|不管|放寬|家長類型|parent type/i;
 
 // A casual player whose grades are kept low, so exams go badly and the parents event fires.
-function playLow(parents, seed, weeks = TOTAL_WEEKS, setup = (s) => s) {
+function playLow(parents: ParentType, seed: number, weeks = TOTAL_WEEKS, setup = (s: GameState): GameState => s) {
   const s = setup(newGame({ seed, backgroundId: 'ordinary' }));
   s.player.parents = parents;
   const plan = makeAutoPlanner('casual');
@@ -25,7 +26,7 @@ function playLow(parents, seed, weeks = TOTAL_WEEKS, setup = (s) => s) {
   }
   return s;
 }
-const examLines = (s) => s.log.flatMap((e) => e.messages.filter((m) => m.art === 'exam'));
+const examLines = (s: GameState) => s.log.flatMap((e) => e.messages.filter((m) => m.art === 'exam'));
 
 test('the parents are rolled from the seed, with roughly the documented odds', () => {
   assert.equal(newGame({ seed: 7 }).player.parents, newGame({ seed: 7 }).player.parents);
@@ -46,20 +47,23 @@ test('the parents are rolled from the seed, with roughly the documented odds', (
 
 test('好感 starts and grows the same for every parent type (the type stays hidden)', () => {
   for (const seed of [1, 2, 3, 4, 5]) {
-    for (const backgroundId of ['ordinary', 'gifted_math', 'cram_kid']) {
+    for (const backgroundId of ['ordinary', 'gifted_math', 'cram_kid'] as const) {
       const p = newGame({ seed, backgroundId }).player;
       assert.deepEqual(initialFavour(p), p.favour);
-      for (const t of TYPES) assert.deepEqual(initialFavour({ ...p, parents: t }), p.favour, `${t}, seed ${seed}, ${backgroundId}`);
+      for (const t of TYPES) {
+        const withType: Player = { ...p, parents: t };
+        assert.deepEqual(initialFavour(withType), p.favour, `${t}, seed ${seed}, ${backgroundId}`);
+      }
     }
   }
   // Gains: the same for every type, from the same start.
   const start = newGame({ seed: 1 }).player;
-  const after = (t, f) => {
+  const after = (t: ParentType, f: (p: Player) => void) => {
     const p = structuredClone({ ...start, parents: t, favour: { teacher: 50, parents: 50 } });
     f(p);
     return p.favour;
   };
-  for (const f of [(p) => favourAfterExam(p, 90), (p) => favourAfterExam(p, 70), (p) => favourAfterContest(p, true, true), (p) => favourAfterContest(p, false, true)]) {
+  for (const f of [(p: Player) => favourAfterExam(p, 90), (p: Player) => favourAfterExam(p, 70), (p: Player) => favourAfterContest(p, true, true), (p: Player) => favourAfterContest(p, false, true)]) {
     const want = after('strict', f);
     assert.ok(want.parents > 50 && want.teacher > 50);
     for (const t of TYPES) assert.deepEqual(after(t, f), want, t);
@@ -89,7 +93,7 @@ test('the parent type is never named in the messages', () => {
 });
 
 test('hands-off parents are never upset: no stress, no bad line', () => {
-  const p = { ...newGame({ seed: 1 }).player, parents: 'handsOff' };
+  const p: Player = { ...newGame({ seed: 1 }).player, parents: 'handsOff' };
   assert.equal(parentUpset(p), 0);
   for (let k = 0; k < 20; k++) {
     for (const r of [parentReaction(p, createRng(k), 12), parentNag(p, createRng(k))]) assert.ok(r.stress === 0 && !r.bad);
@@ -110,8 +114,8 @@ test('strict parents are upset by a bad exam, like before', () => {
 });
 
 test('warming parents mind less with each result, and not at all on the national team', () => {
-  const p = { ...newGame({ seed: 1 }).player, parents: 'warming' };
-  const up = (quals, awards = []) => parentUpset({ ...p, qualifications: quals, awards });
+  const p: Player = { ...newGame({ seed: 1 }).player, parents: 'warming' };
+  const up = (quals: string[], awards: PlayerAward[] = []) => parentUpset({ ...p, qualifications: quals, awards });
   assert.equal(up([]), 1);
   assert.ok(up(['nhspc@0']) < 1 && up(['nhspc@0']) > up(['nhspc@0', 'toi1@0']));
   const many = Array.from({ length: WARMING_RESULTS }, (_, i) => `nhspc@${i}`);
@@ -129,7 +133,7 @@ test('warming parents mind less with each result, and not at all on the national
 });
 
 // A fresh game at a given week (no contest played), with 好感 set.
-function at(week, favour = { teacher: 80, parents: 80 }) {
+function at(week: number, favour = { teacher: 80, parents: 80 }) {
   const s = newGame({ seed: 9 });
   s.week = week;
   s.player.favour = { ...favour };
@@ -139,65 +143,65 @@ function at(week, favour = { teacher: 80, parents: 80 }) {
 test('公假: who may ask, and when', () => {
   const vacation = [...Array(52).keys()].find((w) => weekInfo(w).vacation);
   const school = [...Array(52).keys()].find((w) => !weekInfo(w).vacation);
-  assert.equal(leaveChance(at(vacation)), null);
-  assert.ok(leaveChance(at(school)) > 0);
-  assert.equal(leaveChance(at(school, { teacher: LEAVE_MIN_FAVOUR - 1, parents: 90 })), null);
-  assert.equal(leaveChance(at(school, { teacher: 90, parents: LEAVE_MIN_FAVOUR - 1 })), null);
-  assert.ok(leaveChance(at(school, { teacher: LEAVE_MIN_FAVOUR, parents: LEAVE_MIN_FAVOUR })) > 0);
-  const s = at(school);
+  assert.equal(leaveChance(at(vacation!)), null);
+  assert.ok(leaveChance(at(school!))! > 0);
+  assert.equal(leaveChance(at(school!, { teacher: LEAVE_MIN_FAVOUR - 1, parents: 90 })), null);
+  assert.equal(leaveChance(at(school!, { teacher: 90, parents: LEAVE_MIN_FAVOUR - 1 })), null);
+  assert.ok(leaveChance(at(school!, { teacher: LEAVE_MIN_FAVOUR, parents: LEAVE_MIN_FAVOUR }))! > 0);
+  const s = at(school!);
   requestLeave(s);
   assert.equal(leaveChance(s), null, 'already asked this week');
   assert.throws(() => requestLeave(s));
-  const over = at(school);
-  over.ending = { id: 'ordinary' };
+  const over = at(school!);
+  over.ending = { id: 'ordinary' } as never;
   assert.equal(leaveChance(over), null);
-  const waiting = at(school);
-  waiting.pendingContest = {};
+  const waiting = at(school!);
+  waiting.pendingContest = {} as never;
   assert.equal(leaveChance(waiting), null);
   assert.equal(leaveBlock(waiting), 'busy');
-  assert.equal(leaveBlock(at(vacation)), 'vacation');
+  assert.equal(leaveBlock(at(vacation!)), 'vacation');
   assert.equal(leaveBlock(s), 'asked');
-  assert.equal(leaveBlock(at(school, { teacher: 0, parents: 90 })), 'favour');
-  assert.equal(leaveBlock(at(school)), null);
+  assert.equal(leaveBlock(at(school!, { teacher: 0, parents: 90 })), 'favour');
+  assert.equal(leaveBlock(at(school!)), null);
 });
 
 test('no 公假 in a camp week (school is already missed) or while burned out', () => {
-  const toi1 = SCHEDULE.find((e) => e.type === 'contest' && e.id === 'toi1').week;
+  const toi1 = SCHEDULE.find((e) => e.type === 'contest' && e.id === 'toi1')!.week;
   assert.ok(!weekInfo(toi1).vacation);
   const outside = at(toi1);
-  assert.ok(leaveChance(outside) > 0, 'not in the camp: school as usual, so leave can be asked');
+  assert.ok(leaveChance(outside)! > 0, 'not in the camp: school as usual, so leave can be asked');
   const camper = at(toi1);
   camper.player.qualifications.push(`toi1@${weekInfo(toi1).year}`);
   assert.equal(leaveChance(camper), null);
   assert.equal(leaveBlock(camper), 'camp');
   // The camp's second week, once 一模 is played.
   advanceWeek(camper, { plan: ['judge', 'judge', 'judge', 'judge'], focus: 'dp' });
-  if (camper.pendingContest) delete camper.pendingContest;
+  if (camper.pendingContest) camper.pendingContest = null;
   assert.ok(camper.roundContest, 'the camp is running');
   assert.equal(leaveBlock(camper), 'camp');
   const tired = at(toi1 - 3);
-  assert.ok(leaveChance(tired) > 0);
+  assert.ok(leaveChance(tired)! > 0);
   tired.player.flags.burnout = 1;
   assert.equal(leaveChance(tired), null);
   assert.equal(leaveBlock(tired), 'burnout');
 });
 
 test('公假 is likelier right before a contest than far from one, and with more 好感', () => {
-  const regional = SCHEDULE.find((e) => e.type === 'contest' && e.id === 'regional').week;
+  const regional = SCHEDULE.find((e) => e.type === 'contest' && e.id === 'regional')!.week;
   const near = leaveChance(at(regional - 1));
   const far = leaveChance(at(regional - 8));
   assert.ok(!weekInfo(regional - 1).vacation && !weekInfo(regional - 8).vacation);
-  assert.ok(near > far + 0.3, `${near} vs ${far}`);
-  assert.ok(leaveChance(at(regional)) >= near);
-  assert.ok(leaveChance(at(regional - 1, { teacher: 95, parents: 95 })) > leaveChance(at(regional - 1, { teacher: 55, parents: 95 })));
+  assert.ok(near! > far! + 0.3, `${near} vs ${far}`);
+  assert.ok(leaveChance(at(regional))! >= near!);
+  assert.ok(leaveChance(at(regional - 1, { teacher: 95, parents: 95 }))! > leaveChance(at(regional - 1, { teacher: 55, parents: 95 }))!);
   for (const w of [regional - 8, regional - 1, regional]) {
     const c = leaveChance(at(w));
-    assert.ok(c >= 0.05 && c <= 0.95);
+    assert.ok(c! >= 0.05 && c! <= 0.95);
   }
 });
 
 test('granted 公假: 6 slots that week, 4 again after, grades and 好感 cost', () => {
-  const regional = SCHEDULE.find((e) => e.type === 'contest' && e.id === 'regional').week;
+  const regional = SCHEDULE.find((e) => e.type === 'contest' && e.id === 'regional')!.week;
   let s;
   for (let seed = 0; ; seed++) {
     s = newGame({ seed });
@@ -212,7 +216,7 @@ test('granted 公假: 6 slots that week, 4 again after, grades and 好感 cost',
   assert.equal(slotsFor(s), 6);
   const grades = s.player.grades;
   const msgs = advanceWeek(s, { plan: ['judge', 'judge', 'judge', 'judge', 'judge', 'judge'], focus: 'dp' });
-  assert.equal(s.log.at(-1).plan.length, 6);
+  assert.equal(s.log.at(-1)!.plan!.length, 6);
   assert.ok(msgs.some((m) => m.art === 'leave' && m.zh.includes('公假')));
   assert.ok(s.player.grades < grades - 2.5);
   assert.equal(s.leave, null);
@@ -221,7 +225,7 @@ test('granted 公假: 6 slots that week, 4 again after, grades and 好感 cost',
   s.leave = { week: s.week, granted: false };
   assert.equal(slotsFor(s), 4);
   const out = advanceWeek(s, { plan: ['judge', 'judge', 'judge', 'judge', 'judge', 'judge'], focus: 'dp' });
-  assert.equal(s.log.at(-1).plan.length, 4);
+  assert.equal(s.log.at(-1)!.plan!.length, 4);
   assert.ok(out.some((m) => m.art === 'leave'));
   assert.equal(s.leave, null);
   // A stale request from another week gives nothing.

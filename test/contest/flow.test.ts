@@ -22,10 +22,11 @@ import {
 } from '../../src/core/game.ts';
 import { autoPlan } from '../../src/core/autoplay.ts';
 import { withContest } from '../support/withContest.ts';
+import type { ContestDef, ContestId, FinalizedResult, GameState } from '../../src/core/types.ts';
 
-const ID = 'zzMultiDay';
+const ID = 'zzMultiDay' as string as ContestId;
 const WEEK = 5;
-const def = (extra = {}) => ({
+const def = (extra: Partial<ContestDef> = {}): ContestDef => ({
   id: ID,
   zh: '測試多日賽',
   en: 'Test Multi-day',
@@ -42,7 +43,7 @@ const def = (extra = {}) => ({
 
 const opts = { interactiveContests: true };
 // Play interactive weeks until our contest is pending (other contests are auto-played).
-function toOurContest(s) {
+function toOurContest(s: GameState) {
   while (s.pendingContest?.contestId !== ID) {
     if (s.pendingContest) {
       autoPlayPendingContest(s);
@@ -57,10 +58,10 @@ function toOurContest(s) {
 test('a week that triggers a contest leaves it un-entered until enterPendingContest', () => {
   withContest(def(), [WEEK], () => {
     let s = toOurContest(newGame({ seed: 51, backgroundId: 'ordinary' }));
-    assert.equal(s.pendingContest.entered, false);
+    assert.equal(s.pendingContest!.entered, false);
     assert.equal(isContestEntered(s.pendingContest), false);
     // The week's log (with the 開始了 line) is already there to be read.
-    assert.ok(s.log.at(-1).messages.some((m) => m.tone === 'contest' && m.zh.includes('開始了')));
+    assert.ok(s.log.at(-1)!.messages.some((m) => m.tone === 'contest' && m.zh.includes('開始了')));
     s = JSON.parse(JSON.stringify(s)); // reload
     assert.equal(isContestEntered(s.pendingContest), false);
     assert.throws(() => advanceWeek(s, autoPlan(s), opts), /pending contest/);
@@ -74,14 +75,14 @@ test('a week that triggers a contest leaves it un-entered until enterPendingCont
 test('old saves without the entered flag: entered on load once anything happened', () => {
   withContest(def(), [WEEK], () => {
     const s = toOurContest(newGame({ seed: 52, backgroundId: 'ordinary' }));
-    const old = (x) => {
+    const old = (x: GameState) => {
       const o = JSON.parse(JSON.stringify(x));
       delete o.pendingContest.entered;
       o.version = 1;
       return JSON.stringify(o);
     };
     assert.equal(isContestEntered(migrateSave(old(s)).pendingContest), false);
-    act(s.pendingContest, { type: 'read' }, s.rng);
+    act(s.pendingContest!, { type: 'read' }, s.rng);
     assert.equal(isContestEntered(migrateSave(old(s)).pendingContest), true);
   });
 });
@@ -93,28 +94,28 @@ test('an interactive multi-day contest pauses after each day; nextDay resumes', 
     const pc = () => s.pendingContest;
     for (let day = 0; day < 2; day++) {
       let guard = 0;
-      while (!pc().dayOver) {
+      while (!pc()!.dayOver) {
         assert.ok(guard++ < 500);
-        contestAction(s, playerAutoAction(pc()));
+        contestAction(s, playerAutoAction(pc()!)!);
       }
-      assert.equal(pc().day, day);
-      assert.equal(pc().days.length, day + 1);
-      assert.equal(pc().run, null);
-      assert.equal(pc().finished, false);
+      assert.equal(pc()!.day, day);
+      assert.equal(pc()!.days.length, day + 1);
+      assert.equal(pc()!.run, null);
+      assert.equal(pc()!.finished, false);
       assert.equal(contestAction(s, { type: 'rest' }), false, 'act refused at a day break');
       assert.throws(() => finishPendingContest(s), /not finished/);
       s = JSON.parse(JSON.stringify(s)); // reload on the day-end screen
-      assert.equal(pc().dayOver, true);
+      assert.equal(pc()!.dayOver, true);
       nextContestDay(s);
-      assert.equal(pc().dayOver, false);
-      assert.equal(pc().day, day + 1);
-      assert.ok(pc().run);
+      assert.equal(pc()!.dayOver, false);
+      assert.equal(pc()!.day, day + 1);
+      assert.ok(pc()!.run);
       assert.throws(() => nextContestDay(s), /day break/);
     }
     autoPlayPendingContest(s);
-    assert.equal(pc().finished, true);
-    assert.ok(!pc().dayOver);
-    const r = finishPendingContest(s);
+    assert.equal(pc()!.finished, true);
+    assert.ok(!pc()!.dayOver);
+    const r = finishPendingContest(s) as FinalizedResult;
     assert.equal(r.days.length, 3);
     assert.equal(s.pendingContest, null);
   });
@@ -125,8 +126,8 @@ test('autoFinish plays through day breaks without stopping', () => {
     const s = toOurContest(newGame({ seed: 54, backgroundId: 'ordinary' }));
     contestAction(s, { type: 'read' });
     autoPlayPendingContest(s);
-    assert.equal(s.pendingContest.finished, true);
-    assert.equal(s.pendingContest.days.length, 3);
+    assert.equal(s.pendingContest!.finished, true);
+    assert.equal(s.pendingContest!.days.length, 3);
   });
 });
 
@@ -170,6 +171,6 @@ test('the last week waits for 看結局; old saves show the ending', () => {
   assert.equal(endingShown(copy), false);
   seeEnding(copy);
   assert.equal(endingShown(copy), true);
-  delete s.endingSeen; // a save from before the flag
+  delete (s as Partial<GameState>).endingSeen; // a save from before the flag
   assert.equal(endingShown(migrateSave(JSON.stringify({ ...s, version: 1 }))), true);
 });

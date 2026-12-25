@@ -7,7 +7,7 @@ import { loadSave, migrateSave, SAVE_VERSION } from '../../src/core/save.ts';
 import { FIXTURES, readFixture } from '../support/fixtures.ts';
 
 // Unreadable saves, each with a pattern the error message must match.
-const BAD = [
+const BAD: [raw: unknown, message: RegExp][] = [
   ['{not json', /not valid JSON/], ['', /not valid JSON/], [undefined, /not valid JSON/],
   ['null', /not an object/], ['[]', /not an object/], ['5', /not an object/], ['"x"', /not an object/],
   [null, /not an object/], [[], /not an object/], [[{ version: 1 }], /not an object/], [5, /not an object/],
@@ -24,13 +24,13 @@ const BAD = [
 test('migrateSave throws a useful error for unreadable saves', () => {
   for (const [raw, msg] of BAD) assert.throws(() => migrateSave(raw), msg, JSON.stringify(raw));
   // A failed migration keeps the original error as the cause.
-  assert.throws(() => migrateSave('{"version":1,"pendingContest":5}'), (err) => err.cause instanceof Error);
+  assert.throws(() => migrateSave('{"version":1,"pendingContest":5}'), (err: Error) => err.cause instanceof Error);
 });
 
 test('loadSave gives null for unreadable saves and passes the reason to onError', () => {
   for (const [raw, msg] of BAD) {
-    const errors = [];
-    assert.equal(loadSave(raw, (e) => errors.push(e)), null, JSON.stringify(raw));
+    const errors: Error[] = [];
+    assert.equal(loadSave(raw, (e) => errors.push(e as Error)), null, JSON.stringify(raw));
     assert.equal(errors.length, 1, JSON.stringify(raw));
     assert.match(errors[0].message, msg);
     assert.equal(loadSave(raw), null); // no onError: still no throw
@@ -44,7 +44,7 @@ test('an object input is not mutated, even when its migration fails', () => {
   const raw = readFixture('e06b001-mid-contest-wa');
   const obj = JSON.parse(raw);
   const loaded = loadSave(obj);
-  assert.equal(loaded.version, SAVE_VERSION);
+  assert.equal(loaded!.version, SAVE_VERSION);
   assert.deepEqual(obj, JSON.parse(raw));
   const broken = { version: 1, pendingContest: { run: { problems: [{}] } } };
   assert.equal(loadSave(broken), null);

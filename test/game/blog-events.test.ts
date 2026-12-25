@@ -7,7 +7,7 @@ import { RANDOM_EVENTS } from '../../src/data/events.ts';
 import { BLOG_EVENTS } from '../../src/data/blogEvents.ts';
 import { bilingual, makeCtx } from '../support/events.ts';
 
-const hasCJK = (s) => /[\u4e00-\u9fff]/.test(s);
+const hasCJK = (s: string) => /[\u4e00-\u9fff]/.test(s);
 
 test('blog events: unique ids, none clashing with the other random events', () => {
   const ids = BLOG_EVENTS.map((e) => e.id);
@@ -23,9 +23,9 @@ test('blog events: when() works on a fresh game in every week, and each can fire
   const s = newGame({ seed: 3, backgroundId: 'ordinary' });
   s.player.rating = 1700;
   s.player.stress = 60;
-  for (let y = 0; y < 3; y++) for (const q of ['nhspc', 'toi1', 'toi2']) addQual(s.player, q, y);
+  for (let y = 0; y < 3; y++) for (const q of ['nhspc', 'toi1', 'toi2'] as const) addQual(s.player, q, y);
   for (let y = 0; y < 3; y++) {
-    for (const id of ['regional', 'nhspc']) {
+    for (const id of ['regional', 'nhspc'] as const) {
       s.results.push({ week: 0, year: y, contestId: id, score: 0, maxScore: 100, rank: 5, fieldSize: 40, award: null, qualified: null, gap: null, review: null });
     }
   }
@@ -54,7 +54,7 @@ test('blog events: apply() on a fresh game says bilingual text and keeps stats f
       assert.ok(['good', 'bad', 'info', 'muted'].includes(m.tone), `${e.id}: tone ${m.tone}`);
     }
     const p = s.player;
-    for (const k of ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug', 'impl']) assert.ok(Number.isFinite(p[k]), `${e.id}: ${k}`);
+    for (const k of ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug', 'impl'] as const) assert.ok(Number.isFinite(p[k]), `${e.id}: ${k}`);
     assert.ok(JSON.stringify(s), e.id);
   }
 });

@@ -6,9 +6,10 @@ import { TOPIC_IDS } from '../../src/data/topics.ts';
 import { generateProblems, effectiveSkill, compactProblem, runApcs, pickProblemName, APCS_IMPL } from '../../src/core/contest.ts';
 import { startContest, startNextRound, autoFinish, finalizeContest, contestReview } from '../../src/core/contestSession.ts';
 import { createPlayer } from '../../src/core/player.ts';
+import type { Entity, ProblemSetDef, Session, Skills, TopicMix } from '../../src/core/types.ts';
 
-const APCS_LIKE = { problemsPerDay: 4, difficulty: [6, 60], subtasks: [1, 2] };
-const DEFS = { ...CONTESTS, apcsLike: APCS_LIKE, single: { problemsPerDay: 3, difficulty: [10, 50], subtasks: [1, 1] } };
+const APCS_LIKE: ProblemSetDef = { problemsPerDay: 4, difficulty: [6, 60], subtasks: [1, 2] };
+const DEFS: Record<string, ProblemSetDef> = { ...CONTESTS, apcsLike: APCS_LIKE, single: { problemsPerDay: 3, difficulty: [10, 50], subtasks: [1, 1] } };
 
 test('no problem ever has fewer than 2 subtasks (every def, many seeds)', () => {
   for (let seed = 1; seed <= 60; seed++) {
@@ -24,14 +25,14 @@ test('no problem ever has fewer than 2 subtasks (every def, many seeds)', () => 
   }
 });
 
-const strong = (seed) => {
+const strong = (seed: number) => {
   const p = createPlayer({ rng: createRng(seed) });
   for (const id of TOPIC_IDS) p.skills[id] = 40;
   return p;
 };
 
 test('APCS implementation problems have at least 2 subtasks', () => {
-  assert.ok(APCS_IMPL.subtasks[0] >= 2);
+  assert.ok(APCS_IMPL.subtasks![0] >= 2);
   for (let seed = 1; seed <= 50; seed++) {
     assert.ok(generateProblems(APCS_IMPL, createRng(seed)).every((pr) => pr.subtasks.length >= 2));
   }
@@ -47,13 +48,13 @@ test('topics: 1–3 distinct ids, weights sum to 1, sorted, primary is the top o
     const rng = createRng(seed);
     for (const def of Object.values(CONTESTS)) {
       for (const pr of generateProblems(def, rng)) {
-        const ids = pr.topics.map((t) => t.id);
+        const ids = pr.topics!.map((t) => t.id);
         assert.ok(ids.length >= 1 && ids.length <= 3);
         assert.equal(new Set(ids).size, ids.length);
         assert.ok(ids.every((id) => TOPIC_IDS.includes(id)));
-        assert.ok(Math.abs(pr.topics.reduce((a, t) => a + t.w, 0) - 1) < 1e-9);
-        assert.ok(pr.topics.every((t) => t.w > 0));
-        for (let i = 1; i < ids.length; i++) assert.ok(pr.topics[i - 1].w >= pr.topics[i].w);
+        assert.ok(Math.abs(pr.topics!.reduce((a, t) => a + t.w, 0) - 1) < 1e-9);
+        assert.ok(pr.topics!.every((t) => t.w > 0));
+        for (let i = 1; i < ids.length; i++) assert.ok(pr.topics![i - 1].w >= pr.topics![i].w);
         assert.equal(pr.primary, ids[0]);
         const c = compactProblem(pr);
         assert.equal(c.primary, pr.primary);
@@ -70,16 +71,16 @@ test('topics: 1–3 distinct ids, weights sum to 1, sorted, primary is the top o
 });
 
 test('effectiveSkill is the weighted blend of the problem topics', () => {
-  const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 0]));
+  const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 0])) as Skills;
   Object.assign(skills, { dp: 60, graph: 20, ds: 40 });
-  const e = { skills, impl: 0, form: 0, stress: 0 };
-  const pr = { primary: 'dp', topics: [{ id: 'dp', w: 0.5 }, { id: 'graph', w: 0.3 }, { id: 'ds', w: 0.2 }] };
+  const e = { skills, impl: 0, form: 0, stress: 0 } as Entity;
+  const pr: TopicMix = { primary: 'dp', topics: [{ id: 'dp', w: 0.5 }, { id: 'graph', w: 0.3 }, { id: 'ds', w: 0.2 }] };
   assert.ok(Math.abs(effectiveSkill(e, pr, { brute: false }) - (30 + 6 + 8)) < 1e-9);
   // Brute force still leans on the 實作 stat.
   const e2 = { ...e, impl: 80 };
   assert.ok(Math.abs(effectiveSkill(e2, pr, { brute: true }) - (0.5 * 44 + 40)) < 1e-9);
   // Old saves (no topics) still work.
-  assert.ok(Math.abs(effectiveSkill(e, { primary: 'dp', secondary: 'graph' }, {}) - (42 + 6)) < 1e-9);
+  assert.ok(Math.abs(effectiveSkill(e, { primary: 'dp', secondary: 'graph' }, { brute: false }) - (42 + 6)) < 1e-9);
 });
 
 test('names are unique within every contest, across days and camp rounds', () => {
@@ -100,15 +101,15 @@ test('names are unique within every contest, across days and camp rounds', () =>
       assert.deepEqual(new Set(s.usedNames), new Set(names));
       assert.ok(JSON.parse(JSON.stringify(s)).usedNames.length === names.length);
       const r = finalizeContest(s, def);
-      assert.ok(r.days.flatMap((d) => d.problems).every((c) => c.name.zh && c.topics.length));
+      assert.ok(r.days.flatMap((d) => d.problems).every((c) => c.name.zh && c.topics!.length));
     }
   }
 });
 
 test('the name fallback works with a tiny pool', () => {
   const pool = [{ zh: '甲', en: 'A' }, { zh: '乙', en: 'B' }];
-  const used = new Set();
-  const def = { problemsPerDay: 11, difficulty: [10, 90], subtasks: [2, 4] };
+  const used = new Set<string>();
+  const def: ProblemSetDef = { problemsPerDay: 11, difficulty: [10, 90], subtasks: [2, 4] };
   const day0 = generateProblems(def, createRng(4), 0, { used, names: pool });
   const day1 = generateProblems(def, createRng(5), 1, { used, names: pool });
   const all = [...day0, ...day1].map((pr) => pr.name);
@@ -122,7 +123,7 @@ test('the name fallback works with a tiny pool', () => {
 
 test('the review splits lost points across topics and is deterministic', () => {
   const p = strong(5);
-  const run = (seed) => {
+  const run = (seed: number) => {
     const rng = createRng(seed);
     const s = autoFinish(startContest(CONTESTS.nhspc, p, rng), rng);
     return { s, r: finalizeContest(s, CONTESTS.nhspc) };
@@ -134,15 +135,15 @@ test('the review splits lost points across topics and is deterministic', () => {
   const rev = contestReview(a.s);
   if (rev) {
     assert.match(rev.zh, /輸在/);
-    assert.ok(rev.topics.length >= 1 && rev.topics.length <= 2);
-    assert.equal(rev.topics[0], rev.topic);
+    assert.ok(rev.topics!.length >= 1 && rev.topics!.length <= 2);
+    assert.equal(rev.topics![0], rev.topic);
   }
   // Hand-made session: a lost 50/50 dp+graph problem splits evenly.
   const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 100]));
   const pr = { primary: 'dp', topics: [{ id: 'dp', w: 0.5 }, { id: 'graph', w: 0.5 }], subtasks: [{ points: 40, req: 1, brute: true }, { points: 60, req: 1 }] };
-  const s = { entity: { skills, form: 0, stress: 0 }, baseStress: 0, problemsByDay: [[pr]], days: [{ detail: [{ solved: [false, false], hack: 0 }] }] };
+  const s = { entity: { skills, form: 0, stress: 0 }, baseStress: 0, problemsByDay: [[pr]], days: [{ detail: [{ solved: [false, false], hack: 0 }] }] } as unknown as Session;
   const r = contestReview(s);
-  assert.deepEqual(r.topics, ['dp', 'graph']);
-  assert.equal(r.points, 100);
-  assert.match(r.zh, /動態規劃和圖論/);
+  assert.deepEqual(r!.topics, ['dp', 'graph']);
+  assert.equal(r!.points, 100);
+  assert.match(r!.zh, /動態規劃和圖論/);
 });

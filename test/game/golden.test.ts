@@ -8,16 +8,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { hash, headless, interactive, engineDays, play } from '../support/games.ts';
+import { hash, headless, interactive, engineDays, play, type PlayOptions } from '../support/games.ts';
 import { loadFixture } from '../support/fixtures.ts';
+import type { BackgroundId } from '../../src/core/types.ts';
 
 const FILE = new URL('./golden.json', import.meta.url);
 const UPDATE = process.env.GOLDEN_UPDATE === '1';
 const stored = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {};
-const fresh = {};
+const fresh: Record<string, object> = {};
 
-const CASES = [
-  ...['grinder', 'balanced', 'casual', 'gradesFirst', 'reckless'].map((p, i) => ['headless', p, ['ordinary', 'early_coder', 'gifted_math', 'cram_kid', 'science_class'][i], 4100 + i]),
+type Case = [mode: string, persona: string, background: string, seed: number, scripted?: number, opts?: PlayOptions];
+const CASES: Case[] = [
+  ...['grinder', 'balanced', 'casual', 'gradesFirst', 'reckless'].map((p, i): Case => ['headless', p, ['ordinary', 'early_coder', 'gifted_math', 'cram_kid', 'science_class'][i], 4100 + i]),
   ['headless', 'grinder', 'science_class', 4200],
   // Interactive: the 4th value is how many scripted actions start each contest
   // day (the greedy policy plays the rest). 4361 reaches 二階, APIO and the
@@ -49,41 +51,41 @@ const CASES = [
   ['engine', 'days', 'mixed', 5000, 400],
 ];
 
-const keyOf = ([mode, persona, bg, seed, scripted, opts]) =>
+const keyOf = ([mode, persona, bg, seed, scripted, opts]: Case) =>
   mode === 'save' ? `save:${bg}:${persona}:${scripted}` : mode === 'engine' ? `engine:${seed}:${scripted}` : `${mode}:${persona}:${bg}:${seed}${scripted === undefined ? '' : `:${scripted}`}` +
   (opts?.oldSave ? `:old-${opts.oldSave.shape}@${opts.oldSave.at}` : '') +
   (opts?.reload ? ':reload' : '');
 
 // Raw skills, difficulties and times can differ in the last bits across
 // architectures. Match the paper replay's precision only when hashing.
-const engineValue = (_, v) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(10)) : v;
+const engineValue = (_: string, v: unknown) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(10)) : v;
 
 for (const c of CASES) {
   const [mode, persona, bg, seed, scripted, opts] = c;
   const key = keyOf(c);
   test(`golden ${key}`, () => {
-    if (mode === 'engine') return check(key, { runs: hash(engineDays(seed, scripted), engineValue) });
+    if (mode === 'engine') return check(key, { runs: hash(engineDays(seed, scripted!), engineValue) });
     // Interactive games also hash every contest action, the events it logged and
     // the run right after it (clock, stress, progress incl. insight and topic
     // evidence), so small changes in the contest rules show up even when they
     // don't change a final score.
     const trace = createHash('sha256');
-    const traced = { ...opts, trace: (a, evs, _, run) => trace.update(JSON.stringify([a, evs, run.t, run.me.stress, run.progress])) };
+    const traced: PlayOptions = { ...opts, trace: (a, evs, _, run) => void trace.update(JSON.stringify([a, evs, run.t, run.me.stress, run.progress])) };
     const s = mode === 'headless'
-      ? headless(persona, bg, seed)
+      ? headless(persona, bg as BackgroundId, seed)
       : mode === 'save'
         ? play(loadFixture(bg), persona, scripted, traced)
-        : interactive(persona, bg, seed, scripted, traced);
+        : interactive(persona, bg as BackgroundId, seed, scripted, traced);
     // The save-format version stamp is left out, so bumping SAVE_VERSION (with a
     // migration) doesn't change the hashes: the game itself must not change.
     const { version: _version, ...rest } = s;
-    const got = { state: hash(rest), results: hash(s.results), log: hash(s.log), rng: hash(s.rng), ending: s.ending?.id };
+    const got: Record<string, string | undefined> = { state: hash(rest), results: hash(s.results), log: hash(s.log), rng: hash(s.rng), ending: s.ending?.id };
     if (mode !== 'headless') got.trace = trace.digest('hex').slice(0, 16);
     check(key, got);
   });
 }
 
-function check(key, got) {
+function check(key: string, got: object) {
   fresh[key] = got;
   if (UPDATE) return;
   assert.ok(stored[key], `no stored golden for ${key}; run GOLDEN_UPDATE=1 node --test test/game/golden.test.ts`);

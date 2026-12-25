@@ -8,13 +8,13 @@ const SAVES = new URL('../fixtures/saves/', import.meta.url);
 export const FIXTURES = readdirSync(SAVES).filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''));
 
 /** A stored save as it was written: the JSON text. */
-export const readFixture = (name) => readFileSync(new URL(`${name}.json`, SAVES), 'utf8');
+export const readFixture = (name: string) => readFileSync(new URL(`${name}.json`, SAVES), 'utf8');
 
 /** A stored save, loaded the way the game loads a save (migrateSave throws if it can't). */
-export function loadFixture(name) {
+export function loadFixture(name: string) {
   try {
     return migrateSave(readFixture(name));
   } catch (err) {
-    throw new Error(`fixture ${name} did not load: ${err.message}`, { cause: err });
+    throw new Error(`fixture ${name} did not load: ${(err as Error).message}`, { cause: err });
   }
 }
