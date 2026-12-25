@@ -30,14 +30,31 @@ export const CLIPS = {
   doze: [[2800, { eyes: 'blink', mouth: 'flat', fx: 'zzz' }], [600, { eyes: 'wide', mouth: 'open' }]],
   /** Head on the desk. */
   nap: [[3800, { head: [0, 5], eyes: 'blink', mouth: 'flat', fx: 'zzz' }]],
-  read: [[1700, { arms: 'both', prop: 'book', eyes: 'down' }], [200, { arms: 'both', prop: 'book', eyes: 'blink' }], [1700, { arms: 'both', prop: 'book', eyes: 'down' }]],
+  read: [[1700, { arms: 'both', prop: 'book_back', eyes: 'down' }], [200, { arms: 'both', prop: 'book_back', eyes: 'blink' }], [1700, { arms: 'both', prop: 'book_back', eyes: 'down' }]],
   games: [[1300, { arms: 'both', prop: 'games', eyes: 'down' }], [900, { arms: 'both', prop: 'games', eyes: 'wide', mouth: 'open' }], [1300, { arms: 'both', prop: 'games', eyes: 'down', mouth: 'smile' }]],
   ball: [[2400, { arms: 'hold', prop: 'sports', mouth: 'smile' }]],
-  cards: [[1200, { arms: 'both', prop: 'cards', eyes: 'down' }], [800, { arms: 'both', prop: 'cards', eyes: 'left' }], [1300, { arms: 'both', prop: 'cards', eyes: 'happy', mouth: 'smile' }]],
+  cards: [[1200, { arms: 'both', prop: 'cards_back', eyes: 'down' }], [800, { arms: 'both', prop: 'cards_back', eyes: 'left' }], [1300, { arms: 'both', prop: 'cards_back', eyes: 'happy', mouth: 'smile' }]],
   /** With whoever sits on the left. */
   talk: turns(4, 400, { eyes: 'left', mouth: 'open', fx: 'talk' }, { eyes: 'left', mouth: 'smile', fx: 'talk' }),
   /** Aaaah, into the fan on the right. */
   fan: [[600, { eyes: 'right' }], [2000, { eyes: 'right', mouth: 'open' }], [800, { eyes: 'happy', mouth: 'smile' }]],
+  // ---------- in a contest ----------
+  /** Waiting for the judge, longer than it can take. */
+  nervous: [
+    [500, { eyes: 'right', mouth: 'flat' }], [500, { eyes: 'wide', mouth: 'wavy', fx: 'sweat' }], [150, { eyes: 'blink', mouth: 'wavy', fx: 'sweat' }],
+    [700, { eyes: 'right', mouth: 'wavy', fx: 'sweat' }], [250, { eyes: 'blink', mouth: 'open', fx: 'sweat' }], [1900, { arms: 'chin', eyes: 'right', fx: 'sweat' }],
+  ],
+  cheer: turns(5, 200, { arms: 'cheer', eyes: 'happy', mouth: 'smile', fx: 'sparkle', jump: 2 }, { arms: 'cheer', eyes: 'happy', mouth: 'open' }),
+  fist: turns(3, 350, { arms: 'fist', eyes: 'happy', mouth: 'smile', fx: 'sparkle' }, { arms: 'fist', eyes: 'happy', mouth: 'smile' }),
+  wa: [[400, { eyes: 'wide', mouth: 'open' }], [1700, { arms: 'headHold', eyes: 'blink', mouth: 'wavy' }]],
+  /** Slumped in the chair. */
+  tle: [[400, { eyes: 'wide', mouth: 'open' }], [1800, { head: [0, 4], eyes: 'dizzy', mouth: 'open', fx: 'steam' }]],
+  smirk: [[500, { eyes: 'left', mouth: 'smile' }], [500, { eyes: 'right', mouth: 'smile' }], [1100, { eyes: 'happy', mouth: 'smile' }]],
+  whistle: turns(3, 350, { eyes: 'left', mouth: 'flat', fx: 'note' }, { eyes: 'left', mouth: 'flat' }),
+  stuck: [[1100, { arms: 'chin', eyes: 'left', fx: 'question' }], [1000, { arms: 'headHold', eyes: 'blink', mouth: 'wavy', fx: 'question' }]],
+  flip: [[800, { arms: 'both', prop: 'paper_back', eyes: 'down' }], [200, { arms: 'both', prop: 'paper_back', eyes: 'blink' }], [900, { arms: 'both', prop: 'paper_back', eyes: 'down' }]],
+  /** How much time is left? The clock hangs on the right. */
+  clock: [[1500, { eyes: 'right' }], [200, { eyes: 'blink' }], [900, { eyes: 'wide' }]],
 } satisfies Record<string, Clip>;
 export type ClipId = keyof typeof CLIPS;
 
@@ -70,4 +87,10 @@ export function habits(place: Place, mood: Mood, plan: ActivityId[] = [], summer
   });
   const all = [...AT[place], ...did, ...did, ...MOODS[mood], ...(summer && place === 'home' ? ['fan', 'fan'] as const : [])];
   return all.filter((id) => !NOT[mood]?.includes(id));
+}
+
+/** Between two actions of a contest. */
+export function contestHabits(nerves: 'calm' | 'worried' | 'final'): ClipId[] {
+  if (nerves === 'final') return ['type', 'type', 'clock', 'fret'];
+  return ['type', 'write', 'think', 'flip', 'drink', 'clock', ...(nerves === 'worried' ? ['fret', 'fret'] as const : [])];
 }

@@ -4,8 +4,10 @@
 import type { Look } from '../../core/types.ts';
 import type { Mood } from './actor.ts';
 import { PixelCanvas, type Picture } from './canvas.ts';
+import type { ClipId } from './clips.ts';
 import { FRIENDS, lookOf, type Looks } from './look.ts';
 import { flags, icon, K, kid, monitor, WHITE } from './parts.ts';
+import type { Screen } from './screen.ts';
 import { stage, type Stage } from './stage.ts';
 
 export type ContestMood = 'calm' | 'worried' | 'ac' | 'wa' | 'final';
@@ -36,7 +38,7 @@ const CAMP_VENUE = { wall: '#dfd8c8', floor: '#8f8a80', board: '#2a6249' };
 /** Only depends on what the player already sees. */
 export function contestScene(
   contestId: string,
-  { look, mood = 'calm', left = 1 }: { look: Look; mood?: ContestMood; left?: number },
+  { look, mood = 'calm', left = 1, habits, screen }: { look: Look; mood?: ContestMood; left?: number; habits?: ClipId[]; screen?: Pick<Screen, 'show' | 'since'> | null },
 ): Stage {
   const v = VENUE[contestId] ?? CAMP_VENUE;
   return stage(120, 60, '', (c, front) => {
@@ -57,7 +59,7 @@ export function contestScene(
     front.rect(22, 52, 82, 8, '#d9a870').rect(22, 51, 82, 1, K);
     monitor(front, 68, 33, 26, 15, mood === 'ac' ? ['#8be0a5'] : mood === 'wa' ? ['#ff9b8f'] : undefined);
     if (mood === 'ac') front.dot(35, 27, '#f0be4a').rect(34, 29, 3, 1, '#f0be4a').dot(35, 31, '#f0be4a').dot(64, 25, '#f0be4a').rect(63, 27, 3, 1, '#f0be4a').dot(64, 29, '#f0be4a');
-    return { actor: { x: 40, y: 27, look, mood: faces[mood] }, item: { id: 'tea', x: 25, y: 40 } };
+    return { actor: { x: 40, y: 27, look, mood: faces[mood], habits }, item: { id: 'tea', x: 25, y: 40 }, screen: screen ? { x: 69, y: 34, w: 24, h: 13, ...screen } : undefined };
   });
 }
 

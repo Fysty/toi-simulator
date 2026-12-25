@@ -5,10 +5,12 @@ import {
 } from '../core/game.ts';
 import { isAvailable } from '../core/activities.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
-import type { ActivityId, BackgroundId, GameState, HeadId, Look, Message, OutfitId, TopicId } from '../core/types.ts';
+import type { ActivityId, BackgroundId, GameState, HeadId, LiveSession, Look, Message, OutfitId, TopicId } from '../core/types.ts';
 import { isCard } from './cards.ts';
 import { clockNow } from './clock.ts';
-import { canRun, runContestCommand, type ContestCommand } from './contest/state.ts';
+import { reactionTo, verdictIn } from './contest/reaction.ts';
+import { canRun, runContestCommand, shownSession, type ContestCommand } from './contest/state.ts';
+import type { ClipId } from './pixel/clips.ts';
 import { randomLook } from './pixel/look.ts';
 import { deleteSave, saveAnim, saveGame, saveLang, savePrefs, wantedPlan } from './prefs.ts';
 import { bestTitle, titleIndex, TITLES } from './rating.ts';
@@ -43,10 +45,13 @@ const WEEK_ANIM_MS = 1000;
 // Contest commands after which the screen shows something new.
 const NEWS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
 
+// These take contest time too, but nobody waits for a verdict.
+const QUICK = new Set<ContestCommand['act']>(['read', 'rest', 'test']);
+
 const L = (zh: string, en: string) => localizer(ui.lang).L(zh, en);
 
 export function dispatch(c: Command) {
-  if (ui.playing) return finishWeek(); // any input skips the week animation
+  if (skipAnimation()) return; // the input was only for that
   switch (c.type) {
     case 'lang':
       ui.lang = ui.lang === 'zh' ? 'en' : 'zh';
@@ -221,11 +226,31 @@ export function finishWeek() {
   update({ fresh: true, top: !!(next.pendingContest || next.ending) });
 }
 
+/** End an animation the player is waiting for. Returns whether there was one. */
+export function skipAnimation(): boolean {
+  if (ui.playing) finishWeek();
+  else if (ui.judging) ui.judging.done();
+  else return false;
+  return true;
+}
+
 // ---------- contests ----------
+const WRITE_MS = 1200;
+const THINK_MS = 1500; // nothing submitted in the end
+const REACT_MS = 2000;
+/** Any time in between, whatever the result: waiting longer must not mean anything. */
+const judgeMs = () => 2000 + Math.random() * 1200;
+const SUBMITS = new Set<ContestCommand['act']>(['attempt', 'optimize', 'hack']);
+
 function playContest(game: GameState, c: ContestCommand) {
   if (!isEnabled(c)) return;
   if (ui.preview && c.act === 'finish') return ui.preview.restart();
   if (c.act === 'end' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return;
+  if (ui.reacting) clearTimeout(ui.reacting);
+  ui.reacting = null;
+  ui.act = null;
+  const s = game.pendingContest && shownSession(ui.contest, game.pendingContest);
+  if (s && (SUBMITS.has(c.act) || QUICK.has(c.act))) return playAction(game, s, c);
   const week = game.pendingContest?.week;
   const messages = () => game.log.find((w) => w.week === week)?.messages ?? [];
   const seen = messages().length;
@@ -235,6 +260,42 @@ function playContest(game: GameState, c: ContestCommand) {
   update({ fresh: NEWS.has(c.act) });
   // On a phone the page scrolls: opening a problem shows its top, going back shows its card again.
   if (c.act === 'open' || c.act === 'overview') showCurrent('page', 'row');
+}
+
+/** Something that takes contest time: the character does it, and reacts. */
+function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
+  const status = 'problem' in c && c.problem !== undefined ? s.run.progress[c.problem].status : 'idle';
+  const known = s.run.events.length;
+  const wait = ui.anim && SUBMITS.has(c.act);
+  // Like a week, a submission is played on a copy, and shown when it is judged.
+  const next = wait ? structuredClone(game) : game;
+  const contest = wait ? structuredClone(ui.contest) : ui.contest;
+  runContestCommand(contest, next, c);
+  saveGame(next);
+  const { run } = shownSession(contest, next.pendingContest!)!;
+  const events = run.events.slice(known);
+  const done = () => {
+    if (ui.judging) clearTimeout(ui.judging.timer);
+    const clip = reactionTo(run, events);
+    Object.assign(ui, { judging: null, game: next, contest, act: clip && { clip, at: clockNow() } });
+    if (SUBMITS.has(c.act)) {
+      ui.reacting = setTimeout(() => {
+        ui.reacting = null;
+        update();
+      }, REACT_MS);
+    }
+    update({ fresh: NEWS.has(c.act) });
+  };
+  if (!wait) return done();
+  const phase = (name: 'write' | 'judge', clip: ClipId, ms: number, then: () => void) => {
+    const since = clockNow();
+    const job = c.act === 'hack' || c.act === 'optimize' ? c.act : status === 'wa' ? 'debug' : 'write';
+    ui.act = { clip, at: since };
+    ui.judging = { next, contest, job, phase: name, since, done, timer: setTimeout(then, ms) };
+    update();
+  };
+  const judged = verdictIn(events);
+  phase('write', 'type', judged ? WRITE_MS : THINK_MS, judged ? () => phase('judge', 'nervous', judgeMs(), done) : done);
 }
 
 /** Scroll to the picked problem, wherever it is marked with data-current. */

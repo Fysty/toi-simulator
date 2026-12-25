@@ -5,6 +5,7 @@ import { cx } from '../cx.ts';
 import { actorPicture, MOOD_POSE, ORIGIN, poseAt, type Act } from '../pixel/actor.ts';
 import type { Picture } from '../pixel/canvas.ts';
 import { iconPicture } from '../pixel/icons.ts';
+import { screenPicture, type Screen } from '../pixel/screen.ts';
 import { SKY_FRAME_MS, skyPicture, type Sky } from '../pixel/sky.ts';
 import type { ActorAt, Stage } from '../pixel/stage.ts';
 
@@ -20,7 +21,10 @@ export function Pixel({ picture, class: cls, act }: { picture: Picture | Stage; 
         <>
           <g><Paths of={picture.back} /></g>
           {picture.sky && <Weather sky={picture.sky} />}
-          <Actor {...picture.actor} act={act} item={picture.item}><g><Paths of={picture.front} /></g></Actor>
+          <Actor {...picture.actor} act={act} item={picture.item}>
+            <g><Paths of={picture.front} /></g>
+            {picture.screen && <Monitor screen={picture.screen} />}
+          </Actor>
         </>
       ) : <Paths of={picture} />}
     </svg>
@@ -52,12 +56,17 @@ function Actor({ x, y, look, mood, habits, act, item, children }: ActorAt & Pick
   );
 }
 
+function Monitor({ screen }: { screen: Screen }) {
+  const ms = useClock(() => (wantsStill() ? 1000 : Math.floor((clockNow() - screen.since) / 40) * 40));
+  return <g data-screen={screen.show} transform={`translate(${screen.x} ${screen.y})`}><Paths of={screenPicture(screen, Math.max(0, ms))} /></g>;
+}
+
 function Weather({ sky }: { sky: Sky }) {
   const frame = useClock(() => (wantsStill() ? 0 : Math.floor(clockNow() / SKY_FRAME_MS)));
   return <g data-sky={sky.weather} transform={`translate(${sky.x} ${sky.y})`}><Paths of={skyPicture(sky, frame)} /></g>;
 }
 
-export const Scene = ({ picture, class: cls }: { picture: Picture | Stage; class?: string }) => <Pixel picture={picture} class={cx('scene', cls)} />;
+export const Scene = ({ picture, class: cls, act }: { picture: Picture | Stage; class?: string; act?: Act | null }) => <Pixel picture={picture} act={act} class={cx('scene', cls)} />;
 
 export function Icon({ id }: { id: string }) {
   const picture = iconPicture(id);

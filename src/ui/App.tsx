@@ -1,5 +1,5 @@
 import { Help } from './components/Help.tsx';
-import { finishWeek } from './commands.ts';
+import { skipAnimation } from './commands.ts';
 import { cx } from './cx.ts';
 import { LangContext } from './i18n.ts';
 import { Contest } from './screens/contest/Contest.tsx';
@@ -24,17 +24,15 @@ function Screen() {
   }
 }
 
-/** During the week animation a click anywhere only skips it. */
-function skipWeek(ev: Event) {
-  if (!ui.playing) return;
-  ev.stopPropagation();
-  finishWeek();
+/** While the player waits for an animation, a click anywhere only skips it. */
+function skipFirst(ev: Event) {
+  if (skipAnimation()) ev.stopPropagation();
 }
 
 /** Animations play only inside .anim; entrances only inside .fresh (see global.css). */
 export const App = () => (
   <LangContext.Provider value={ui.lang}>
-    <div key={ui.epoch} class={cx('shell', ui.anim && 'anim', ui.anim && ui.fresh && 'fresh')} onClickCapture={skipWeek}>
+    <div key={ui.epoch} class={cx('shell', ui.anim && 'anim', ui.anim && ui.fresh && 'fresh')} onClickCapture={skipFirst}>
       <Screen />
     </div>
     {ui.help && <Help />}

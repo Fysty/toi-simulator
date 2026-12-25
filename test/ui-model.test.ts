@@ -18,6 +18,8 @@ import { PixelCanvas } from '../src/ui/pixel/canvas.ts';
 import { CLIPS, habits, type ClipId, type Place } from '../src/ui/pixel/clips.ts';
 import { roomScene } from '../src/ui/pixel/rooms.ts';
 import { contestScene, picture, portrait } from '../src/ui/pixel/scenes.ts';
+import { screenPicture } from '../src/ui/pixel/screen.ts';
+import { reactionTo } from '../src/ui/contest/reaction.ts';
 import { skyPicture, weatherOf } from '../src/ui/pixel/sky.ts';
 import { DEFAULT_LOOK, HEAD_IDS, lookOf, OUTFIT_IDS, randomLook, readLook } from '../src/ui/pixel/look.ts';
 import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.ts';
@@ -160,7 +162,8 @@ test('every pose stays inside its picture and looks different', () => {
   const poses: Pose[] = [
     ...(['open', 'blink', 'left', 'right', 'down', 'wide', 'happy', 'tired', 'dizzy'] as const).map((eyes) => ({ ...base, eyes })),
     ...(['smile', 'wavy', 'open'] as const).map((mouth) => ({ ...base, mouth })),
-    ...(['typeA', 'typeB', 'writeA', 'writeB', 'cheer', 'headHold', 'chin', 'hold'] as const).map((arms) => ({ ...base, arms })),
+    ...(['typeA', 'typeB', 'writeA', 'writeB', 'cheer', 'headHold', 'chin', 'hold', 'fist'] as const).map((arms) => ({ ...base, arms })),
+    { ...base, arms: 'cheer', jump: 2 },
     ...(['sweat', 'zzz', 'sparkle', 'question', 'steam', 'bulb', 'note', 'talk'] as const).map((fx) => ({ ...base, fx })),
     { ...base, arms: 'hold', prop: 'tea' },
     { ...base, arms: 'both', prop: 'games' },
@@ -242,7 +245,7 @@ test('habits fit the place, the mood and last week; doing them stays a now and t
     for (const [, pose] of clip) {
       const { prop, head } = pose as Partial<Pose>;
       assert.ok(!prop || ICONS[prop], id);
-      assert.ok(!head || id === 'nap', `${id}: the head only goes down for a nap`);
+      assert.ok(!head || id === 'nap' || id === 'tle', `${id}: the head only goes down for a nap or a TLE`);
     }
   }
   let busy = 0;
@@ -256,6 +259,23 @@ test('habits fit the place, the mood and last week; doing them stays a now and t
   }
   assert.ok(busy / 6000 > 0.2 && busy / 6000 < 0.45, `${busy / 60}% busy`);
   assert.equal(starts.length, 60);
+});
+
+test('contest reactions follow the verdict alone; the screen says nothing while judging', () => {
+  const run = (...solved: boolean[]) => ({ progress: [{ solved }] }) as never;
+  const to = (events: object[], r = run(true, false)) => reactionTo(r, events as never);
+  assert.equal(to([{ kind: 'ac', problem: 0 }]), 'fist');
+  assert.equal(to([{ kind: 'wait' }, { kind: 'ac', problem: 0 }, { kind: 'event' }], run(true, true)), 'cheer');
+  assert.equal(to([{ kind: 'wa' }]), 'wa');
+  assert.equal(to([{ kind: 'tle' }]), 'tle');
+  assert.deepEqual([to([{ kind: 'hack', points: 7 }]), to([{ kind: 'hack', points: 0 }])], ['smirk', 'whistle']);
+  assert.deepEqual([to([{ kind: 'stuck' }]), to([{ kind: 'debugfail' }]), to([])], ['stuck', 'stuck', null]);
+  const nervous = CLIPS.nervous.reduce((n, [ms]) => n + ms, 0);
+  assert.ok(nervous >= 3200, 'lasts as long as judging can');
+  for (const show of ['write', 'judge', 'test', 'tle'] as const) {
+    const at = (ms: number) => JSON.stringify(screenPicture({ w: 24, h: 13, show }, ms));
+    assert.ok(new Set([0, 200, 400, 600, 5000].map(at)).size > 2, show);
+  }
 });
 
 test('the weather moves and stays inside the window', () => {

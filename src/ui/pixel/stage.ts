@@ -4,6 +4,7 @@ import type { Look } from '../../core/types.ts';
 import type { Mood } from './actor.ts';
 import { PixelCanvas, type Picture } from './canvas.ts';
 import type { ClipId } from './clips.ts';
+import type { Screen } from './screen.ts';
 import type { Sky } from './sky.ts';
 
 export interface ActorAt {
@@ -18,6 +19,8 @@ export interface ActorAt {
 export interface Scenery {
   /** A window with weather outside. */
   sky?: Sky;
+  /** A monitor that shows something moving. */
+  screen?: Screen;
   /** An icon on the desk; gone while the character has it in the hand. */
   item?: { id: string; x: number; y: number };
 }

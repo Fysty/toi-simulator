@@ -15,7 +15,9 @@ export interface Pose {
   eyes: 'open' | 'blink' | 'left' | 'right' | 'down' | 'wide' | 'happy' | 'tired' | 'dizzy';
   mouth: 'flat' | 'smile' | 'wavy' | 'open';
   /** typeA and typeB take turns, and so do writeA and writeB (pencil and paper); hold: one hand out, with the prop; both: the prop in front, in two hands. */
-  arms: 'down' | 'typeA' | 'typeB' | 'writeA' | 'writeB' | 'cheer' | 'headHold' | 'chin' | 'hold' | 'both';
+  /** Off the chair, up to 2 pixels: the desk hides the rest. */
+  jump?: number;
+  arms: 'down' | 'typeA' | 'typeB' | 'writeA' | 'writeB' | 'cheer' | 'headHold' | 'chin' | 'hold' | 'both' | 'fist';
   /** An icon in the hand. */
   prop?: string;
   fx?: 'sweat' | 'zzz' | 'sparkle' | 'question' | 'steam' | 'bulb' | 'note' | 'talk';
@@ -126,7 +128,7 @@ function body(c: PixelCanvas, x: number, y: number, o: Outfit, skin: string, arm
   };
   if (arms !== 'cheer') {
     if (arms !== 'hold') sleeve(2, 3);
-    sleeve(19, 18);
+    if (arms !== 'fist') sleeve(19, 18);
   }
   c.rect(x + 8, y + 18, 6, 2, o.trim).rect(x + 10, y + 20, 2, 6, o.middle ?? o.trim);
   if (o.extra === 'hood') c.rect(x + 8, y + 20, 1, 3, WHITE).rect(x + 13, y + 20, 1, 3, WHITE);
@@ -159,6 +161,9 @@ function drawArms(c: PixelCanvas, x: number, y: number, o: Outfit, skin: string,
       hand(ax + 1, y + 3);
     }
     c.rect(x + 2, y + 19, 2, 2, o.top).rect(x + 18, y + 19, 2, 2, o.top);
+  } else if (arms === 'fist') {
+    c.rect(x + 18, y + 14, 5, 10, K).rect(x + 19, y + 15, 3, 8, sleeve);
+    hand(x + 19, y + 11);
   } else if (arms === 'headHold') {
     for (const [ax, hx] of [[x, x + 2], [x + 18, x + 17]]) {
       c.rect(ax, y + 11, 4, 13, K).rect(ax + 1, y + 12, 2, 11, sleeve);
@@ -202,6 +207,7 @@ export function drawActor(c: PixelCanvas, x: number, bodyY: number, look: Look, 
   const { hair, skin, skin2, extra } = HEADS[look.head];
   const outfit = OUTFITS[look.outfit];
   const { eyes, mouth, arms } = pose;
+  bodyY -= pose.jump ?? 0;
   const bodyX = x;
   body(c, bodyX, bodyY, outfit, skin, arms);
   if (arms === 'cheer') drawArms(c, bodyX, bodyY, outfit, skin, pose);

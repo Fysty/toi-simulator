@@ -8,6 +8,8 @@ import type { Act } from './pixel/actor.ts';
 import { loadAnim, loadGame, loadLang, loadPrefs, wantedPlan, type Prefs } from './prefs.ts';
 
 export type DrawerId = 'rating';
+/** What the player is busy with before a submission. */
+export type Job = 'write' | 'debug' | 'optimize' | 'hack';
 export type Screen = 'start' | 'week' | 'contest' | 'history' | 'ending';
 
 /** An isolated contest supplied by a local playtest, never a career save. */
@@ -35,7 +37,14 @@ export interface UiState {
   /** Show the timetable on a phone, where it is hidden at first. */
   timetable: boolean;
   contest: ContestUi;
-  /** What the character on the start screen is doing. */
+  /**
+   * A submission on its way, like `playing`: `next` and its contest UI are already
+   * decided and saved, but the screen stays as it was, so nothing gives the result away.
+   */
+  judging: { next: GameState; contest: ContestUi; job: Job; phase: 'write' | 'judge'; since: number; done: () => void; timer: ReturnType<typeof setTimeout> } | null;
+  /** Just after an action of a contest: the hall stays in view while the character reacts. */
+  reacting: ReturnType<typeof setTimeout> | null;
+  /** What the character is doing right now, on the start screen or in a contest. */
   act: Act | null;
   /** The week animation: `next` is already saved, but `game` stays on screen until it is over. */
   playing: { next: GameState; cards: Message[]; timer: ReturnType<typeof setTimeout> } | null;
@@ -62,6 +71,8 @@ const initial = (preview?: ContestPreview): UiState => ({
   timetable: false,
   contest: newContestUi(),
   act: null,
+  judging: null,
+  reacting: null,
   playing: null,
   fresh: true,
   epoch: 0,
@@ -70,9 +81,17 @@ const initial = (preview?: ContestPreview): UiState => ({
 
 export let ui!: UiState; // set by resetUi()
 
+/** Nothing changes by itself any more. */
+export function stopTimers() {
+  if (!ui) return; // the first resetUi()
+  if (ui.playing) clearTimeout(ui.playing.timer);
+  if (ui.judging) clearTimeout(ui.judging.timer);
+  if (ui.reacting) clearTimeout(ui.reacting);
+}
+
 /** Start over from what localStorage holds, like a page load. */
 export function resetUi(preview?: ContestPreview) {
-  if (ui?.playing) clearTimeout(ui.playing.timer); // no ui yet on the first call
+  stopTimers();
   ui = initial(preview);
   markJournalRead();
 }

@@ -44,10 +44,18 @@
 .acts button { font-size: 0.82rem; padding: 3px 8px; }
 
 /* ---------- main ---------- */
-.main { padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* The hall is a cell over all rows, resting at the bottom: that lets it stick to the
+   bottom of the window wherever the page is scrolled to. */
+.main { padding: 12px; display: grid; grid-template: auto auto auto / minmax(0, 1fr) 320px; align-content: start; gap: 12px; min-width: 0; }
+/* Every row by name: placed automatically, the others would make way for the hall. */
+.main > :not(.hall) { grid-column: 1 / -1; min-width: 0; }
+.main > .verdict { grid-row: 1; }
+.main > .work { grid-row: 2; }
+.main > .submissions { grid-row: 3; grid-column: 1; min-height: 162px; } /* as high as the hall */
 .finalMinutes .main { background: color-mix(in srgb, var(--bad) 9%, transparent); }
-.bottom { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
-.hall { border: 2px solid var(--edge); }
+/* pointer-events: it may lie over buttons for a moment. */
+.hall { grid-column: 2; grid-row: 1 / -1; align-self: end; border: 2px solid var(--edge); pointer-events: none; }
+.pinned { position: sticky; bottom: 12px; z-index: 4; box-shadow: 4px 4px 0 var(--edge); }
 
 .verdict { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; flex: none; padding: 0 12px; font-weight: 700; border: 2px solid var(--edge); background: var(--panel); }
 .verdict:global(.good) { background: var(--accent); color: var(--accent-ink); }
@@ -59,12 +67,11 @@
 .toResults b { display: inline-block; }
 :global(.anim) .toResults b { animation: nudge 0.8s steps(2, jump-none) infinite alternate; }
 @keyframes nudge { to { transform: translateX(6px); } }
-.judging { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; background: var(--shade); color: var(--ink); visibility: hidden; pointer-events: none; }
-:global(.fresh) .judging { animation: judging 0.6s; }
-@keyframes judging { from, to { visibility: visible; } }
-/* While 「評測中」 shows, the result is held back everywhere else too. */
-:global(.fresh) .judged .held { animation: hold 0.6s; }
-@keyframes hold { from, to { visibility: hidden; } }
+.busy { background: var(--shade); }
+.busy small { margin-left: auto; }
+.lights { display: flex; gap: 4px; }
+.lights i { width: 12px; height: 12px; border: 2px solid var(--edge); background: var(--mark); animation: light 1s steps(1) calc(var(--i) * 200ms) infinite; }
+@keyframes light { 0% { background: var(--mark); } 40% { background: var(--bar); } }
 
 .log { max-height: 128px; }
 .log > div { display: grid; grid-template-columns: 4em 1fr; border-bottom: 1px solid var(--line); padding: 2px 4px; }
@@ -81,8 +88,9 @@
 .keys kbd { margin: 0; }
 
 @media (max-width: 1100px) {
-  .bottom { grid-template-columns: 1fr; }
+  .main > .submissions { grid-column: 1 / -1; min-height: 0; }
   .hall { display: none; }
+  .hall.pinned { display: block; }
 }
 /* Phones: time and score stay on top, the verdict at the bottom. */
 @media (max-width: 800px) {
@@ -100,8 +108,12 @@
   .acts { grid-template-columns: 1fr 1fr; padding: 10px 10px 0; }
   .acts button { min-height: 40px; }
   .acts.leave { order: 1; padding: 2px 10px 14px; }
-  .main { padding: 10px; gap: 10px; flex: 1; }
+  .main { padding: 10px; gap: 10px; flex: 1; grid-template-columns: minmax(0, 1fr) 190px; }
+  .hall.pinned { bottom: 56px; }
   .main > :global(.panel) { padding: 0 10px 10px; }
-  .verdict { order: 1; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
+  .main > .work { grid-row: 1; }
+  .main > .submissions { grid-row: 2; }
+  .main > .verdict { grid-row: 3; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
   .ended .outcome { display: none; }
+  .busy small { display: none; }
 }
