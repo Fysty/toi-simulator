@@ -41,7 +41,8 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
       grow(p, 'debug', 0.8);
       grow(p, 'impl', 0.2);
       learn(p, pick(c.rng, TOPIC_IDS), 1.5);
-      const perf = Math.round(500 + averageSkill(p) * 26 + p.speed * 4 + normal(c.rng, 0, 120));
+      // 實作 counts as it did when it was one of 9 topics (weight 1/9 of the average).
+      const perf = Math.round(500 + ((averageSkill(p) * 8 + p.impl) / 9) * 26 + p.speed * 4 + normal(c.rng, 0, 120));
       const old = p.rating;
       p.rating = old === null ? perf - 200 : Math.round(old + (perf - old) * 0.3);
       // Older saves have no history: it starts from the first contest after loading.

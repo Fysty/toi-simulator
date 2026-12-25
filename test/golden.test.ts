@@ -38,6 +38,8 @@ const CASES = [
   ['save', 'grinder', '61f9a49-between-camp-rounds', 0, 6],
   ['save', 'grinder', 'e06b001-mid-contest-wa', 0, 14],
   ['save', 'grinder', 'e06b001-between-camp-rounds', 0, 6],
+  // 183e6a8: a v3 save (實作 still a topic) in the middle of the NHSPC.
+  ['save', 'grinder', '183e6a8-mid-nhspc', 0, 6],
   // 400 contest days straight on the engine, every run hashed whole: the rare
   // branches (a bug slipping past 對拍, rest relief, …) happen hundreds of times.
   ['engine', 'days', 'mixed', 5000, 400],
