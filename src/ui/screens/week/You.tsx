@@ -50,6 +50,9 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
   // What last week changed (saves from before the history have no snapshot).
   const before = game.log.length > 1 ? game.log.at(-2)!.stats : last ? game.startStats : null;
   const { now, delta } = shownStats(p, before);
+  // 公假 costs 好感 as soon as it is asked for: then the rows show that instead of last week.
+  const asked = game.leave?.week === game.week;
+  const favour = (asked ? shownStats(p, last ? last.stats : game.startStats).delta : delta).favour;
   const mood = L(...MOOD[moodOf(p)]);
   return (
     <section class={cx('panel', s.you, ui.news && !ui.cards.length && 'news')}>
@@ -62,9 +65,10 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
       <StatRow label={L('壓力', 'Stress')} value={now.stress} warn={p.stress > 75} delta={delta.stress} upIsBad />
       <StatRow label={L('動力', 'Motivation')} value={now.motivation} delta={delta.motivation} />
       <StatRow label={L('在校成績', 'Grades')} value={now.grades} warn={p.grades < 60} delta={delta.grades} />
-      {/* 好感 gates 公假. How the parents take results stays hidden: the player finds out. */}
-      <StatRow label={L('老師好感', 'Teachers')} value={p.favour.teacher} />
-      <StatRow label={L('家長好感', 'Parents')} value={p.favour.parents} />
+      {/* The keys: asking makes new rows, so they move even if last week's animation was on them.
+          好感 gates 公假. How the parents take results stays hidden: the player finds out. */}
+      <StatRow key={`teacher${asked}`} label={L('老師好感', 'Teachers')} value={p.favour.teacher} delta={favour?.teacher} news={ui.asked} />
+      <StatRow key={`parents${asked}`} label={L('家長好感', 'Parents')} value={p.favour.parents} delta={favour?.parents} news={ui.asked} />
       <Skills now={now} delta={delta} />
       <div class={s.apcs}>
         APCS{' '}

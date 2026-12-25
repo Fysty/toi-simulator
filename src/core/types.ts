@@ -184,6 +184,8 @@ export interface Stats {
   stress: number;
   motivation: number;
   grades: number;
+  /** Missing in snapshots from before it was recorded. */
+  favour?: Favour;
   rating: number | null;
   apcs?: [concept: number, impl: number, score: number];
   gsat?: number;

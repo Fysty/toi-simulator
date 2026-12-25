@@ -60,6 +60,17 @@ test('stat changes: nothing moved shows 0, and skills never seem to drop', () =>
   }
 });
 
+test('好感 changes are shown; a snapshot from before it was recorded shows none', () => {
+  const p = newGame({ seed: 1 }).player;
+  p.favour = { teacher: 60, parents: 50 };
+  const before = statsSnapshot(p);
+  p.favour.teacher += 6;
+  p.favour.parents -= 8;
+  assert.deepEqual(shownStats(p, before).delta.favour, { teacher: 6, parents: -8 });
+  delete before.favour;
+  assert.equal(shownStats(p, before).delta.favour, undefined);
+});
+
 test('the rating line changes colour exactly where it crosses a threshold', () => {
   const runs = titleRuns([1100, 1300, 1300, 1500, 1150]);
   assert.deepEqual(runs.map((r) => TITLES[r.title].name), ['Newbie', 'Pupil', 'Specialist', 'Pupil', 'Newbie']);

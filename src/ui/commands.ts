@@ -271,6 +271,7 @@ function askForLeave(game: GameState) {
   const { granted } = requestLeave(game);
   if (!ui.preview) saveGame(game);
   ui.gained = slotTimes(game, events).flatMap((t, i) => (before.some((b) => b.day === t.day && b.from === t.from) ? [] : [i]));
+  ui.asked = ui.anim;
   ui.act = { clip: granted ? 'fist' : 'wa', at: clockNow() };
   update();
 }
@@ -384,7 +385,7 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
 
 /** Scroll to the picked problem, wherever it is marked with data-current. */
 export function showCurrent(...places: ('page' | 'row' | 'nav')[]) {
-  document.querySelector(places.map((p) => `[data-current="${p}"]`).join())?.scrollIntoView?.({ block: 'nearest' });
+  for (const el of document.querySelectorAll(places.map((p) => `[data-current="${p}"]`).join())) el.scrollIntoView?.({ block: 'nearest' });
 }
 
 // ---------- downloads ----------

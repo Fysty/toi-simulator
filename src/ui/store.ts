@@ -54,6 +54,8 @@ export interface UiState {
   playing: { next: GameState; cards: Message[]; /** ms per slot */ step: number; timer: ReturnType<typeof setTimeout> } | null;
   /** The numbers of a week that just ended have not been on screen yet: they move to where they are. */
   news: boolean;
+  /** 公假 was just asked for: the 好感 it cost moves to where it is. */
+  asked: boolean;
   /** The slot that was just filled; n makes each time different. */
   picked: { slot: number; n: number } | null;
   /** Slots of this week that a granted 公假 just added. */
@@ -97,6 +99,7 @@ const initial = (preview?: GamePreview): UiState => ({
   judging: null,
   reacting: null,
   news: false,
+  asked: false,
   picked: null,
   gained: [],
   gain: null,
@@ -189,5 +192,6 @@ export function update({ fresh = false, top = false } = {}) {
   paint();
   if (!ui.cards.length && currentScreen() === 'week') Object.assign(ui, { news: false, award: false, leaving: null }); // a card covers what is new: it waits
   if (byKeyboard && !el!.isConnected) document.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
+  ui.asked = false;
   if (top) window.scrollTo({ top: 0 });
 }
