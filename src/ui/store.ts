@@ -46,7 +46,7 @@ export interface UiState {
    * Work on a program or a submission on its way, like `playing`: `next` and its contest UI are already
    * decided and saved, but the screen stays as it was, so nothing gives the result away.
    */
-  judging: { next: GameState; contest: ContestUi; job: Job; phase: 'write' | 'judge'; since: number; done: () => void; timer: ReturnType<typeof setTimeout> } | null;
+  judging: { next: GameState; contest: ContestUi; problem?: number; job: Job; phase: 'write' | 'judge'; since: number; done: () => void; timer: ReturnType<typeof setTimeout> } | null;
   /** Just after an action of a contest: the hall stays in view while the character reacts. */
   reacting: ReturnType<typeof setTimeout> | null;
   /** What the character is doing right now, on the start screen or in a contest. */

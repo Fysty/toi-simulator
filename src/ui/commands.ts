@@ -344,7 +344,8 @@ function playContest(game: GameState, c: ContestCommand) {
 
 /** Something that takes contest time: the character does it, and reacts. */
 function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
-  const st = 'problem' in c && c.problem !== undefined ? s.run.progress[c.problem] : undefined;
+  const problem = 'problem' in c ? c.problem : undefined;
+  const st = problem !== undefined ? s.run.progress[problem] : undefined;
   // A draft without a failing case is only sent.
   const job: Job = c.act === 'hack' || c.act === 'optimize' ? c.act : c.act === 'verify' ? 'test'
     : st?.status === 'wa' || st?.draft?.evidence ? 'debug' : st?.draft ? 'submit' : 'write';
@@ -379,7 +380,7 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
   const phase = (name: 'write' | 'judge', clip: ClipId, ms: number, then: () => void) => {
     const since = clockNow();
     ui.act = { clip, at: since };
-    ui.judging = { next, contest, job, phase: name, since, done, timer: setTimeout(then, ms) };
+    ui.judging = { next, contest, problem, job, phase: name, since, done, timer: setTimeout(then, ms) };
     update();
   };
   const judged = verdictIn(events);

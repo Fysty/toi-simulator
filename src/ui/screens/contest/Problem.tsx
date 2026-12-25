@@ -129,12 +129,16 @@ function Actions({ model: { index: problem, main, focused, view, status }, sessi
     debug: L('除錯重交', 'Debug & resubmit'),
     optimize: L('壓常', 'Optimize'),
   };
-  const title = main?.kind === 'rethink'
+  const writing = ui.judging?.problem === problem && ui.judging.job === 'write' && ui.judging.phase === 'write';
+  const title = !writing && main?.kind === 'rethink'
     ? L('接著上次的進度想', 'Resume from where you left off')
     : undefined;
+  const label = main && (writing ? L('實作中...', 'Coding...')
+    : status === 'blind' && main.kind !== 'pick' && main.kind !== 'write' ? L('查看進度', 'Check progress')
+    : labels[main.kind]);
   return (
     <div class={s.actions}>
-      {main && <Button command={main.command} class="primary" title={title} hint={hint('W')}>{status === 'blind' && main.kind !== 'pick' && main.kind !== 'write' ? L('查看進度', 'Check progress') : labels[main.kind]}</Button>}
+      {main && <Button command={main.command} class="primary" title={title} hint={!writing && hint('W')} aria-busy={writing || undefined}>{label}</Button>}
       {view.read && (
         <>
           {missing && <small class="bad">{L(`子題 ${missing} 缺少測資，無法對拍`, `Missing cases for subtask ${missing}. Testing unavailable.`)}</small>}

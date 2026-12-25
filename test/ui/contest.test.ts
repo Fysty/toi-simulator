@@ -671,10 +671,39 @@ test('writing: the draft only shows when it is written', async () => {
   assert.match(text('.verdict'), /寫程式中/);
   assert.equal($('[data-screen]')!.dataset.screen, 'write');
   assert.ok($('.hall.pinned'));
-  assert.equal(known(), picked);
+  assert.equal(button(`contest:plan:${problem}`)!.textContent, '實作中...');
+  assert.equal(known(), picked.replace('查看解法', '實作中...'));
   await sleep(1700);
   assert.match(text('.verdict'), /已寫完，尚未提交/);
   assert.match(button(`contest:attempt:${problem}`)!.textContent, /直接提交/);
+});
+
+test('writing a partial solution marks only the active problem, even with keyboard focus elsewhere', () => {
+  store.setItem('toi-sim-anim', 'on');
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  key('a');
+  key('4');
+  key('w');
+  key('2');
+  key('Escape');
+  click('contest:toggle:2:4');
+  click('contest:plan:2');
+  click('contest:think:2:15');
+  assert.match(text('dialog'), /部分分解法/);
+  click('contest:write:2');
+  assert.match(button('contest:plan:0')!.textContent, /查看解法/);
+  assert.equal(button('contest:plan:2')!.textContent, '實作中...');
+  key('x');
+  assert.match(button('contest:attempt:2')!.textContent, /直接提交/);
+  click('lang');
+  click('contest:open:0');
+  key('w');
+  key('w');
+  assert.equal(button('contest:plan:0')!.textContent, 'Coding...');
+  key('x');
+  assert.match(button('contest:attempt:0')!.textContent, /Submit now/);
+  click('lang');
 });
 
 test('testing first: the dialog closes, the cases run, and only a clean program is judged', async () => {
