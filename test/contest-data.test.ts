@@ -34,7 +34,7 @@ test('TOI camps: 2 rounds × 4 problems, a week apart', () => {
     assert.equal(def.days, 2, id);
     assert.equal(def.dayGap, 1, id);
     assert.equal(def.problemsPerDay, 4, id);
-    assert.equal(def.duration, 240, id);
+    assert.equal(def.duration, 300, id);
     assert.equal(generateProblems(def, createRng(5)).length, 4, id);
   }
 });

@@ -114,12 +114,12 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     entry: 'toi1',
     announceMissed: true,
     missSchool: true,
-    // Two mock exams (一模, 二模) a week apart, 4 problems × 4 hours each;
+    // Two mock exams (一模, 二模) a week apart, 4 problems × 5 hours each;
     // ranked on the sum after 二模 (user's first-hand notes).
     days: 2,
     dayGap: 1,
     problemsPerDay: 4,
-    duration: 240,
+    duration: 300,
     difficulty: [40, 90],
     subtasks: [4, 7],
     // ~30 campers incl. the player (要點 五(1): 28–30). These NPCs are the
@@ -134,12 +134,12 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     en: 'TOI Stage-2 Selection Camp',
     entry: 'toi2',
     missSchool: true,
-    // Two mock exams (一模, 二模) a week apart, 4 problems × 4 hours each;
+    // Two mock exams (一模, 二模) a week apart, 4 problems × 5 hours each;
     // ranked on the sum after 二模 (user's first-hand notes).
     days: 2,
     dayGap: 1,
     problemsPerDay: 4,
-    duration: 240,
+    duration: 300,
     difficulty: [50, 98],
     subtasks: [4, 7],
     // With a cohort (the normal case) the field is the 11 other 複選 top-12

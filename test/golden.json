@@ -1,9 +1,9 @@
 {
   "headless:grinder:ordinary:4100": {
-    "state": "f3aa4cb6ef79d9ae",
-    "results": "ac7209a98774ed0c",
-    "log": "613e8a4cc004cf28",
-    "rng": "aa71040ef8553543",
+    "state": "72eca43de777838c",
+    "results": "fa53ede64e605024",
+    "log": "33b47649c6408b38",
+    "rng": "d82c6f8df628ddea",
     "ending": "toi_camp"
   },
   "headless:balanced:early_coder:4101": {
@@ -35,43 +35,43 @@
     "ending": "burned_out"
   },
   "headless:grinder:science_class:4200": {
-    "state": "1ed73602da39438d",
-    "results": "a2c39faf00ffd1eb",
-    "log": "32fad07b144edf3b",
-    "rng": "63a75ce7c499ac15",
-    "ending": "nhspc_top"
+    "state": "6232641fcf54a8e2",
+    "results": "fe27e11a49d0a6cc",
+    "log": "b93c07ee06b6c48b",
+    "rng": "fb9ff15efcd8bb80",
+    "ending": "toi_camp"
   },
   "interactive:grinder:early_coder:4300:14": {
-    "state": "10fa28afa522f580",
-    "results": "aa3ae6be45c7773b",
-    "log": "bde00ea5186345b7",
-    "rng": "a506cb1a02689a65",
+    "state": "3ca11c09610945b7",
+    "results": "349ccc415b61491a",
+    "log": "beaad6301bd010e0",
+    "rng": "f024450c38d1ac67",
     "ending": "camp_friends",
-    "trace": "38dfabb2a2d3a3dd"
+    "trace": "598984fe64937785"
   },
   "interactive:balanced:science_class:4301:6": {
-    "state": "3507ccbd2caccb4f",
-    "results": "21c33fe7c01e44a9",
-    "log": "e0e3489c9f584366",
-    "rng": "e206b9dc1ab54a7e",
+    "state": "bb2977f5b7bc1fed",
+    "results": "26bf930f72055803",
+    "log": "6c489c05ab0f80c2",
+    "rng": "f3c5aa2fbc230a34",
     "ending": "nhspc_top",
-    "trace": "52077793b70fdc31"
+    "trace": "d88b6db9c3028610"
   },
   "interactive:grinder:gifted_math:4307:4": {
-    "state": "dd5a41ed827ca6ba",
-    "results": "fb2a5e28191768a9",
-    "log": "b3b6ff37312191f9",
-    "rng": "f718f3b6fc4252d2",
-    "ending": "nhspc_top",
-    "trace": "cf253084b62b9593"
+    "state": "c07e3ff302130317",
+    "results": "0df916d84760a804",
+    "log": "2a3d74a0cb5f69d1",
+    "rng": "9514cba8cfbebf98",
+    "ending": "toi_camp",
+    "trace": "f5516c10cdd9b298"
   },
   "interactive:grinder:gifted_math:4307:0": {
-    "state": "557bd4dfee10c95f",
-    "results": "f73d510cd8649a44",
-    "log": "3c8d5f80282d30fc",
-    "rng": "d70ec427363e1c14",
-    "ending": "ioi_medal",
-    "trace": "695775124d96e03a"
+    "state": "c6990e90c770a3d6",
+    "results": "dc5870b17f6518b6",
+    "log": "f4559de935f51fac",
+    "rng": "0c9979e828b86385",
+    "ending": "toi_camp",
+    "trace": "c0342447391d3cc3"
   },
   "interactive:grinder:early_coder:4300:14:old-v1@20": {
     "state": "66fd1a82ea760362",
@@ -82,28 +82,28 @@
     "trace": "df74b9ab95abe83c"
   },
   "interactive:grinder:gifted_math:4307:4:old-v1@20": {
-    "state": "ab78d3eaaf4a6d19",
-    "results": "3d5d16f2f66a537d",
-    "log": "42bd748040c1c8d8",
-    "rng": "efc6261d0db093d6",
+    "state": "3ef1f9e85baa1688",
+    "results": "e550148d96b6d89d",
+    "log": "055c4f64ff35032f",
+    "rng": "620dd61f415954fb",
     "ending": "toi_camp",
-    "trace": "d7e1bdc4ed2899c7"
+    "trace": "99699795629ee4b3"
   },
   "interactive:grinder:gifted_math:4307:4:old-v2@30": {
-    "state": "dd5a41ed827ca6ba",
-    "results": "fb2a5e28191768a9",
-    "log": "b3b6ff37312191f9",
-    "rng": "f718f3b6fc4252d2",
-    "ending": "nhspc_top",
-    "trace": "9e63340893f1663f"
+    "state": "c07e3ff302130317",
+    "results": "0df916d84760a804",
+    "log": "2a3d74a0cb5f69d1",
+    "rng": "9514cba8cfbebf98",
+    "ending": "toi_camp",
+    "trace": "85fe553201155fd0"
   },
   "interactive:grinder:gifted_math:4307:4:reload": {
-    "state": "dd5a41ed827ca6ba",
-    "results": "fb2a5e28191768a9",
-    "log": "b3b6ff37312191f9",
-    "rng": "f718f3b6fc4252d2",
-    "ending": "nhspc_top",
-    "trace": "cf253084b62b9593"
+    "state": "c07e3ff302130317",
+    "results": "0df916d84760a804",
+    "log": "2a3d74a0cb5f69d1",
+    "rng": "9514cba8cfbebf98",
+    "ending": "toi_camp",
+    "trace": "f5516c10cdd9b298"
   },
   "save:61f9a49-mid-contest-wa:grinder:14": {
     "state": "c5fdd477a32f3ae3",
@@ -138,6 +138,6 @@
     "trace": "33dbaaef84ec29cf"
   },
   "engine:5000:400": {
-    "runs": "fd997b7444ec94d7"
+    "runs": "26c502dbac6137ce"
   }
 }

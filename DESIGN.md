@@ -140,11 +140,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 21/36/49 | 98% | 85% | 31% | 5.6% | <0.5% | 0 |
-| balanced | 19/32/44 | 88% | 45% | 4% | 0.2% | <0.5% | 0 |
-| casual | 16/26/33 | 18% | 0.2% | 0 | 0 | 0 | 0 |
-| gradesFirst | 13/21/27 | 9% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 15/24/32 | 53% | 14% | 0.2% | 0 | 0 | 13.3 |
+| grinder | 21/36/49 | 99% | 92% | 36% | 5.6% | <0.5% | 0 |
+| balanced | 19/32/44 | 86% | 45% | 7% | 0.2% | <0.5% | 0 |
+| casual | 16/26/33 | 22% | 0 | 0 | 0 | 0 | 0 |
+| gradesFirst | 13/21/27 | 9% | 0.2% | 0 | 0 | 0 | 0 |
+| reckless | 16/24/32 | 58% | 21% | 0.6% | 0 | 0 | 13.3 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -161,6 +161,8 @@ Re-measured after the weighted selection (before retuning: grinder 44% 二階,
 Re-measured after the player's auto play switched to what the player can see
 (believed topics, estimated difficulty; NPCs keep true values): no retuning,
 the player just plays a little worse (casual 全國賽 25% → 18%).
+Re-measured after the TOI camp mocks went from 4 to 5 hours (before, on the
+same code: grinder 43% 二階, 8.6% 國手; the field gains more from the extra hour).
 Field means after retuning: 區賽 31 · NHSPC 48 · 初選 40 · 一階 62 (29 NPCs) ·
 二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62.
 Field means are strengths on the game's scoring curve; they sit somewhat above
@@ -183,8 +185,8 @@ structure come from those notes, which outrank the web sources.
 | Oct | **區賽** 分區複賽 | open (real: 校內初賽 first) | Top 12 → 全國賽 |
 | Dec | **全國賽** NHSPC final | via 區賽 | 9–11 problems (varies by year), 5 h. 一/二/三等獎, 佳作. **一、二等獎 → straight to TOI 一階 (免初選)** |
 | early Mar | **TOI 初選** | APCS 實作 ≥3, or NHSPC finalist | 5 problems, 3 h, online, C++ only, 4–7 subtasks each. Top 24 → 一階 |
-| mid–late Mar | **TOI 一階選訓營** | ~30 (official: 28–30), from 初選 plus NHSPC 一、二等獎 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each (4–7 subtasks per problem). Ranked on **複選 = mocks 80% + 平時成績 20%**. Top 12 → 二階. Misses school; 二模 lands on 段考 week. |
-| mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 4 h each (4–7 subtasks per problem), the same people as 一階's top 12. **第二階段 = mocks 75% + 平時 15% + APIO 10%**. The team is picked after APIO: **決選 = 複選 40% + 第二階段 60%**, top 4 → IOI. Finishing 二階 → 推薦入大學 |
+| mid–late Mar | **TOI 一階選訓營** | ~30 (official: 28–30), from 初選 plus NHSPC 一、二等獎 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 5 h each (4–7 subtasks per problem). Ranked on **複選 = mocks 80% + 平時成績 20%**. Top 12 → 二階. Misses school; 二模 lands on 段考 week. |
+| mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 5 h each (4–7 subtasks per problem), the same people as 一階's top 12. **第二階段 = mocks 75% + 平時 15% + APIO 10%**. The team is picked after APIO: **決選 = 複選 40% + 第二階段 60%**, top 4 → IOI. Finishing 二階 → 推薦入大學 |
 | May | **APIO** | 二階 members | Medals; **10% of 第二階段**. Without an APIO result by June 1, its 10% goes 5% to mocks and 5% to 平時 |
 | Jan (高三) | **學測** | — | Score /60 from grades |
 | Jul–Aug | **IOI** | 4 國手 | 2 days × 5 h × 3 problems. Medal → 保送 / 推薦 |
