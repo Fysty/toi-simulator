@@ -91,6 +91,7 @@ export function dispatch(c: Command) {
       if (c.format === 'text') return download(`toi-sim-${game.seed}-${ui.lang}.txt`, exportText(game, ui.lang), 'text/plain;charset=utf-8');
       return download(`toi-sim-${game.seed}.json`, exportJson(game), 'application/json');
     case 'reset':
+      if (ui.preview) return ui.preview.restart();
       if (!game.ending && !confirm(L('確定要放棄目前的進度嗎？', 'Abandon the current run?'))) return;
       deleteSave();
       ui.game = null;
@@ -124,7 +125,7 @@ export function dispatch(c: Command) {
       return update();
     case 'focus':
       ui.prefs.focus = c.topic;
-      savePrefs(ui.prefs);
+      if (!ui.preview) savePrefs(ui.prefs);
       return update();
     case 'timetable':
       ui.timetable = !ui.timetable;
@@ -182,7 +183,7 @@ export function setSlot(game: GameState, id: ActivityId) {
   const want = wantedPlan(ui.prefs, n);
   want[currentSlot(game)] = id;
   ui.prefs.plans[n] = want;
-  savePrefs(ui.prefs);
+  if (!ui.preview) savePrefs(ui.prefs);
 }
 
 const ENTER_MS = 3600; // see Queue.module.css
@@ -209,7 +210,7 @@ const isBurnedOut = (game: GameState) => (game.player.flags.burnout ?? 0) > 0;
 /** Off to the contest or the ending. */
 function leaveWeek(game: GameState) {
   ui.drawer = null;
-  saveGame(game);
+  if (!ui.preview) saveGame(game);
   update({ fresh: true, top: true });
 }
 
@@ -231,7 +232,7 @@ function playWeek(game: GameState) {
   // Played on a copy, so the old week stays up while its slots get ticked off one by one.
   const next = structuredClone(game);
   advanceWeek(next, { plan: currentPlan(game), focus: ui.prefs.focus }, { interactiveContests: true });
-  saveGame(next);
+  if (!ui.preview) saveGame(next);
   const cards = [...cardsIn(next.log.at(-1)?.messages ?? []), ...titleCard(game, next)];
   ui.drawer = null;
   const plan = currentPlan(game);
@@ -247,7 +248,7 @@ function askForLeave(game: GameState) {
   const events = calendarEvents(game).filter((e) => e.week === game.week);
   const before = slotTimes(game, events);
   const { granted } = requestLeave(game);
-  saveGame(game);
+  if (!ui.preview) saveGame(game);
   ui.gained = slotTimes(game, events).flatMap((t, i) => (before.some((b) => b.day === t.day && b.from === t.from) ? [] : [i]));
   ui.act = { clip: granted ? 'fist' : 'wa', at: clockNow() };
   update();
@@ -292,7 +293,7 @@ const WORKS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', '
 
 function playContest(game: GameState, c: ContestCommand) {
   if (!isEnabled(c)) return;
-  if (ui.preview && c.act === 'finish') return ui.preview.restart();
+  if (ui.preview && !ui.preview.weeklyPlan && c.act === 'finish') return ui.preview.restart();
   if (c.act === 'end' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return;
   if (ui.reacting) clearTimeout(ui.reacting);
   ui.reacting = null;

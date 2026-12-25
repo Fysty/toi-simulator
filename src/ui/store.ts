@@ -12,14 +12,16 @@ export type DrawerId = 'rating';
 export type Job = 'write' | 'test' | 'debug' | 'optimize' | 'hack' | 'submit';
 export type Screen = 'start' | 'week' | 'contest' | 'history' | 'ending';
 
-/** An isolated contest supplied by a local playtest, never a career save. */
-export interface ContestPreview {
+/** An isolated contest or career supplied by a local playtest. */
+export interface GamePreview {
   game: GameState;
   restart: () => void;
+  /** A weekly preview continues after a contest. A standalone contest replays. */
+  weeklyPlan?: ActivityId[];
 }
 
 export interface UiState {
-  preview?: ContestPreview;
+  preview?: GamePreview;
   /** The game on screen; null on the start screen. */
   game: GameState | null;
   lang: Lang;
@@ -74,7 +76,7 @@ export interface UiState {
   newFrom: number;
 }
 
-const initial = (preview?: ContestPreview): UiState => ({
+const initial = (preview?: GamePreview): UiState => ({
   preview,
   game: preview?.game ?? loadGame(),
   lang: loadLang(),
@@ -118,9 +120,11 @@ export function stopTimers() {
 }
 
 /** Start over from what localStorage holds, like a page load. */
-export function resetUi(preview?: ContestPreview) {
+export function resetUi(preview?: GamePreview) {
   stopTimers();
   ui = initial(preview);
+  const plan = preview?.weeklyPlan;
+  if (plan) ui.prefs.plans = { [plan.length]: [...plan] };
   markJournalRead();
 }
 

@@ -3,7 +3,9 @@
 // (data/regions.ts); contestDef() is the contest as this game plays it.
 import { CONTESTS } from '../data/contests.ts';
 import { REGIONS, REGION_BY_ID } from '../data/regions.ts';
-import { randInt, weightedPick } from './rng.ts';
+import { STYLE_IDS, type RegionalMix } from '../data/problems/highSchool/regional.ts';
+import { WEEKS_PER_YEAR } from './calendar.ts';
+import { createRng, randInt, shuffle, weightedPick } from './rng.ts';
 import type { ContestDef, ContestId, GameState, Region, RegionId, Rng, Session } from './types.ts';
 
 /** Fallback for a state without a valid region. */
@@ -31,17 +33,31 @@ export function regionFromSeed(seed: number): RegionId {
 
 export const regionOf = (state: Pick<GameState, 'region'>): Region => REGION_BY_ID[state.region] ?? REGION_BY_ID[DEFAULT_REGION];
 
+// A fixed draw per career and region, independent of the activity and contest
+// RNG. The main style lasts three years. Each year gets a different secondary style.
+export function regionalMix(state: Pick<GameState, 'region' | 'seed' | 'week'>): RegionalMix {
+  const region = REGIONS.indexOf(regionOf(state));
+  const rng = createRng(state.seed ^ Math.imul(region + 1, 0x9e3779b9));
+  const styles = shuffle(rng, [...STYLE_IDS]);
+  return { main: styles[0], secondary: styles[1 + Math.floor(state.week / WEEKS_PER_YEAR)] };
+}
+
 /**
  * The contest as this game plays it. For the 區賽: the region's name, its
  * field ([min, max] entrants including the player) and its quota (top
  * `quota` → NHSPC). Other contests are the plain CONTESTS entry.
  */
-export function contestDef(state: Pick<GameState, 'region'>, id: ContestId): ContestDef {
+export function contestDef(
+  state: Pick<GameState, 'region'> & Partial<Pick<GameState, 'seed' | 'week'>>, id: ContestId,
+): ContestDef {
   const def = CONTESTS[id];
   if (id !== 'regional') return def;
   const r = regionOf(state);
+  const { seed, week } = state;
   return {
     ...def,
+    // A caller asking only for the region's name or quota has no paper.
+    problemBank: seed == null || week == null ? undefined : regionalMix({ region: r.id, seed, week }),
     // 「區域資訊學科能力競賽（區賽）・新北區」, as the UI writes the full name.
     zh: `${def.zh}・${r.zh}`,
     en: `${def.en} · ${r.en}`,

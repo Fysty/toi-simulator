@@ -17,14 +17,25 @@ npm run simulate   # balance report: 200 autoplayed games per background
 TypeScript, [Preact](https://preactjs.com) and CSS Modules, built by Vite. Needs
 Node 22.18+, which runs the `.ts` files of the core, tests and scripts directly.
 
-With `npm start`, [try a TOI prelim](http://localhost:5173/demo/toi-prelim/?paper=379085)
-in the contest UI without touching the career save. The preview and career
-draw from the same 25 problems. A six-digit code replays a preview, including
-its field and events. Only the career ships in the production build.
+With `npm start`, try a [regional contest](http://localhost:5173/demo/school/?contest=taipei&paper=000378),
+[NHSPC](http://localhost:5173/demo/school/?contest=nhspc&paper=000378)
+or [TOI prelim](http://localhost:5173/demo/toi-prelim/?paper=379085) in the
+contest UI without touching the career save. The school preview lets you
+switch among all nine regions and NHSPC. The event and six-digit code
+replay the paper, field and events. The career uses the same banks and
+ships in the production build. Preview pages run on the development server.
 
-Run `node scripts/prelimBalance.ts 1000` for scores and qualification rates
-among entrants. Add `--generated` to compare the procedural papers on the
-same seeds, or `--json` for per-seed results.
+You can also [start at school](http://localhost:5173/demo/school/?contest=taipei&paper=000011&start=term).
+Keep the suggested plan for two weeks to see both club tips in the journal.
+A career keeps the region's main style and changes the secondary style each
+year. Other seeds can give different tips at different times. This preview
+leaves your saved game and weekly plan alone.
+
+Run `node scripts/schoolBalance.ts 1000` for scores and qualification rates
+among entrants by region and at NHSPC, or `node scripts/prelimBalance.ts 1000`
+for TOI prelims. Add `--generated` for the procedural baseline on the same
+seeds, including the old regional field strength. Use `--json` for
+per-seed results.
 
 Pushing to `main` checks, builds and publishes the site with GitHub Actions
 (`.github/workflows/site.yml`); in the repository's settings, Pages → Source has

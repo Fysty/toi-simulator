@@ -48,7 +48,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 | Player | `src/core/player.ts` | 8 topic skills + speed, debug, impl (實作), energy, stress, motivation, grades, hidden talent |
 | Learning | `src/core/learning.ts` | Diminishing returns, prerequisite gating, motivation/fatigue multipliers |
 | Activities | `src/core/activities.ts` | 刷題, 讀書, 線上賽, 補題, 社課, 培訓班, 讀書, 補習, 休息, 電動, 打球 |
-| Contest sim | `src/core/contest.ts` | Procedural problems with subtasks, NPC field, greedy contestant AI |
+| Contest sim | `src/core/contest.ts` | Problem banks, procedural papers, subtasks, NPC field and greedy contestant AI |
 | Events | `src/data/events.ts` | 颱風假, 珍奶, epiphany, parents, hacked on CF, 培訓班 invite… |
 | Parents, 好感, 公假 | `src/core/parents.ts`, `src/core/game/leave.ts` | Hidden parent type; teacher / parent favour; leave for extra slots (§3.4) |
 | Endings | `src/core/ending.ts` | Priority-ordered ending table |
@@ -91,8 +91,31 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 * Each problem has a difficulty, one or more weighted topics
   (`topics: [{id, w}]`), and subtasks whose requirements step up toward the
   full difficulty. Brute-force subtasks lean on the 實作 stat. Generated
-  problems mark the first subtask as brute force. The 初選 bank marks each
-  subtask individually.
+  problems mark the first subtask as brute force. Bank problems mark
+  individual subtasks according to their constraints.
+* 區賽 and NHSPC draw from `src/data/problems/highSchool/`. A card selects
+  a family of input restrictions and test cases, a scoring plan, a difficulty
+  and a base writing time. Each paper uses a given family at most once.
+  Small general solutions can check both special and unrestricted samples.
+  A path-only solution can check paths. A construction uses a checker.
+* Each 區賽 has a short opener and four more problems. Nine styles of
+  ten problems each draw on [past papers and accounts](SOURCES.md#school-contest-banks).
+  Every region can get any style. A shuffle derived from the game seed and
+  home region selects one main style for all three years and a different
+  secondary style each year. Every paper has three main problems, one
+  secondary problem in B–E and one of 15 common problems. Both styles
+  contribute a problem that matches the corresponding practice advice.
+* During school weeks before the regional contest, a quiet week can bring
+  advice in the journal. The first hint describes the main style. Further
+  group practice can reveal the secondary style once per year. On a week
+  without a regular random event, the chance is 40% after a CS club session,
+  25% after university training or 5% for a teacher's first hint alone.
+  Only completed activities count. Club takes precedence and there is one
+  roll per week. Advice reuses the weekly event roll and has no stat effect.
+* NHSPC draws from eleven groups of five. A short opener stays at A.
+  Nine- and ten-problem years omit one or two of the seven middle groups.
+  Both hard groups stay in the paper. Shuffle everything after A so
+  partial points on harder problems are worth scouting.
 * 初選 draws one problem per slot A–E from the 25 problems in
   `src/data/problems/toiPrelim/`. Each problem has a fixed title, topic mix,
   read time, four subtasks with writing times and limits, and test batches.
@@ -102,11 +125,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   換一卷 also excludes all five problems on the current paper. An explicit
   preview code still replays any original combination.
 * NHSPC and each TOI selection camp stage require four distinct primary
-  topics. Each primary can appear at
-  most three times. The two mocks in a stage share one limit, so one round
+  topics. Each primary can appear at most three times.
+  The two mocks in a stage share one limit, so one round
   can fill gaps left by the other. The generator reserves room for unseen
   topics as it draws each slot and keeps the original difficulty roll.
-  Explicit papers and saved rounds keep their original questions. 區賽,
+  Explicit papers and saved rounds keep their original questions.
   IOICamp, APIO, IOI and APCS retain their existing draws.
 * Subtask counts (user's notes, 2026-12: 「題目不該有只有 100 分一個子題」,
   「TOI 的題目子題應該要相對多」): every problem has **at least 2** subtasks
@@ -154,7 +177,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     problem.
   * A correct idea can still be WA (`bugChance`, driven by debug, impl and stress) or
     TLE/MLE; the broken set stays pending for 除錯 / 壓常.
-  * On papers with custom test cases (including 初選), a combined draft
+  * On papers with custom test cases (區賽, NHSPC and 初選), a combined draft
     tests each independent solution. A quick check shares three samples across them.
     A thorough check runs all distinct batches until the first discrepancy.
     Each batch can reuse a compatible implemented reference. The script and
@@ -225,7 +248,18 @@ balanced 66.5% 一階). Retuned: `LEARN_RATE` 0.43 → 0.39, the impl growth
 halved (a grinder ended 高三 near 106), 初選 field 40 → 38 and 一階 field
 62 → 63. Skill y1/y2/y3 is now the average of the 8 topics (impl not
 included).
-Field means after retuning: 區賽 31 · NHSPC 51 · 初選 38 · 一階 63 (29 NPCs) ·
+With the school banks, shorter tasks let more opponents finish several
+problems. We eased regional B–E and lowered the regional field mean from
+31 to 26 across all nine regions. Quotas, field sizes and both contestant
+policies stay the same. In 1,000 paired seeds per region, a balanced
+level-47 entrant qualified 79.3% of the time (77.9% before, equal weight
+per region). Over three years the balanced planner reached NHSPC in 80.5%
+of games (86% before, 40 seeds per background). A separate 100 seeds per
+background gave 81.6% (86.4% before). At NHSPC a level-60 entrant earned
+a bye in 63.8% of contests (76.7% before). Run `scripts/schoolBalance.ts`
+with and without `--generated` to compare single contests.
+
+Field means after retuning: 區賽 26 · NHSPC 51 · 初選 38 · 一階 63 (29 NPCs) ·
 二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62.
 Field means are strengths on the game's scoring curve; they sit somewhat above
 the literal skill scale in §3.1 because more partial credit is now available.

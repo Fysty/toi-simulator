@@ -32,7 +32,7 @@
 //             { id, awardTiers } — anyone winning one of those award tiers
 //
 // The 區賽 entry here is the template: the game plays it in the player's home
-// region (core/region.ts contestDef), which sets its name, its field
+// region (core/region.ts contestDef), which sets its problem bank, name, field
 // (`entrants`, data/regions.ts) and its quota (`topK`).
 //
 // Sources for the numbers: see DESIGN.md §8. Problem counts and the camp
@@ -60,7 +60,9 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     // core/region.ts replaces them with the home region's field and quota
     // (data/regions.ts). Code that uses CONTESTS.regional directly (e.g.
     // runContest in tests) gets the placeholders.
-    field: { size: 69, mean: 31, sd: 12 },
+    // An open regional field. The shorter bank tasks let more opponents
+    // finish several problems in 180 minutes (see DESIGN.md §3.3).
+    field: { size: 69, mean: 26, sd: 12 },
     awards: [
       { tier: 'first', zh: '區賽一等獎', en: 'Regional 1st Prize', top: 0.05 },
       { tier: 'second', zh: '區賽二等獎', en: 'Regional 2nd Prize', top: 0.15 },
@@ -69,6 +71,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     qualifies: { id: 'nhspc', topK: 7 },
   },
   nhspc: {
+    problemBank: 'nhspc',
     topicRule: { minDistinct: 4, maxPerTopic: 3 },
     zh: '全國資訊學科能力競賽（NHSPC）',
     en: 'National HS Programming Contest (NHSPC)',

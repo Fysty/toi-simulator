@@ -128,7 +128,7 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
                 {sel ? L('模擬競試最高分', 'Top mock total') : L('最高分', 'Top')} {r.topScore}，{L('中位數', 'median')} {r.median}
                 {r.cutoff !== null && !sel && `，${L('晉級線', 'cutoff')} ${r.cutoff}`}
               </p>
-              <PrimaryButton command={FINISH}>{ui.preview ? L('重開本場', 'Replay') : L('繼續', 'Continue')}</PrimaryButton>
+              <PrimaryButton command={FINISH}>{ui.preview && !ui.preview.weeklyPlan ? L('重開本場', 'Replay') : L('繼續', 'Continue')}</PrimaryButton>
             </div>
           </div>
         </div>

@@ -1,6 +1,7 @@
 // The shapes of the game: the saved state, the contest engine and the content
 // tables. Types only, so this file disappears at run time.
 
+import type { RegionalMix } from '../data/problems/highSchool/regional.ts';
 import type { CheckBatch, Complexity, Draft, DraftView, Shape, TestKind, TestKit } from './contest/stressTypes.ts';
 
 // ---------- basics ----------
@@ -87,6 +88,8 @@ export interface Flags {
   comebackYear?: number;
   vim?: boolean;
   teacherPush?: boolean;
+  regionalTip?: boolean;
+  regionalPracticeYear?: number;
 }
 
 export interface Apcs {
@@ -293,7 +296,7 @@ export interface ProblemSetDef {
 /** See data/contests.ts for what each field means. */
 export interface ContestDef extends ProblemSetDef, Text {
   /** Optional fixed slot pools for new contest sessions. */
-  problemBank?: 'toiPrelim';
+  problemBank?: 'toiPrelim' | 'nhspc' | RegionalMix;
   id: ContestId;
   entry: 'open' | ContestId | ((p: Player, year: number) => boolean);
   skipIf?: ContestId;

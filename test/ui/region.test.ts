@@ -2,6 +2,7 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import type { GameState, RegionId } from '../../src/core/types.ts';
+import { clubPlan, startTerm } from '../../demo/school/paper.ts';
 import { REGION_BY_ID, REGIONS } from '../../src/data/regions.ts';
 import { click, has, key, load, saved, text } from './harness.ts';
 import { gameAt, isLive, playDay, weekOf } from './play.ts';
@@ -9,6 +10,28 @@ import { gameAt, isLive, playDay, weekOf } from './play.ts';
 beforeEach(() => localStorage.clear());
 
 const at = (week: number, region: RegionId, opts: Parameters<typeof gameAt>[1] = {}): GameState => ({ ...gameAt(week, opts), region });
+
+test('starting at school shows advice in the journal without changing a stored career or plan', () => {
+  const career = at(40, 'tainan');
+  const prefs = JSON.stringify({ plans: { 4: ['virtual', 'virtual', 'study', 'rest'] }, focus: 'math' });
+  localStorage.setItem('toi-sim-plan-v1', prefs);
+  let restarts = 0;
+  load(career, { game: startTerm('taipei', 11), weeklyPlan: clubPlan, restart: () => { restarts++; } });
+  click('focus:graph');
+  click('slot:0');
+  click('pick:club');
+  click('next');
+  assert.match(text('.journal'), /社課.*臺北區.*字串/);
+  click('next');
+  assert.match(text('.journal'), /分組.*動態規劃/);
+  click('lang');
+  assert.match(text('.journal'), /CS club.*Taipei.*string problems/);
+  click('reset');
+  assert.equal(restarts, 1);
+  assert.deepEqual(saved(), career);
+  assert.equal(localStorage.getItem('toi-sim-plan-v1'), prefs);
+  assert.equal(localStorage.getItem('toi-sim-lang'), null);
+});
 
 test('the week screen names the home region and its national places', () => {
   for (const id of ['newTaipei', 'tainan', 'east'] as RegionId[]) {

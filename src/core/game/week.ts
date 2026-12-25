@@ -1,6 +1,7 @@
 // The weekly turn: a new game, then advanceWeek (activities, drift, random
 // and scheduled events, burnout, the history log).
 import { RANDOM_EVENTS } from '../../data/events.ts';
+import { maybeRegionalTip } from '../../data/regionalTips.ts';
 import { HOOKS } from '../../data/hooks.ts';
 import { SCHEDULE } from '../../data/schedule.ts';
 import { TOPIC_IDS, isTopicId } from '../../data/topics.ts';
@@ -9,7 +10,7 @@ import { TOTAL_WEEKS, weekInfo } from '../calendar.ts';
 import { runApcs } from '../contest.ts';
 import { statsSnapshot } from '../history.ts';
 import { clampPlayer, createPlayer } from '../player.ts';
-import { chance, createRng, normal, weightedPick } from '../rng.ts';
+import { createRng, nextFloat, normal, weightedPick } from '../rng.ts';
 import { addFavour, favourAfterExam, initialFavour, parentReaction, rollParents } from '../parents.ts';
 import { rollRegion } from '../region.ts';
 import { SAVE_VERSION } from '../save.ts';
@@ -20,7 +21,7 @@ import { isEligible, slotsFor } from './schedule.ts';
 import { announceFinal } from './selection.ts';
 import { LEAVE_GRADES, leaveThisWeek } from './leave.ts';
 import { sayInto } from './messages.ts';
-import type { BackgroundId, RegionId, Ctx, GameState, Look, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
+import type { ActivityId, BackgroundId, RegionId, Ctx, GameState, Look, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
 
 const RANDOM_EVENT_CHANCE = 0.35;
 
@@ -97,13 +98,14 @@ export function advanceWeek(
     p.flags.burnout = burnout - 1;
     say('你燃燒殆盡了，這週什麼都做不了，只能休息。', 'You are burned out. All you can do this week is rest.', 'bad', 'tired');
   }
-  for (const id of actions) performActivity(p, id, ctx);
+  const completed: ActivityId[] = [];
+  for (const id of actions) if (performActivity(p, id, ctx)) completed.push(id);
   const club = actions.filter((id) => id === 'club').length;
   if (club) addFavour(p, club, 0); // 社課: the teachers notice
   ctx.plan = actions; // camp weeks: 平時成績 counts the practice in the plan
 
   weeklyDrift(p, info);
-  maybeRandomEvent(state, info, ctx);
+  maybeRandomEvent(ctx, info, burnout > 0 ? [] : completed);
   if (state.roundContest && (state.roundContest.nextWeek ?? 0) <= state.week) playNextRound(state, info, ctx);
   for (const ev of SCHEDULE) if (ev.week === info.weekOfYear) handleScheduled(state, ev, info, ctx);
   for (const hook of HOOKS.endOfWeek) hook(state, info, ctx);
@@ -133,8 +135,14 @@ function weeklyDrift(p: Player, info: WeekInfo) {
   p.motivation += (60 - p.motivation) * 0.05;
 }
 
-function maybeRandomEvent(state: GameState, info: WeekInfo, ctx: Ctx) {
-  if (!chance(state.rng, RANDOM_EVENT_CHANCE)) return;
+function maybeRandomEvent(ctx: Ctx, info: WeekInfo, completed: ActivityId[]) {
+  const { state } = ctx;
+  const roll = nextFloat(state.rng);
+  if (roll >= RANDOM_EVENT_CHANCE) {
+    // Reuse the quiet part of the roll. Advice never displaces another
+    // event or moves the RNG on to a different contest or opponent.
+    return maybeRegionalTip(ctx, info, completed, (roll - RANDOM_EVENT_CHANCE) / (1 - RANDOM_EVENT_CHANCE));
+  }
   const pool = RANDOM_EVENTS.filter((e) => !e.when || e.when(state, info));
   if (!pool.length) return;
   const ev = weightedPick(state.rng, pool.map((e): [RandomEvent, number] => [e, e.weight]));

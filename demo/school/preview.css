@@ -1,0 +1,18 @@
+#preview {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.school-preview {
+  padding: 8px 16px;
+  margin: 0 auto;
+  max-width: 1080px;
+  font-size: 0.85rem;
+}
+.school-preview strong { color: var(--accent); }
+.school-preview select { padding: 3px 6px; }
+.school-preview #notice { color: var(--bad); margin-right: auto; }
+.school-preview .paper-code { color: var(--muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .school-preview { gap: 6px; padding: 8px; }
+  .school-preview #notice:empty { width: 100%; }
+}
