@@ -1,6 +1,6 @@
 // Start screen and ending: the first and last pictures of the story.
-import { BACKGROUNDS } from '../../data/backgrounds.js';
-import { CONTESTS } from '../../data/contests.js';
+import { BACKGROUNDS } from '../../data/backgrounds.ts';
+import { CONTESTS } from '../../data/contests.ts';
 import { titleScene, portrait, picture } from '../pixel/scenes.js';
 import { weekRange } from '../calendarModel.js';
 import { ratingChart } from '../rating.js';

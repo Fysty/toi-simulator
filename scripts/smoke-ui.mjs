@@ -29,7 +29,7 @@ const check = (where) => {
   if (/undefined|NaN|\[object Object\]/.test(app.innerHTML)) { console.log(app.innerHTML.slice(0, 4000)); throw new Error('bad render: ' + where); }
 };
 const enabled = () => [...app.innerHTML.matchAll(/<button data-action="(c:[^"]+)" (disabled)?/g)].filter(m => !m[2]).map(m => m[1]);
-const { TOPICS } = await import(new URL('../src/data/topics.js', import.meta.url));
+const { TOPICS } = await import(new URL('../src/data/topics.ts', import.meta.url));
 const topicWords = TOPICS.flatMap(t => [t.zh, t.en]);
 const rows = () => [...app.innerHTML.matchAll(/<tr(?: class="([^"]*)")? data-problem="(\d+)">([\s\S]*?)<\/tr>/g)].map(m => ({ unread: /\bunread\b/.test(m[1] ?? ''), focus: /\bfocus\b/.test(m[1] ?? ''), i: Number(m[2]), html: m[3] }));
 // An unread problem shows its label, title and a read button, nothing else.
@@ -208,9 +208,9 @@ console.log(app.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0,
 // Load a save just before its first round, play round 1 by hand, check the
 // interim screen and the calendar, reload the page between rounds, then play
 // the last round and check the result panels label rounds 第 N 場.
-const { newGame } = await import(new URL('../src/core/game.js', import.meta.url));
-const { CONTESTS } = await import(new URL('../src/data/contests.js', import.meta.url));
-const { SCHEDULE } = await import(new URL('../src/data/schedule.js', import.meta.url));
+const { newGame } = await import(new URL('../src/core/game.ts', import.meta.url));
+const { CONTESTS } = await import(new URL('../src/data/contests.ts', import.meta.url));
+const { SCHEDULE } = await import(new URL('../src/data/schedule.ts', import.meta.url));
 const staged = SCHEDULE.find(ev => ev.type === 'contest' && (CONTESTS[ev.id].dayGap ?? 0) > 0 && (CONTESTS[ev.id].days ?? 1) > 1);
 if (staged) {
   const def = CONTESTS[staged.id];
@@ -278,8 +278,8 @@ if (staged) {
   // player is played headless through 一階 until one makes 二階, then the
   // save is loaded just before 二階.
   {
-    const { advanceWeek } = await import(new URL('../src/core/game.js', import.meta.url));
-    const { autoPlan } = await import(new URL('../src/core/autoplay.js', import.meta.url));
+    const { advanceWeek } = await import(new URL('../src/core/game.ts', import.meta.url));
+    const { autoPlan } = await import(new URL('../src/core/autoplay.ts', import.meta.url));
     const week = (id) => SCHEDULE.find(e => e.id === id).week;
     let g = null;
     for (let seed = 1; seed < 80 && !g; seed++) {
@@ -338,7 +338,7 @@ if (staged) {
 {
   const PLAN_KEY = 'toi-sim-plan-v1';
   const DEFAULT_PLAN = ['judge', 'judge', 'virtual', 'rest', 'book', 'rest'];
-  const { slotsFor } = await import(new URL('../src/core/game.js', import.meta.url));
+  const { slotsFor } = await import(new URL('../src/core/game.ts', import.meta.url));
   const body = { tagName: 'BODY' };
   const key = (k, o = {}) => docListeners.keydown({ key: k, shiftKey: !!o.shift, ctrlKey: !!o.ctrl, metaKey: false, altKey: false, repeat: false, target: o.target ?? body, preventDefault() {} });
   const change = (slot, value) => { click(`slot:${slot}`); click(`pick:${value}`); };
@@ -451,7 +451,7 @@ if (staged) {
 
   // 4-slot school weeks and 6-slot breaks are remembered separately; an
   // activity not open this week shows as rest without being forgotten.
-  const { newGame: ng } = await import(new URL('../src/core/game.js', import.meta.url));
+  const { newGame: ng } = await import(new URL('../src/core/game.ts', import.meta.url));
   const at = (week) => { const s = ng({ seed: 99, name: '測試', backgroundId: 'ordinary' }); s.week = week; store['toi-sim-save'] = JSON.stringify(s); return s; };
   let school = 5; while (slotsFor({ week: school }) !== 4) school++;
   let brk = 0; while (slotsFor({ week: brk }) !== 6) brk++;
@@ -555,9 +555,9 @@ if (staged) {
 // after each day but the last (survives a reload, Enter presses it), then the
 // results. And the last week of the game: its journal stays up behind 看結局.
 {
-  const { newGame } = await import(new URL('../src/core/game.js', import.meta.url));
-  const { roundGap } = await import(new URL('../src/core/contestSession.js', import.meta.url));
-  const { weekInfo, TOTAL_WEEKS } = await import(new URL('../src/core/calendar.js', import.meta.url));
+  const { newGame } = await import(new URL('../src/core/game.ts', import.meta.url));
+  const { roundGap } = await import(new URL('../src/core/contestSession.ts', import.meta.url));
+  const { weekInfo, TOTAL_WEEKS } = await import(new URL('../src/core/calendar.ts', import.meta.url));
   const body = { tagName: 'BODY' };
   const key = (k) => docListeners.keydown({ key: k, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: body, preventDefault() {} });
   const fail = (what) => { console.log(app.innerHTML.slice(0, 3000)); throw new Error('phase 4: ' + what); };
@@ -617,9 +617,9 @@ if (staged) {
 // the 進入比賽 banner, never inside a live contest, on the ending screen and
 // with an old save whose log has only messages.
 {
-  const { newGame, advanceWeek, seeEnding } = await import(new URL('../src/core/game.js', import.meta.url));
-  const { makeAutoPlanner } = await import(new URL('../src/core/autoplay.js', import.meta.url));
-  const { weekInfo } = await import(new URL('../src/core/calendar.js', import.meta.url));
+  const { newGame, advanceWeek, seeEnding } = await import(new URL('../src/core/game.ts', import.meta.url));
+  const { makeAutoPlanner } = await import(new URL('../src/core/autoplay.ts', import.meta.url));
+  const { weekInfo } = await import(new URL('../src/core/calendar.ts', import.meta.url));
   const body = { tagName: 'BODY' };
   const key = (k, o = {}) => docListeners.keydown({ key: k, shiftKey: !!o.shift, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: body, preventDefault() {} });
   const fail = (what) => { console.log(app.innerHTML.slice(0, 3000)); throw new Error('phase 5: ' + what); };
@@ -742,7 +742,7 @@ if (staged) {
 // until the timer or any input, and that input does nothing else.
 {
   const fail = (what) => { throw new Error('phase 6: ' + what); };
-  const { newGame: ng } = await import(new URL('../src/core/game.js', import.meta.url));
+  const { newGame: ng } = await import(new URL('../src/core/game.ts', import.meta.url));
   const added = [];
   app.querySelectorAll = () => [];
   app.querySelector = (q) => (q === '.main-screen' ? { classList: { add: (c) => added.push(c) } } : null);

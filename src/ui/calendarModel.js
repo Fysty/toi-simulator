@@ -1,11 +1,11 @@
 // Dates and calendar content for the UI: pure functions, no DOM. The rules only
 // know which week something happens in; the day and hour are chosen here.
-import { weekInfo, TOTAL_WEEKS } from '../core/calendar.js';
-import { slotsFor, upcomingEvents, roundName } from '../core/game.js';
-import { roundGap } from '../core/contestSession.js';
-import { hasQual } from '../core/player.js';
-import { SCHEDULE } from '../data/schedule.js';
-import { CONTESTS } from '../data/contests.js';
+import { weekInfo, TOTAL_WEEKS } from '../core/calendar.ts';
+import { slotsFor, upcomingEvents, roundName } from '../core/game.ts';
+import { roundGap } from '../core/contestSession.ts';
+import { hasQual } from '../core/player.ts';
+import { SCHEDULE } from '../data/schedule.ts';
+import { CONTESTS } from '../data/contests.ts';
 
 const DAY_MS = 864e5;
 const WEEK0 = Date.UTC(2026, 7, 3); // Monday of game week 0

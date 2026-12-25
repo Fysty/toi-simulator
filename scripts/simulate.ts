@@ -1,0 +1,137 @@
+// Headless balance check: play full games with heuristic autoplayers
+// (personas) and report, per persona × background, skill growth, how often each
+// pipeline stage is reached, the ending distribution and burnouts.
+//
+//   node scripts/simulate.js [games] [--persona=a,b] [--bg=x,y] [--json] [--seed=1000] [--workers=N]
+//
+// `games` is per persona × background (default 40, or 200 when a single
+// persona and background are selected). Seeds are shared across personas, so
+// each persona plays the same set of students. Games run in worker threads.
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
+import { newGame, advanceWeek } from '../src/core/game.ts';
+import { makeAutoPlanner, PERSONAS, resolvePersona } from '../src/core/autoplay.ts';
+import { averageSkill } from '../src/core/learning.ts';
+import { BACKGROUNDS } from '../src/data/backgrounds.ts';
+
+const STAGES = ['nhspc', 'toi1', 'toi2', 'ioi'];
+
+function playGame(persona, backgroundId, seed) {
+  const plan = makeAutoPlanner(persona);
+  const s = newGame({ seed, backgroundId });
+  const skill = [];
+  while (!s.ending) {
+    advanceWeek(s, plan(s));
+    if (s.week % 52 === 0) skill.push(averageSkill(s.player));
+  }
+  const p = s.player;
+  return {
+    skill,
+    talent: p.talent,
+    reached: [...new Set(p.qualifications.map((x) => x.split('@')[0]))],
+    ending: s.ending.id,
+    burnouts: p.burnouts,
+  };
+}
+
+if (!isMainThread) {
+  parentPort.on('message', (jobs) => {
+    if (!jobs) process.exit(0);
+    parentPort.postMessage(jobs.map((j) => ({ ...j, r: playGame(j.persona, j.bg, j.seed) })));
+  });
+} else {
+  await main();
+}
+
+function parseArgs(argv) {
+  const opts = { games: null, persona: null, bg: null, json: false, seed: 1000, workers: null };
+  for (const a of argv) {
+    const m = a.match(/^--([\w-]+)(?:=(.*))?$/);
+    if (!m) opts.games = Number(a);
+    else if (m[1] === 'json') opts.json = true;
+    else if (m[1] === 'persona') opts.persona = m[2].split(',').map(resolvePersona);
+    else if (m[1] === 'bg') opts.bg = m[2].split(',');
+    else if (m[1] === 'seed') opts.seed = Number(m[2]);
+    else if (m[1] === 'workers') opts.workers = Number(m[2]);
+    else throw new Error(`Unknown option ${a}`);
+  }
+  return opts;
+}
+
+async function runAll(jobs, nWorkers) {
+  if (nWorkers <= 1) return jobs.map((j) => ({ ...j, r: playGame(j.persona, j.bg, j.seed) }));
+  const CHUNK = 8;
+  const chunks = [];
+  for (let i = 0; i < jobs.length; i += CHUNK) chunks.push(jobs.slice(i, i + CHUNK));
+  const out = [];
+  await Promise.all(
+    Array.from({ length: nWorkers }, () => new Promise((resolve, reject) => {
+      const w = new Worker(new URL(import.meta.url));
+      const next = () => {
+        const c = chunks.shift();
+        if (c) w.postMessage(c);
+        else {
+          w.postMessage(null);
+          resolve();
+        }
+      };
+      w.on('message', (res) => {
+        out.push(...res);
+        next();
+      });
+      w.on('error', reject);
+      next();
+    })),
+  );
+  return out;
+}
+
+function summarize(rows) {
+  const n = rows.length;
+  const years = Math.max(...rows.map((r) => r.r.skill.length));
+  const skill = Array.from({ length: years }, (_, y) => rows.reduce((s, r) => s + (r.r.skill[y] ?? 0), 0) / n);
+  const reached = Object.fromEntries(STAGES.map((q) => [q, rows.filter((r) => r.r.reached.includes(q)).length / n]));
+  const endings = {};
+  for (const r of rows) endings[r.r.ending] = (endings[r.r.ending] ?? 0) + 1 / n;
+  const burnouts = rows.reduce((s, r) => s + r.r.burnouts, 0) / n;
+  const everBurnedOut = rows.filter((r) => r.r.burnouts > 0).length / n;
+  return { games: n, skill, reached, endings, burnouts, everBurnedOut };
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const personas = opts.persona ?? PERSONAS;
+  const bgs = opts.bg ?? BACKGROUNDS.map((b) => b.id);
+  for (const id of bgs) if (!BACKGROUNDS.some((b) => b.id === id)) throw new Error(`Unknown background ${id}`);
+  const N = opts.games ?? (personas.length * bgs.length === 1 ? 200 : 40);
+
+  const jobs = [];
+  for (const persona of personas) for (const bg of bgs) for (let g = 0; g < N; g++) jobs.push({ persona, bg, seed: opts.seed + g });
+  const nWorkers = opts.workers ?? Math.min(availableParallelism(), Math.ceil(jobs.length / 40));
+  const t0 = Date.now();
+  const results = await runAll(jobs, nWorkers);
+
+  const report = [];
+  for (const persona of personas) {
+    const mine = results.filter((r) => r.persona === persona);
+    for (const bg of bgs) report.push({ persona, bg, ...summarize(mine.filter((r) => r.bg === bg)) });
+    if (bgs.length > 1) report.push({ persona, bg: 'ALL', ...summarize(mine) });
+  }
+
+  if (opts.json) {
+    console.log(JSON.stringify({ gamesPerCombo: N, report }, null, 2));
+    return;
+  }
+  const pct = (x) => `${(100 * x).toFixed(1)}%`.padStart(6);
+  const pad = (s, k) => String(s).padEnd(k);
+  console.log(`${N} games per persona × background · ${jobs.length} games · ${((Date.now() - t0) / 1000).toFixed(1)}s on ${nWorkers} worker(s)\n`);
+  console.log(`${pad('persona', 12)}${pad("background", 14)}${pad('skill y1/y2/y3', 17)}${STAGES.map((q) => q.padStart(7)).join('')}  burnouts  endings`);
+  for (const r of report) {
+    const endings = Object.entries(r.endings).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${(100 * v).toFixed(0)}%`).join(', ');
+    console.log(
+      `${pad(r.persona, 12)}${pad(r.bg, 14)}${pad(r.skill.map((x) => x.toFixed(0)).join(' / '), 17)}` +
+        `${STAGES.map((q) => ` ${pct(r.reached[q])}`).join('')}  ${r.burnouts.toFixed(2).padStart(8)}  ${endings}`,
+    );
+    if (r.bg === 'ALL') console.log('');
+  }
+}

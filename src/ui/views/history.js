@@ -1,9 +1,9 @@
 // The 📜 紀錄 screen: the whole run so far, grouped by term, from state.log /
 // state.results (see core/history.js). Opened from the week and ending screens.
-import { weekInfo } from '../../core/calendar.js';
-import { historyByTerm, statSeries, termOf, formatDelta, planText, contestLine, avgSkill } from '../../core/history.js';
-import { TOPICS } from '../../data/topics.js';
-import { CONTESTS, contestName } from '../../data/contests.js';
+import { weekInfo } from '../../core/calendar.ts';
+import { historyByTerm, statSeries, termOf, formatDelta, planText, contestLine, avgSkill } from '../../core/history.ts';
+import { TOPICS } from '../../data/topics.ts';
+import { CONTESTS, contestName } from '../../data/contests.ts';
 import { formatEvent, roundLabel, selectionBlock, topicNames } from '../contestView.js';
 
 export function renderHistory(state, { L, tr, esc, kbd, lang, langButton }) {

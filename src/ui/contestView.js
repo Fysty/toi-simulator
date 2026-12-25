@@ -1,7 +1,7 @@
 // Interactive contest screen. Rendering only: rules live in core/contestSession.js
 // and are reached through the game.js wrappers.
-import { TOPIC_BY_ID } from '../data/topics.js';
-import { CONTESTS } from '../data/contests.js';
+import { TOPIC_BY_ID } from '../data/topics.ts';
+import { CONTESTS } from '../data/contests.ts';
 import {
   canAct,
   problemView,
@@ -12,11 +12,11 @@ import {
   roundStanding,
   roundGap,
   FINAL_WINDOW,
-} from '../core/contestSession.js';
+} from '../core/contestSession.ts';
 import { contestScene, picture } from './pixel/scenes.js';
-import { contestAction, autoPlayPendingContest, finishPendingContest, nextContestDay, pendingResult } from '../core/game.js';
-import { finalPending } from '../core/selection.js';
-import { selectionLines } from '../core/history.js';
+import { contestAction, autoPlayPendingContest, finishPendingContest, nextContestDay, pendingResult } from '../core/game.ts';
+import { finalPending } from '../core/selection.ts';
+import { selectionLines } from '../core/history.ts';
 
 /**
  * Label of round/day i (0-based): 第 N 場 / Round N for contests whose rounds are
@@ -26,8 +26,8 @@ export const roundLabel = (def, i, L) => (roundGap(def ?? {}) > 0 ? L(`第 ${i +
 
 // The verdict-log line and topic names live in core/history.js (pure, shared
 // with the history screen and the text export); re-exported for the UI.
-export { topicNames, fmtClock, formatEvent } from '../core/history.js';
-import { formatEvent, fmtClock, topicNames } from '../core/history.js';
+export { topicNames, fmtClock, formatEvent } from '../core/history.ts';
+import { formatEvent, fmtClock, topicNames } from '../core/history.ts';
 
 function statusOf(v, L) {
   if (!v.read) return [L('未讀', 'Unread'), 'muted'];

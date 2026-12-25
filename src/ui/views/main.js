@@ -1,11 +1,11 @@
 // The main screen: you (left), this week's timetable (middle), what is coming
 // and the journal (right). Rendering only; actions go through app.js dispatch().
-import { slotsFor } from '../../core/game.js';
-import { CONTESTS } from '../../data/contests.js';
+import { slotsFor } from '../../core/game.ts';
+import { CONTESTS } from '../../data/contests.ts';
 import { roundLabel } from '../contestView.js';
-import { ACTIVITIES, isAvailable } from '../../core/activities.js';
-import { weekInfo } from '../../core/calendar.js';
-import { TOPICS } from '../../data/topics.js';
+import { ACTIVITIES, isAvailable } from '../../core/activities.ts';
+import { weekInfo } from '../../core/calendar.ts';
+import { TOPICS } from '../../data/topics.ts';
 import {
   calendarEvents, schoolBreaks, timedBlocks, routineBlocks, decorBlocks, slotTimes, dateOf, weekRange, DAY_START, DAY_END, DAY_NAMES,
 } from '../calendarModel.js';

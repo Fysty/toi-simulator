@@ -1,5 +1,5 @@
 // The rating graph, opened from the main screen, and the event card shown at big moments.
-import { CONTESTS, contestName } from '../../data/contests.js';
+import { CONTESTS, contestName } from '../../data/contests.ts';
 import { gapLine, selectionBlock } from '../contestView.js';
 import { picture } from '../pixel/scenes.js';
 import { ratingChart, titleOf } from '../rating.js';

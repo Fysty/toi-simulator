@@ -1,0 +1,247 @@
+// (node --test test/ also loads this file; it defines no tests, so that's harmless:
+// a glob like test/*.test.js would skip it but isn't expanded on Windows cmd.)
+// Seeded full-game drivers shared by the golden replay test (and handy for
+// poking at a game from a script).
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import {
+  newGame,
+  advanceWeek,
+  contestAction,
+  enterPendingContest,
+  finishPendingContest,
+  nextContestDay,
+  seeEnding,
+  migrateSave,
+} from '../../src/core/game.ts';
+import { makeAutoPlanner } from '../../src/core/autoplay.ts';
+import { canAct, problemView, autoAction, playerAutoAction, newRun, actRun } from '../../src/core/contestSession.ts';
+import { generateProblems, makeNpc } from '../../src/core/contest.ts';
+import { CONTESTS } from '../../src/data/contests.ts';
+import { createRng } from '../../src/core/rng.ts';
+
+// A stored save from an older version of the game (test/fixtures/saves/),
+// loaded the way the game loads a save (migrateSave throws if it can't).
+export function loadFixture(name) {
+  try {
+    return migrateSave(readFileSync(new URL(`../fixtures/saves/${name}.json`, import.meta.url), 'utf8'));
+  } catch (err) {
+    throw new Error(`fixture ${name} did not load: ${err.message}`, { cause: err });
+  }
+}
+
+export const hash = (x, replacer) => createHash('sha256').update(JSON.stringify(x, replacer)).digest('hex').slice(0, 16);
+
+export function headless(persona, backgroundId, seed) {
+  const plan = makeAutoPlanner(persona);
+  const s = newGame({ seed, backgroundId, name: 'G' });
+  while (!s.ending) advanceWeek(s, plan(s));
+  return s;
+}
+
+// A fixed, deliberately varied action script: single reads, a bulk read,
+// default attempts, explicit subtask sets (incl. the full solution), retries
+// of failed subtasks, 對拍, 唬爛, rests, debugging and optimizing.
+// memo (optional, one object per contest): the first problem that gets a
+// failed subtask or a WA in a contest is hacked (once per contest), so 唬爛
+// runs reliably. It costs points, so a scripted case can end lower than the
+// greedy policy would (pick seeds by what they cover, not by the ending).
+export function scriptedAction(s, k, memo = {}) {
+  const run = s.run;
+  const n = run.problems.length;
+  if (k === 3) return { type: 'read' };
+  for (let i = 0; i < n; i++) if (!problemView(s, i).read && k % 2 === 0) return { type: 'read', problem: i };
+  if (!memo.hacked) {
+    for (let i = 0; i < n; i++) {
+      const st = run.progress[i];
+      if ((st.status === 'wa' || st.failed.some(Boolean)) && canAct(run, { type: 'hack', problem: i })) {
+        memo.hacked = true;
+        return { type: 'hack', problem: i };
+      }
+    }
+  }
+  if (k % 11 === 7) return { type: 'rest' };
+  for (let d = 0; d < n; d++) {
+    const i = (k + d) % n;
+    const v = problemView(s, i);
+    if (!v.read) continue;
+    if (v.status === 'wa' && canAct(run, { type: 'attempt', problem: i })) return { type: 'attempt', problem: i };
+    if (v.status === 'tle' && canAct(run, { type: 'optimize', problem: i })) return { type: 'optimize', problem: i };
+    if (k % 13 === 5 && canAct(run, { type: 'hack', problem: i })) return { type: 'hack', problem: i };
+    if (k % 5 === 1 && canAct(run, { type: 'test', problem: i })) return { type: 'test', problem: i };
+    // Retry a failed subtask on its own now and then.
+    const failed = v.subtasks.map((x, j) => (run.progress[i].failed[j] ? j : -1)).filter((j) => j >= 0);
+    if (failed.length && k % 4 === 2) {
+      const a = { type: 'attempt', problem: i, subtasks: [failed[0]] };
+      if (canAct(run, a)) return a;
+    }
+    const open = v.subtasks.map((x, j) => (x.solved ? -1 : j)).filter((j) => j >= 0);
+    if (!open.length) continue;
+    const set = k % 3 === 0 ? [open.at(-1)] : k % 3 === 1 ? open.slice(0, 2) : undefined;
+    const a = { type: 'attempt', problem: i, ...(set ? { subtasks: set } : {}) };
+    if (canAct(run, a)) return a;
+    if (canAct(run, { type: 'attempt', problem: i })) return { type: 'attempt', problem: i };
+  }
+  return { type: 'end' };
+}
+
+// Old save shapes, built from a current mid-contest session (see
+// src/core/contest/migrate.js for what loading converts back).
+// 'v1': from before subtask sets, reading and topic beliefs: progress has
+// `next` (the solved prefix) instead of solved/failed/read/belief/…, problems
+// have no `covers`, run and session have no `v`.
+// 'v2': from before retries: progress has no insight / failedAt.
+export function toOldSave(session, shape) {
+  const run = session.run;
+  if (shape === 'v2') {
+    for (const st of run.progress) {
+      delete st.insight;
+      delete st.failedAt;
+    }
+    return session;
+  }
+  if (shape !== 'v1') throw new Error(`unknown old save shape ${shape}`);
+  const stripCovers = (ps) => ps.forEach((pr) => pr.subtasks.forEach((x) => delete x.covers));
+  for (const ps of session.problemsByDay) stripCovers(ps);
+  stripCovers(run.problems);
+  run.progress.forEach((st) => {
+    let next = 0;
+    while (next < st.solved.length && st.solved[next]) next++;
+    st.next = next;
+    st.stuck = !!st.stuck;
+    for (const f of ['solved', 'failed', 'insight', 'failedAt', 'read', 'belief', 'ev', 'obs', 'pending']) delete st[f];
+  });
+  delete run.v;
+  delete run.track;
+  delete run.dayEvent;
+  run.readAll = true;
+  delete session.v;
+  return session;
+}
+
+// A run with something to convert. v2: a failed subtask (insight, failedAt).
+// v1: a partly solved problem (the `next` prefix) with time left to play on.
+const worked = (run, shape) =>
+  shape === 'v1'
+    ? run.t < 0.6 * run.duration && run.progress.some((st) => st.solved[0] && !st.solved.every(Boolean))
+    : run.progress.some((st) => st.failed.some(Boolean));
+
+// Save and load, the way the game does (localStorage holds the JSON). Throws
+// with the real cause if the save can't be loaded.
+const reload = (s) => migrateSave(JSON.stringify(s));
+
+/**
+ * A seeded game with interactive contests. scripted: how many scripted actions
+ * start each contest day (the greedy policy plays the rest).
+ * opts.oldSave: { shape: 'v1'|'v2', at } — at the first scripted action with
+ *   index ≥ at in a day run with something to convert (see `worked`), save, rewrite the pending contest into that old shape, load
+ *   and play on.
+ * opts.reload: also save and load at the first day break and the first week
+ *   spent between rounds of a staged contest.
+ * opts.trace(action, newEvents, scripted, run): called after every contest
+ *   action (run: the day run it acted on).
+ */
+export function interactive(persona, backgroundId, seed, scripted = 14, opts = {}) {
+  return play(newGame({ seed, backgroundId, name: 'G' }), persona, scripted, opts);
+}
+
+/**
+ * Play a game state on to the end with the interactive driver (see
+ * interactive()). Used for fresh games and for loaded saves.
+ */
+export function play(state, persona, scripted = 14, opts = {}) {
+  const plan = makeAutoPlanner(persona);
+  let s = state;
+  let k = 0;
+  let perDay = 0;
+  let dayKey = null;
+  let memo = {};
+  let contestKey = null;
+  const todo = { old: !!opts.oldSave, dayBreak: !!opts.reload, round: !!opts.reload };
+  for (let guard = 0; guard < 100000; guard++) {
+    let pc = s.pendingContest;
+    if (pc) {
+      if (pc.entered === false) enterPendingContest(s);
+      if (pc.finished || pc.awaitingRound) finishPendingContest(s);
+      else if (pc.dayOver) {
+        if (todo.dayBreak) [todo.dayBreak, s] = [false, reload(s)];
+        nextContestDay(s);
+      } else {
+        // The first few actions of each day follow the script, the rest the
+        // greedy policy (so the player stays competitive and reaches the camps).
+        const ck = `${pc.contestId}@${pc.startWeek ?? pc.week}`;
+        if (ck !== contestKey) [contestKey, memo] = [ck, {}];
+        const dk = `${pc.contestId}@${pc.week}:${pc.day}`;
+        if (dk !== dayKey) [dayKey, perDay] = [dk, 0];
+        const mine = perDay++ < scripted;
+        if (mine && todo.old && k >= opts.oldSave.at && worked(pc.run, opts.oldSave.shape)) {
+          todo.old = false;
+          // Rewrite the contest into an old shape, stamp the save as version 1
+          // (every save before migrations existed) and load it.
+          s = reload(s);
+          toOldSave(s.pendingContest, opts.oldSave.shape);
+          s = migrateSave(JSON.stringify({ ...s, version: 1 }));
+          pc = s.pendingContest;
+        }
+        const action = mine ? scriptedAction(pc, k++, memo) : playerAutoAction(pc);
+        const { run } = pc;
+        const before = run.events.length;
+        contestAction(s, action);
+        opts.trace?.(action, run.events.slice(before), mine, run);
+      }
+      continue;
+    }
+    if (s.ending) {
+      if (s.endingSeen === false) seeEnding(s);
+      const missed = Object.keys(todo).filter((t) => todo[t]);
+      if (missed.length) throw new Error(`interactive game never reached: ${missed.join(', ')}`);
+      return s;
+    }
+    if (todo.round && s.roundContest) [todo.round, s] = [false, reload(s)];
+    advanceWeek(s, plan(s), { interactiveContests: true });
+  }
+  throw new Error('interactive golden game did not end');
+}
+
+/**
+ * Many single contest days played straight on the engine (no game, no NPC
+ * field): nervous, careless contestants who 對拍 before every submission and
+ * rest when stressed, so the rare branches (a bug slipping past 對拍, rest
+ * relief, debugging, optimizing, retries) are drawn hundreds of times.
+ * Returns every finished run (plain JSON).
+ */
+export function engineDays(seed, n) {
+  const rng = createRng(seed);
+  const defs = ['regional', 'nhspc', 'toiPrelim', 'toi1'];
+  const runs = [];
+  for (let d = 0; d < n; d++) {
+    const def = CONTESTS[defs[d % defs.length]];
+    const me = makeNpc(rng, { mean: def.field.mean + 15, sd: 5 });
+    me.debug = 0;
+    me.speed = 100;
+    me.stress = 60 + (d % 5) * 10;
+    const run = newRun(me, generateProblems(def, rng, 0), def.duration, 0, { track: d % 2 === 0 });
+    for (let k = 0; !run.over && k < 500; k++) actRun(run, engineAction(run, k), rng);
+    runs.push(run);
+  }
+  return runs;
+}
+
+function engineAction(run, k) {
+  const n = run.problems.length;
+  if (k === 0) return { type: 'read' };
+  if (run.me.stress > 85 && k % 4 === 0) return { type: 'rest' };
+  for (let d = 0; d < n; d++) {
+    const i = (k + d) % n;
+    const st = run.progress[i];
+    for (const a of [
+      { type: 'attempt', problem: i, ...(st.status === 'idle' && k % 3 === 0 ? { subtasks: st.solved.map((x, j) => (x ? -1 : j)).filter((j) => j >= 0) } : {}) },
+      { type: 'optimize', problem: i },
+    ]) {
+      if (a.type === 'attempt' && st.status === 'idle' && !st.tested && canAct(run, { type: 'test', problem: i })) return { type: 'test', problem: i };
+      if (canAct(run, a)) return a;
+    }
+    if (canAct(run, { type: 'attempt', problem: i })) return { type: 'attempt', problem: i };
+  }
+  return { type: 'end' };
+}

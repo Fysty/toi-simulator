@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "typecheck": "tsc",
     "test": "node --test",
-    "simulate": "node scripts/simulate.js",
+    "simulate": "node scripts/simulate.ts",
     "smoke": "node scripts/smoke-ui.mjs"
   },
   "dependencies": {

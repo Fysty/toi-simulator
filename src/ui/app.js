@@ -3,11 +3,11 @@
 // keys into actions and re-renders.
 import {
   newGame, advanceWeek, slotsFor, loadSave, isContestEntered, enterPendingContest, endingShown, seeEnding,
-} from '../core/game.js';
-import { exportText, exportJson } from '../core/history.js';
-import { ACTIVITIES, isAvailable } from '../core/activities.js';
-import { TOPICS } from '../data/topics.js';
-import { BACKGROUNDS } from '../data/backgrounds.js';
+} from '../core/game.ts';
+import { exportText, exportJson } from '../core/history.ts';
+import { ACTIVITIES, isAvailable } from '../core/activities.ts';
+import { TOPICS } from '../data/topics.ts';
+import { BACKGROUNDS } from '../data/backgrounds.ts';
 import { renderContestView, handleContestClick, contestKey, isTimeOver } from './contestView.js';
 import { renderMain } from './views/main.js';
 import { renderDrawer, renderCard, isDrawer, isCard } from './views/drawers.js';
