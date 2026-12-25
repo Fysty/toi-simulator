@@ -19,7 +19,7 @@ export default defineConfig(
   },
   {
     // What tsconfig.json covers is also checked with type information.
-    files: ['src/**', 'scripts/**', 'test/ui/**', 'vite.config.ts'],
+    files: ['src/**', 'scripts/**', 'demo/**', 'test/ui/**', 'vite.config.ts'],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: { parserOptions: { projectService: true } },
   },

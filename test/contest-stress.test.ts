@@ -306,7 +306,7 @@ test('generated contests use the existing paper and disclose only limits after r
   const kinds = new Set();
   for (let seed = 1; seed <= 15; seed++) {
     const { player, rng } = newGame({ seed, backgroundId: 'ordinary' });
-    const s = startContest(CONTESTS.toiPrelim, player, rng, { npcs: [] });
+    const s = startContest({ ...CONTESTS.toiPrelim, problemBank: undefined }, player, rng, { npcs: [] });
     const { run } = s;
     for (const [i, pr] of run.problems.entries()) {
       assert.equal(problemView(s, i).limits, undefined);
@@ -478,4 +478,136 @@ test('a mid-test interruption costs extra time and cannot grant unfinished tools
   assert.equal(play(s, 'test', undefined, 'thorough').minutes, full.minutes);
   assert.equal(s.run.t - start, full.minutes + 2);
   assert.equal(s.run.events.at(-2).kind, 'event');
+});
+
+// A tiny authored problem, independent of the local preview bank.
+function batch(id, sources = [], wrong = false) {
+  const rows = Array.from({ length: 4 }, (_, k) => ({
+    input: id + k, expected: '1', ...(wrong ? { logic: '0' } : {}),
+  }));
+  return { id, sources, rows, generator: 3, execute: 2 };
+}
+
+function authored(groups, set = [0, 1]) {
+  const { run, rng } = example('pairs', 2);
+  const pr = run.problems[0];
+  pr.testCosts = { reference: 5, script: 2 };
+  pr.subtasks = groups.map((checks, j) => ({ points: 10, req: 10 + j, brute: false, covers: [], checks }));
+  const s = { run: newRun(run.me, [pr], 180), rng };
+  play(s, 'read');
+  const st = s.run.progress[0];
+  st.draft = { set, version: 1, verdict: { kind: 'wa', reason: { failure: 'logic' } } };
+  return s;
+}
+
+const fullPlan = (s) => stressOptions(s.run, 0).at(-1);
+
+test('combined drafts find a failure unique to either side, before submission or after WA', () => {
+  for (const bad of [-1, 0, 1]) for (const submitted of [false, true]) {
+    const s = authored([[batch('left', [], bad === 0)], [batch('right', [], bad === 1)]]);
+    if (submitted) assert.equal(play(s, 'attempt').kind, 'wa');
+    const loaded = JSON.parse(JSON.stringify(s));
+    const { run } = loaded;
+    const before = run.t;
+    const submittedAt = run.lastSubmit;
+    const [quick, full] = stressChoices(run, 0);
+    assert.deepEqual(full.coverage, { checked: 2, total: 2 });
+    assert.equal(full.setup, 5 + 2 + 3 + 3);
+    assert.equal(full.execute, 4);
+    for (const choice of [quick, full]) {
+      const trial = structuredClone(loaded);
+      trial.rng = createRng(2);
+      const action = { type: 'test', scope: choice.scope, problem: 0 };
+      trial.run.duration = before + choice.minutes - 1;
+      assert.equal(actRun(trial.run, action, trial.rng), false);
+      assert.equal(trial.run.t, before);
+      trial.run.duration = 180;
+      const event = play(trial, 'test', undefined, choice.scope);
+      assert.equal(event.mismatch, bad >= 0);
+      assert.equal(event.count, bad < 0 ? (choice === quick ? 3 : 8) : bad === 0 ? 1 : choice === quick ? 2 : 5);
+      assert.equal(trial.run.t - before, choice.minutes);
+      assert.equal(trial.run.lastSubmit, submittedAt);
+      const { draft: d } = trial.run.progress[0];
+      assert.equal(d.version, 1);
+      assert.equal(d.verdict.kind, 'wa');
+      if (bad >= 0) assert.deepEqual(d.evidence.batch.targets, [bad]);
+      assert.doesNotMatch(JSON.stringify(draft(trial)), /targets|input|verdict|failure|batch/);
+    }
+  }
+});
+
+test('a combined check is order independent and redundant picks cost nothing', () => {
+  const s = authored([[batch('left')], [batch('right')], [batch('both')]]);
+  s.run.problems[0].subtasks[2].covers = [0, 1];
+  const st = s.run.progress[0];
+  const before = structuredClone(s);
+  const plan = fullPlan(s);
+  assert.deepEqual(s, before);
+  st.draft.set = [1, 0];
+  assert.deepEqual(fullPlan(s), plan);
+  st.draft.set = [2];
+  const own = stressChoices(s.run, 0);
+  st.draft.set = [0, 2];
+  assert.deepEqual(stressChoices(s.run, 0), own);
+  assert.deepEqual(fullPlan(s).checks.map(b => b.id), ['both']);
+  assert.deepEqual(st.draft.set, [0, 2]);
+});
+
+test('only identical batches share an execution and a stable generator key', () => {
+  for (const change of ['same', 'rows', 'sources', 'shape', 'generator', 'execute']) {
+    const a = batch('basic');
+    const b = { ...structuredClone(a), rows: a.rows.map(r => ({ expected: r.expected, input: r.input })) };
+    if (change === 'rows') b.rows[1].input = 'different';
+    if (change === 'sources') b.sources = [2];
+    if (change === 'shape') b.shape = 'chain';
+    if (change === 'generator' || change === 'execute') b[change]++;
+    const s = authored([[a], [b], [batch('other')]]);
+    const n = change === 'same' ? 1 : 2;
+    const plan = fullPlan(s);
+    assert.equal(plan.checks.length, n);
+    assert.equal(plan.generator, n === 1 ? 3 : a.generator + b.generator);
+    assert.equal(new Set(plan.checks.map(b => b.key)).size, n);
+    const st = s.run.progress[0];
+    st.kit = { generators: { basic: true } };
+    assert.equal(fullPlan(s).generator, n === 1 ? 0 : plan.generator);
+    st.draft.set = [1];
+    play(s, 'test', undefined, 'thorough');
+    st.draft.set = [0, 1];
+    assert.equal(fullPlan(s).generator, n === 1 ? 0 : a.generator);
+    assert.equal(fullPlan(s).reference + fullPlan(s).script, 0);
+    assert.equal(play(s, 'test', undefined, 'thorough').count, 4 * n);
+    assert.equal(fullPlan(s).minutes, plan.execute);
+  }
+});
+
+test('each batch uses its own implemented reference and only a faulty tool is repaired', () => {
+  const s = authored([[batch('basic', [2])], [batch('basic', [3])], [batch('b')], [batch('c')]]);
+  const st = s.run.progress[0];
+  st.solved[2] = st.solved[3] = true;
+  assert.equal(fullPlan(s).reference, 5);
+  st.implemented = [false, false, true, true];
+  assert.equal(fullPlan(s).reference, 0);
+  assert.deepEqual(fullPlan(s).checks.map(b => b.source), [2, 3]);
+  st.kit = { references: { all: { faulty: true } } };
+  assert.equal(play(s, 'test', undefined, 'thorough').mismatch, false);
+  st.implemented[3] = false;
+  play(s, 'test', undefined, 'thorough');
+  assert.deepEqual(st.draft.evidence.batch.targets, [1]);
+  assert.equal(st.draft.evidence.faultyRef, 'all');
+  s.rng = createRng(2);
+  assert.equal(play(s, 'repair').repaired, 'reference');
+  assert.equal(st.draft.verdict.kind, 'wa');
+  assert.equal(st.draft.version, 1);
+  assert.equal(st.kit.references.all.faulty, false);
+});
+
+test('quick checks are capped at three and incomplete banks cannot report success', () => {
+  const s = authored(['a','b','c','d'].map(id => [batch(id)]), [0,1,2,3]);
+  assert.deepEqual(stressChoices(s.run, 0).map(c => c.coverage), [{ checked: 3, total: 4 }, { checked: 4, total: 4 }]);
+  assert.equal(play(s, 'test', undefined, 'quick').count, 3);
+  assert.equal(s.run.progress[0].kit, undefined);
+  assert.equal(play(s, 'test', undefined, 'thorough').count, 16);
+  delete s.run.problems[0].subtasks[0].checks;
+  assert.deepEqual(stressChoices(s.run, 0), []);
+  assert.equal(canAct(s.run, { type: 'test', problem: 0, scope: 'thorough', submitIfClean: true }), false);
 });

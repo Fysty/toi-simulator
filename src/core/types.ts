@@ -1,7 +1,7 @@
 // The shapes of the game: the saved state, the contest engine and the content
 // tables. Types only, so this file disappears at run time.
 
-import type { Complexity, Draft, DraftView, Shape, TestKind, TestKit } from './contest/stressTypes.ts';
+import type { CheckBatch, Complexity, Draft, DraftView, Shape, TestKind, TestKit } from './contest/stressTypes.ts';
 
 // ---------- basics ----------
 export type Lang = 'zh' | 'en';
@@ -276,8 +276,15 @@ export interface Award extends Text {
   count?: number;
 }
 
+/** Limits on primary topics across a contest, including all of its rounds. */
+export interface TopicRule {
+  minDistinct: number;
+  maxPerTopic: number;
+}
+
 /** What it takes to generate a day's problems. */
 export interface ProblemSetDef {
+  topicRule?: TopicRule;
   problemsPerDay: number | [min: number, max: number];
   difficulty: [easiest: number, hardest: number];
   subtasks?: [min: number, max: number];
@@ -285,6 +292,8 @@ export interface ProblemSetDef {
 
 /** See data/contests.ts for what each field means. */
 export interface ContestDef extends ProblemSetDef, Text {
+  /** Optional fixed slot pools for new contest sessions. */
+  problemBank?: 'toiPrelim';
   id: ContestId;
   entry: 'open' | ContestId | ((p: Player, year: number) => boolean);
   skipIf?: ContestId;
@@ -334,6 +343,9 @@ export interface Entity {
 }
 
 export interface Subtask {
+  /** Optional base cost for writing this solution, including covered groups. */
+  writeMinutes?: number;
+  checks?: CheckBatch[];
   rule?: Text;
   /** The small inputs this solution supports and how hard it is to implement. */
   shape?: Shape;
@@ -356,6 +368,8 @@ export interface TopicMix {
   secondary?: TopicId;
 }
 export interface Problem extends TopicMix {
+  readMinutes?: number;
+  testCosts?: { reference: number; script: number };
   limits?: Text;
   testKind?: TestKind;
   referenceSubtask?: number;
@@ -505,6 +519,8 @@ export interface Session extends SessionMeta {
   day: number;
   durations: number[];
   problemsByDay: Problem[][];
+  /** Only present if the available primary topics could not meet the limits. */
+  paperFallback?: { excess: number; missing: number };
   noise: number[][];
   npcTotals: number[];
   dayEvent: DayEvent | null;
