@@ -11,13 +11,44 @@ import type { ContestDef, GameState, Player, ScheduleEvent, Text, UpcomingEvent 
 /** Slots of a vacation week with 重補修 make-up classes (week.ts). */
 export const MAKE_UP_SLOTS = 3;
 
+type WeekOf = Pick<GameState, 'week'> & Partial<Pick<GameState, 'leave' | 'player'>>;
+
 /**
- * Slots this week: 6 in a vacation week (MAKE_UP_SLOTS while 重補修 make-up
- * classes last, player.flags.makeUpWeeks, see week.ts) or a school week with
- * 公假 granted (state.leave for this week, see leave.ts), else 4.
+ * True when, in a vacation week, the player is away at a camp or contest
+ * scheduled this week: 國培 (IOI team only), the IOI, IOICamp (every contest
+ * or custom event on a break week is one of these). Such a week is not a
+ * 重補修 week: makeUpThisWeek.
  */
-export const slotsFor = (state: Pick<GameState, 'week'> & Partial<Pick<GameState, 'leave' | 'player'>>) => {
-  if (weekInfo(state.week).vacation) return (state.player?.flags.makeUpWeeks ?? 0) > 0 ? MAKE_UP_SLOTS : 6;
+export function awayOnBreak(state: WeekOf): boolean {
+  const info = weekInfo(state.week);
+  const p = state.player;
+  if (!info.vacation || !p) return false;
+  const me = { ...p, grade: info.grade };
+  return SCHEDULE.some((ev) => {
+    if (ev.week !== info.weekOfYear || (ev.type !== 'contest' && ev.type !== 'custom')) return false;
+    if (!isEligible(me, ev, info.year)) return false;
+    const skip = ev.type === 'contest' ? CONTESTS[ev.id].skipIf : undefined;
+    return !(skip && hasQual(p, skip, info.year));
+  });
+}
+
+/**
+ * True when this week has 重補修 make-up classes: a vacation week while
+ * player.flags.makeUpWeeks lasts, unless the player is away (awayOnBreak);
+ * that make-up week moves to the next free break week. advanceWeek uses up a
+ * make-up week exactly when this is true, and drops what is left at the next
+ * school week (DESIGN.md §3.3).
+ */
+export const makeUpThisWeek = (state: WeekOf) =>
+  weekInfo(state.week).vacation && (state.player?.flags.makeUpWeeks ?? 0) > 0 && !awayOnBreak(state);
+
+/**
+ * Slots this week: 6 in a vacation week (MAKE_UP_SLOTS in a 重補修 week,
+ * makeUpThisWeek) or a school week with 公假 granted (state.leave for this
+ * week, see leave.ts), else 4.
+ */
+export const slotsFor = (state: WeekOf) => {
+  if (weekInfo(state.week).vacation) return makeUpThisWeek(state) ? MAKE_UP_SLOTS : 6;
   return state.leave?.week === state.week && state.leave.granted ? 6 : 4;
 };
 

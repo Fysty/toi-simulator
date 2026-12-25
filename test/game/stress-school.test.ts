@@ -10,7 +10,7 @@ import { ACTIVITIES, performActivity } from '../../src/core/activities.ts';
 import { effectiveSkill, makeNpc, NERVES_FROM, NPC_GENERAL } from '../../src/core/contest.ts';
 import { weekInfo } from '../../src/core/calendar.ts';
 import { evaluateEnding } from '../../src/core/ending.ts';
-import { newGame, advanceWeek, slotsFor } from '../../src/core/game.ts';
+import { newGame, advanceWeek, slotsFor, makeUpThisWeek, awayOnBreak } from '../../src/core/game.ts';
 import { weeklyDrift, motivationTarget, CREDIT_FAIL_SCORE, MAKE_UP_WEEKS } from '../../src/core/game/week.ts';
 import { MAKE_UP_SLOTS } from '../../src/core/game/schedule.ts';
 import { SCHEDULE } from '../../src/data/schedule.ts';
@@ -105,6 +105,62 @@ test('a failed final costs a credit and half of the next break (重補修); thre
   const end = newGame({ seed: 4 });
   end.player.flags.creditsFailed = 3;
   assert.equal(evaluateEnding(end).id, 'credit_trouble');
+});
+
+// Play `n` weeks of rest; per week: [slots, make-up weeks left after, logged 重補修].
+function playRest(s: ReturnType<typeof newGame>, n: number) {
+  const out: [number, number | undefined, boolean][] = [];
+  for (let i = 0; i < n; i++) {
+    const slots = slotsFor(s);
+    const before = s.player.flags.makeUpWeeks ?? 0;
+    const makeUp = makeUpThisWeek(s);
+    advanceWeek(s, { plan: Array(6).fill('rest'), focus: 'dp' });
+    const entry = s.log.at(-1)!;
+    assert.equal(entry.plan!.length, slots, `week ${entry.week}`);
+    const logged = entry.messages.some((m) => m.art === 'make_up');
+    // The count and the slots agree: a make-up week is used up exactly when it has MAKE_UP_SLOTS.
+    assert.equal(logged, makeUp);
+    assert.equal(slots === MAKE_UP_SLOTS, makeUp);
+    if (makeUp) assert.equal(s.player.flags.makeUpWeeks, before - 1);
+    out.push([slots, s.player.flags.makeUpWeeks, logged]);
+  }
+  return out;
+}
+
+test('重補修 skips break weeks away at 國培 / IOI and moves to the next free break weeks', () => {
+  const finalWeek = SCHEDULE.find((ev) => ev.type === 'exam' && ev.final && ev.week === 46)!.week;
+  const s = newGame({ seed: 4 });
+  s.week = finalWeek;
+  s.player.qualifications.push(`ioi@${weekInfo(finalWeek).year}`);
+  s.player.grades = CREDIT_FAIL_SCORE - 30;
+  advanceWeek(s, { plan: Array(4).fill('rest'), focus: 'dp' });
+  assert.equal(s.player.flags.makeUpWeeks, MAKE_UP_WEEKS);
+  for (let w = 47; w <= 50; w++) assert.ok(awayOnBreak({ week: w, player: s.player }), `week ${w}`);
+  assert.ok(!awayOnBreak({ week: 51, player: s.player }));
+  const weeks = playRest(s, 9); // weeks 47–55
+  // 國培 ×3 and the IOI keep 6 slots; weeks 51–54 (the summer break goes on into the next year) are the make-up.
+  assert.deepEqual(weeks.map((w) => w[0]), [6, 6, 6, 6, 3, 3, 3, 3, 6]);
+  assert.equal(s.player.flags.makeUpWeeks, 0);
+  // Without the IOI team the make-up is weeks 47–50 as before.
+  const t = newGame({ seed: 4 });
+  t.week = finalWeek;
+  t.player.grades = CREDIT_FAIL_SCORE - 30;
+  advanceWeek(t, { plan: Array(4).fill('rest'), focus: 'dp' });
+  assert.deepEqual(playRest(t, 5).map((w) => w[0]), [3, 3, 3, 3, 6]);
+});
+
+test('重補修 skips IOICamp; make-up weeks left when school starts expire', () => {
+  const finalWeek = SCHEDULE.find((ev) => ev.type === 'exam' && ev.final && ev.week === 23)!.week;
+  const s = newGame({ seed: 4 });
+  s.week = finalWeek;
+  s.player.apcs = { conceptLevel: 5, implLevel: 5, implScore: 400 };
+  s.player.grades = CREDIT_FAIL_SCORE - 30;
+  advanceWeek(s, { plan: Array(4).fill('rest'), focus: 'dp' });
+  assert.equal(s.player.flags.makeUpWeeks, MAKE_UP_WEEKS);
+  const weeks = playRest(s, 5); // weeks 24–28
+  assert.deepEqual(weeks.map((w) => w[0]), [3, 3, 6, 3, 4]);
+  assert.equal(weeks[3][1], 1);
+  assert.equal(s.player.flags.makeUpWeeks, undefined);
 });
 
 test('NPCs at the TOI camps, APIO and IOI have speed / debug / impl level with their topics', () => {

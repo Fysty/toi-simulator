@@ -28,9 +28,9 @@
     "ending": "gsat_star"
   },
   "headless:reckless:science_class:4104": {
-    "state": "5ce20393636e9198",
+    "state": "7b3b3745cc8a4274",
     "results": "ab30d5dea6e668be",
-    "log": "71afc57055f8b1a8",
+    "log": "40a18429e3cea699",
     "rng": "10e0a04d67e07675",
     "ending": "burned_out"
   },
@@ -90,9 +90,9 @@
     "trace": "52f6d2cb05674200"
   },
   "interactive:grinder:gifted_math:4326:4:reload": {
-    "state": "9ba69681118bc3d9",
+    "state": "65cdd6b3fc204752",
     "results": "301c0576aa099e6e",
-    "log": "ed8952c8a92d2983",
+    "log": "3742a80dfd7a4d7c",
     "rng": "f192770ee724623e",
     "ending": "toi_camp",
     "trace": "f8e516a51935787c"

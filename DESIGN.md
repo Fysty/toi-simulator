@@ -100,7 +100,13 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   motivation drifts toward `60 − (60 − grades)/2` instead of 60
   (`motivationTarget`). A 期末考 (`final: true` in schedule.ts) below 50
   fails a credit: the next 4 break weeks have 3 slots instead of 6 (重補修,
-  `player.flags.makeUpWeeks`, `MAKE_UP_SLOTS`), and three failed credits end
+  `player.flags.makeUpWeeks`, `MAKE_UP_SLOTS`; the planner tags them
+  重補修). A break week the player spends away at a camp or contest
+  (國培 and the IOI for the IOI team, IOICamp; `awayOnBreak`) is not a
+  make-up week: it keeps 6 slots and the make-up moves to the next free
+  break week (`makeUpThisWeek`, used by both `slotsFor` and the weekly
+  count). Make-up weeks still left when school starts again expire (the
+  winter break has 4 weeks, so an IOICamp camper does only 3), and three failed credits end
   the game as 暑修常客 (`credit_trouble`, now for every student, not only
   科學班) when nothing better happened. All of this is the same for every
   parent type (§3.4), so it gives the type away no more than before.

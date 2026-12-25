@@ -2,6 +2,9 @@
 // the CS club explains how it goes. It can be skipped at any time.
 import type { ComponentChildren } from 'preact';
 import { ACTIVITIES } from '../../../core/activities.ts';
+import { NERVES_FROM } from '../../../core/contest.ts';
+import { MAKE_UP_WEEKS } from '../../../core/game.ts';
+import { STRESS_LEARN_FROM } from '../../../core/learning.ts';
 import type { ActivityId, GameState } from '../../../core/types.ts';
 import { Button, PrimaryButton } from '../../components/controls.tsx';
 import { StatRow } from '../../components/Meter.tsx';
@@ -105,9 +108,9 @@ function StatsBoard({ game: { player: p } }: { game: GameState }) {
   const { L } = useI18n();
   const rows: [label: string, value: number, what: string][] = [
     [L('體力', 'Energy'), p.energy, L('不夠的話，活動做到一半就會睡著，白白浪費一個時段。', 'Without enough, you fall asleep halfway and the slot is wasted.')],
-    [L('壓力', 'Stress'), p.stress, L('超過 50 練習效果變差、比賽也會緊張；滿 100 就會崩潰，接下來兩週只能休息。', 'Above 50 practice sticks less and contests get nervy; at 100 you crash, and the next two weeks are rest only.')],
+    [L('壓力', 'Stress'), p.stress, L(`超過 ${STRESS_LEARN_FROM} 練習效果變差，超過 ${NERVES_FROM} 比賽就會緊張；滿 100 就會崩潰，接下來兩週只能休息。`, `Above ${STRESS_LEARN_FROM} practice sticks less, and above ${NERVES_FROM} contests get nervy; at 100 you crash, and the next two weeks are rest only.`)],
     [L('動力', 'Motivation'), p.motivation, L('越高，練習的效果越好。', 'The higher, the more you get out of practice.')],
-    [L('在校成績', 'Grades'), p.grades, L('影響段考、學測，也影響老師和家長怎麼看你。低於 60 會累積壓力，期末考不及格要在假期重補修。', 'Decide your exams and the GSAT, and what teachers and parents think of you. Below 60 they add stress, and a failed final costs you half a break in make-up classes.')],
+    [L('在校成績', 'Grades'), p.grades, L(`影響段考、學測，也影響老師和家長怎麼看你。低於 60 會累積壓力，期末考不及格，接下來假期的前 ${MAKE_UP_WEEKS} 週（不算出去集訓的週）每週只剩一半時段，要回學校重補修。`, `Decide your exams and the GSAT, and what teachers and parents think of you. Below 60 they add stress, and a failed final means make-up classes: the next ${MAKE_UP_WEEKS} break weeks (not counting weeks away at a camp) have half the slots.`)],
     [L('老師好感', 'Teachers'), p.favour.teacher, L('老師和家長的好感夠高，就能請公假，那週多 2 個時段。', 'If teachers and parents back you, you can ask for leave: 2 more slots that week.')],
   ];
   return (

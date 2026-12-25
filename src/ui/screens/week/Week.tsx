@@ -1,6 +1,7 @@
 // The main screen: you (left), this week's plan (middle), what is coming and the
 // journal (right).
 import { weekInfo } from '../../../core/calendar.ts';
+import { makeUpThisWeek } from '../../../core/game.ts';
 import type { GameState } from '../../../core/types.ts';
 import { calendarEvents, shownWeek, weekRange } from '../../calendarModel.ts';
 import { Button, HistoryButton, Toggles } from '../../components/controls.tsx';
@@ -29,6 +30,7 @@ export function Week({ game }: { game: GameState }) {
             <h1>{game.player.name}</h1>
             <span class={s.date}>{L(`高${'一二三'[info.grade - 10]}`, `Grade ${info.grade}`)}　{weekRange(week)}</span>
             {info.vacation && <span class="tag">{L('放假中', 'On break')}</span>}
+            {makeUpThisWeek({ week, player: game.player }) && <span class="tag">{L('重補修', 'Make-up classes')}</span>}
             <span class="muted small">{L(`第 ${week + 1} / 156 週`, `Week ${week + 1} of 156`)}</span>
           </div>
           <nav class="row"><Button command={{ type: 'drawer', drawer: 'roadmap' }} hint="R">🗺️ {L('路線圖', 'Roadmap')}</Button><HistoryButton /><Toggles /><Button command={{ type: 'reset' }}>{L('重新開始', 'New game')}</Button></nav>

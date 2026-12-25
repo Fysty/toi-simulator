@@ -17,7 +17,7 @@ import { SAVE_VERSION } from '../save.ts';
 import { finalPending } from '../selection.ts';
 import { handleContest, playNextRound } from './contests.ts';
 import { endGame } from './end.ts';
-import { isEligible, slotsFor } from './schedule.ts';
+import { isEligible, makeUpThisWeek, slotsFor } from './schedule.ts';
 import { announceFinal } from './selection.ts';
 import { LEAVE_GRADES, leaveThisWeek } from './leave.ts';
 import { sayInto } from './messages.ts';
@@ -32,7 +32,9 @@ const RANDOM_EVENT_CHANCE = 0.35;
 //   drifts toward a lower level (60 − half the shortfall: grades 0 → 30);
 // - a final exam (期末考) below CREDIT_FAIL_SCORE fails a credit: the next
 //   MAKE_UP_WEEKS vacation weeks have MAKE_UP_SLOTS (3) slots instead of 6
-//   (重補修), and three failed credits end the game as 暑修常客
+//   (重補修; a break week away at 國培 / IOI / IOICamp is skipped and the
+//   make-up moves on, what is left at the next school week expires:
+//   makeUpThisWeek in schedule.ts), and three failed credits end the game as 暑修常客
 //   (credit_trouble) when nothing better happened.
 export const GRADES_MOOD_FROM = 60;
 export const GRADES_STRESS_DIV = 8;
@@ -101,10 +103,13 @@ export function advanceWeek(
 
   const leave = leaveThisWeek(state);
   let actions = plan.slice(0, slotsFor(state));
-  if (info.vacation && (p.flags.makeUpWeeks ?? 0) > 0) {
+  if (makeUpThisWeek(state)) {
     p.flags.makeUpWeeks! -= 1;
     p.grades += 1;
     say('重補修：這週假期有一半的時段要回學校上課。', 'Make-up classes for a failed credit: half of this break week is back at school.', 'muted', 'make_up');
+  } else if (!info.vacation && (p.flags.makeUpWeeks ?? 0) > 0) {
+    // Make-up weeks left when school starts again (camps took the break) expire.
+    delete p.flags.makeUpWeeks;
   }
   if (leave?.granted) {
     p.grades -= LEAVE_GRADES;
@@ -193,8 +198,8 @@ function handleScheduled(state: GameState, ev: ScheduleEvent, info: WeekInfo, ct
         p.flags.makeUpWeeks = MAKE_UP_WEEKS;
         p.motivation -= 3;
         ctx.say(
-          '期末成績不及格，有學分被當了：接下來的假期前四週，每週有一半時間要回學校重補修。',
-          'You failed a credit at the final: for the first four weeks of the coming break, half of each week goes to make-up classes.',
+          '期末成績不及格，有學分被當了：接下來的假期前四週（出去集訓的週不算），每週有一半時間要回學校重補修。',
+          'You failed a credit at the final: for the first four weeks of the coming break (not counting weeks away at a camp), half of each week goes to make-up classes.',
           'bad',
           'credit_failed',
         );

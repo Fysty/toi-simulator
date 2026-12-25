@@ -12,8 +12,8 @@
 // saved to localStorage and replayed from a seed; saves are versioned and
 // migrated on load (save.ts).
 export { SAVE_VERSION, loadSave, migrateSave } from './save.ts';
-export { newGame, advanceWeek } from './game/week.ts';
-export { slotsFor, eventName, isEligible, roundName, upcomingEvents } from './game/schedule.ts';
+export { newGame, advanceWeek, MAKE_UP_WEEKS } from './game/week.ts';
+export { slotsFor, makeUpThisWeek, awayOnBreak, eventName, isEligible, roundName, upcomingEvents } from './game/schedule.ts';
 export {
   isContestEntered,
   enterPendingContest,
