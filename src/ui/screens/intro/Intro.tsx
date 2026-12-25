@@ -105,9 +105,9 @@ function StatsBoard({ game: { player: p } }: { game: GameState }) {
   const { L } = useI18n();
   const rows: [label: string, value: number, what: string][] = [
     [L('體力', 'Energy'), p.energy, L('不夠的話，活動做到一半就會睡著，白白浪費一個時段。', 'Without enough, you fall asleep halfway and the slot is wasted.')],
-    [L('壓力', 'Stress'), p.stress, L('滿 100 就會崩潰，接下來兩週只能休息。', 'At 100 you crash, and the next two weeks are rest only.')],
+    [L('壓力', 'Stress'), p.stress, L('超過 50 練習效果變差、比賽也會緊張；滿 100 就會崩潰，接下來兩週只能休息。', 'Above 50 practice sticks less and contests get nervy; at 100 you crash, and the next two weeks are rest only.')],
     [L('動力', 'Motivation'), p.motivation, L('越高，練習的效果越好。', 'The higher, the more you get out of practice.')],
-    [L('在校成績', 'Grades'), p.grades, L('影響段考、學測，也影響老師和家長怎麼看你。', 'Decide your exams and the GSAT, and what teachers and parents think of you.')],
+    [L('在校成績', 'Grades'), p.grades, L('影響段考、學測，也影響老師和家長怎麼看你。低於 60 會累積壓力，期末考不及格要在假期重補修。', 'Decide your exams and the GSAT, and what teachers and parents think of you. Below 60 they add stress, and a failed final costs you half a break in make-up classes.')],
     [L('老師好感', 'Teachers'), p.favour.teacher, L('老師和家長的好感夠高，就能請公假，那週多 2 個時段。', 'If teachers and parents back you, you can ask for leave: 2 more slots that week.')],
   ];
   return (

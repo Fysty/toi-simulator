@@ -36,9 +36,13 @@ export function effectiveSkill(e: Entity, problem: TopicMix, subtask: Pick<Subta
   let s = problemTopics(problem).reduce((a, t) => a + t.w * topicSkill(e, t.id), 0);
   if (subtask.brute) s = Math.max(s, (1 - IMPL_BRUTE) * s + IMPL_BRUTE * implOf(e));
   s += e.form;
-  s -= Math.max(0, e.stress - 60) / 6; // nerves
+  s -= nerves(e.stress);
   return s;
 }
+
+// Contest nerves: effective skill lost to stress above NERVES_FROM (stress 70 → −5, 100 → −11).
+export const NERVES_FROM = 45;
+export const nerves = (stress: number) => Math.max(0, stress - NERVES_FROM) / 5;
 
 export const solveChance = (eff: number, req: number) => sigmoid((eff - req) / 5);
 
@@ -61,15 +65,19 @@ export const DEBUG_CUT = 0.8;
 export const debugFactor = (e: Entity) => 1 - (DEBUG_CUT * clamp(e.debug, 0, SKILL_MAX)) / SKILL_MAX;
 export const bugChance = (e: Entity) => clamp(0.25 * debugFactor(e) * implBugFactor(e) + e.stress / 400, 0.02, 0.6);
 
-export function makeNpc(rng: Rng, { mean, sd }: { mean: number; sd: number }): Entity {
+// An NPC's speed, debug and impl are `general` × its level (default
+// NPC_GENERAL): a bit below its topics in most fields, level with them where
+// everyone has trained contest craft for years (the TOI camps, APIO, IOI).
+export const NPC_GENERAL = 0.9;
+export function makeNpc(rng: Rng, { mean, sd, general = NPC_GENERAL }: { mean: number; sd: number; general?: number }): Entity {
   const base = normal(rng, mean, sd);
   const skills = {} as Skills;
   for (const t of TOPICS) skills[t.id] = clamp(base + normal(rng, 0, 7), 0, SKILL_MAX);
   return {
     skills,
-    speed: clamp(base * 0.9 + normal(rng, 0, 8), 0, SKILL_MAX),
-    debug: clamp(base * 0.9 + normal(rng, 0, 8), 0, SKILL_MAX),
-    impl: clamp(base * 0.9 + normal(rng, 0, 8), 0, SKILL_MAX),
+    speed: clamp(base * general + normal(rng, 0, 8), 0, SKILL_MAX),
+    debug: clamp(base * general + normal(rng, 0, 8), 0, SKILL_MAX),
+    impl: clamp(base * general + normal(rng, 0, 8), 0, SKILL_MAX),
     stress: clamp(normal(rng, 40, 15), 0, 100),
     form: 0,
   };

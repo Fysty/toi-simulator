@@ -18,14 +18,17 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   judge: {
     zh: '刷題',
     en: 'Grind problems',
-    desc: { zh: '在 ZeroJudge、TIOJ 上寫專題題目。專注主題↑↑、實作↑', en: 'Solve problems on online judges. Focus topic ↑↑, implementation ↑' },
+    desc: {
+      zh: '在 ZeroJudge、TIOJ 上寫專題題目。專注主題↑↑，手速、除錯、實作只有一點點。壓力↑',
+      en: 'Solve problems on online judges. Focus topic ↑↑, speed, debugging and implementation only a little. Stress ↑',
+    },
     energy: -12,
-    stress: 3,
+    stress: 6,
     apply(p, c) {
       learn(p, c.focus, 4);
-      grow(p, 'speed', 0.5);
-      grow(p, 'debug', 0.4);
-      grow(p, 'impl', 0.6);
+      grow(p, 'speed', 0.15);
+      grow(p, 'debug', 0.1);
+      grow(p, 'impl', 0.15);
     },
   },
   book: {
@@ -33,7 +36,7 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
     en: 'Read an algorithms book',
     desc: { zh: '入門新主題最有效率：新的專注主題↑↑，練熟的主題效果差。', en: 'Best for brand-new topics: a new focus topic ↑↑, weak for ones you already know.' },
     energy: -8,
-    stress: 1,
+    stress: 3,
     apply(p, c) {
       learn(p, c.focus, bookBase(p.skills[c.focus]));
     },
@@ -41,13 +44,16 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   virtual: {
     zh: '打線上比賽',
     en: 'Online contest',
-    desc: { zh: 'Codeforces / AtCoder。速度、除錯、實作↑，更新 rating。', en: 'Codeforces / AtCoder. Speed, debugging and implementation ↑, updates rating.' },
+    desc: {
+      zh: 'Codeforces / AtCoder。手速↑↑、除錯↑、實作↑，更新 rating。壓力↑↑',
+      en: 'Codeforces / AtCoder. Speed ↑↑, debugging ↑, implementation ↑, updates rating. Stress ↑↑',
+    },
     energy: -15,
-    stress: 5,
+    stress: 8,
     apply(p, c) {
       grow(p, 'speed', 1.2);
       grow(p, 'debug', 0.8);
-      grow(p, 'impl', 0.4);
+      grow(p, 'impl', 0.3);
       learn(p, pick(c.rng, TOPIC_IDS), 1.5);
       // 實作 counts as it did when it was one of 9 topics (weight 1/9 of the average).
       const perf = Math.round(500 + ((averageSkill(p) * 8 + p.impl) / 9) * 26 + p.speed * 4 + normal(c.rng, 0, 120));
@@ -67,12 +73,13 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   upsolve: {
     zh: '補題',
     en: 'Upsolve',
-    desc: { zh: '把比賽沒寫出來的題目補完。最弱主題↑、除錯↑', en: 'Finish problems you missed. Weakest topic ↑, debugging ↑' },
+    desc: { zh: '把比賽沒寫出來的題目補完。最弱主題↑、除錯↑、實作↑', en: 'Finish problems you missed. Weakest topic ↑, debugging ↑, implementation ↑' },
     energy: -10,
-    stress: 1,
+    stress: 3,
     apply(p) {
       learn(p, weakestTopic(p), 3);
       grow(p, 'debug', 1);
+      grow(p, 'impl', 0.3);
     },
   },
   stresstest: {
@@ -83,10 +90,10 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
       en: 'Write a brute force and a random generator, then diff against your solution. Debugging ↑↑, implementation ↑, little new theory.',
     },
     energy: -10,
-    stress: 2,
+    stress: 4,
     apply(p) {
       grow(p, 'debug', 2.2);
-      grow(p, 'impl', 1);
+      grow(p, 'impl', 0.8);
     },
   },
   project: {
@@ -98,12 +105,12 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
     },
     available: (p) => !!p.flags.scienceClass,
     energy: -12,
-    stress: 3,
+    stress: 5,
     apply(p) {
       p.flags.projectIdle = 0;
       p.flags.projectProgress = (p.flags.projectProgress ?? 0) + 1;
       learn(p, 'math', 1.5);
-      grow(p, 'impl', 0.4);
+      grow(p, 'impl', 0.3);
     },
   },
   club: {
@@ -119,16 +126,16 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
     apply(p, c) {
       learn(p, c.focus, 2);
       grow(p, 'debug', 0.3);
-      grow(p, 'impl', 0.3);
+      grow(p, 'impl', 0.2);
     },
   },
   training: {
     zh: '大學演算法培訓班',
     en: 'University algorithms course',
-    desc: { zh: '大學資工系的高中生培訓課程，效果最好但很累。', en: 'University-run program for high schoolers: strongest gains, very tiring.' },
+    desc: { zh: '大學資工系的高中生培訓課程，效果最好但很累。壓力↑', en: 'University-run program for high schoolers: strongest gains, very tiring. Stress ↑' },
     available: (p) => !!p.flags.trainingClass,
     energy: -16,
-    stress: 3,
+    stress: 7,
     apply(p, c) {
       learn(p, c.focus, 6.5);
       grow(p, 'debug', 0.5);
@@ -139,7 +146,7 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
     en: 'Study for school',
     desc: { zh: '段考、學測都要顧。成績↑', en: 'Midterms and the GSAT matter too. Grades ↑' },
     energy: -8,
-    stress: 2,
+    stress: 3,
     apply(p) {
       p.grades += 4 * (1 - p.grades / 120);
     },
@@ -149,7 +156,7 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
     en: 'Cram school',
     desc: { zh: '成績↑↑，但很累。', en: 'Grades ↑↑, but exhausting.' },
     energy: -14,
-    stress: 4,
+    stress: 5,
     apply(p) {
       p.grades += 6.5 * (1 - p.grades / 120);
     },

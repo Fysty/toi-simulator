@@ -63,20 +63,47 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   every NPC (`makeNpc`, the grown camp cohort) are 0–100 (`SKILL_MAX`), and
   the contest formulas reach their best at 100. Saves from version 5 are
   clamped on load (no rng).
-* `gain = base × LEARN_RATE × talent × 1/(1+skill/SKILL_SOFTCAP) × mood × fatigue × prereq`
+* `gain = base × LEARN_RATE × talent × 1/(1+skill/SKILL_SOFTCAP) × mood × fatigue × stressFactor × prereq`
 * If a skill is >10 above its weakest prerequisite, learning it is at 40% speed
   (you can't really learn 圖論 without 資料結構). 貪心 and 資料結構 have no
   prerequisite now, 動態規劃 needs 數學 (they used to need 實作).
 * **General skills** (user's notes: 「實作應該是 general skill，像是除錯、手速」):
   speed (手速), debug (除錯) and **impl (實作)**, 0–100, grown by
-  `grow()` (`base × talent / (1 + stat/40)`, no motivation or fatigue). 實作
-  is not a topic and no problem has it as one. It grows from writing code
-  (doubled in the stat tuning, 「實作要好提升、有用一點」): 刷題 (+0.6 base),
-  線上比賽 (+0.4), 練對拍 (+1), 資訊社社課 (+0.3), 科學班專題 (+0.4),
+  `grow()` (`base × talent × stressFactor / (1 + stat/40)`, no motivation or
+  fatigue). 實作 is not a topic and no problem has it as one.
+  **Each activity has its role** (the playtest: 只刷題 trained everything and
+  beat every other plan). 刷題 trains the focus topic (base 4) and only a
+  little speed / debug / impl (+0.15 / +0.1 / +0.15, was 0.5 / 0.4 / 0.6);
+  speed comes from 線上比賽 (+1.2, debug +0.8, impl +0.3), debug and impl
+  from 練對拍 (debug +2.2, impl +0.8) and 補題 (debug +1, impl +0.3, the
+  weakest topic +3). Other impl: 資訊社社課 (+0.2), 科學班專題 (+0.3),
   IOICamp (+0.6), 國手培訓 (+1), the teacher's 區賽 push and the codebook
-  event (+1). A grinder starts 高二 / 高三 near impl 64 / 88, close to its
-  speed (66 / 90) and debug (67 / 95); a balanced player near 40 / 59.
-  NPCs get impl like speed and debug (`base × 0.9 + N(0, 8)`).
+  event (+1). Only 刷題 ends 高三 near speed / debug / impl 49 / 38 / 49;
+  the grinder's mix (below) near 68 / 95 / 58, a balanced player 63 / 97 / 55.
+  NPCs get speed / debug / impl as `general × base + N(0, 8)`: `general` is
+  0.9 (`NPC_GENERAL`) except in the TOI camps, APIO and IOI, where it is 1
+  (`field.general`: everyone there has years of contest craft; before, an
+  IOI field of mean 62 had general stats near 56 while the player had 100,
+  which made gold easy).
+* **Stress** (the playtest: peak stress averaged 30 and relief did nothing).
+  Practice adds more stress: 刷題 +6 (was 3), 線上比賽 +8, 培訓班 +7, 練對拍 +4,
+  科學班專題 +5, 補習 +5, 讀書 / 補題 / 學校課業 +3; 社課 −4, 休息 −10, 打籃球 −14,
+  打電動 −16 as before. Above 50 stress every practice gain shrinks
+  (`stressFactor` in learning.ts: 1 up to 50, then linearly to 0.5 at 100;
+  topics and speed / debug / impl), and contest nerves start at 45 instead of
+  60 (`nerves`: effective skill − (stress − 45)/5, so 70 → −5; NPCs too, their
+  stress is N(40, 15)). A plan must spend slots on 打球 / 打電動 / 休息 / 社課:
+  只刷題 with rest only when tired burns out 11 times a game, and with relief
+  above 65 it still loses to relief above 45–50.
+* **School has a cost** (the playtest: grades 0 gave more 二階). Below 60,
+  each school week adds stress `(60 − grades)/8` (grades 0 → +7.5) and
+  motivation drifts toward `60 − (60 − grades)/2` instead of 60
+  (`motivationTarget`). A 期末考 (`final: true` in schedule.ts) below 50
+  fails a credit: the next 4 break weeks have 3 slots instead of 6 (重補修,
+  `player.flags.makeUpWeeks`, `MAKE_UP_SLOTS`), and three failed credits end
+  the game as 暑修常客 (`credit_trouble`, now for every student, not only
+  科學班) when nothing better happened. All of this is the same for every
+  parent type (§3.4), so it gives the type away no more than before.
 * Speed: writing time × `1.6 − speed/100` (×1.6 at 0, ×0.6 at 100). Debug:
   the WA chance's base 0.25 × `1 − 0.8 × debug/100` (`DEBUG_CUT`; 0.05 at
   100, about what debug 100 gave under the old 120 cap).
@@ -94,10 +121,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     all-50 entrant at NHSPC gains +9.0 points from impl and +9.5 from debug
     (before: +6.1 / +9.2; speed +12, all eight topics +54).
 * **讀演算法書** gives `base 7` on a focus topic below 30, 4 below 45, 2 above
-  (was 5.5 / 2), and **資訊社社課** adds debug +0.3 and impl +0.3 to its topic
-  practice, stress −4, motivation +4 and teacher 好感. The balanced persona
+  (was 5.5 / 2), and **資訊社社課** adds debug +0.3 and impl +0.2 to its topic
+  practice (base 2), stress −4, motivation +4 and teacher 好感: practice
+  that also lowers stress, so every good plan has some. The balanced persona
   reads the book while its focus topic is below 15 (once a week) and goes
-  to the club in its fun slot every third school week.
+  to the club in its fun slot every other school week.
 * **Rating** (線上比賽): the first time it reaches 1400, 1700 and 2000 the CS
   teacher notices (teacher 好感 +3 and a line in the journal, once each:
   `RATING_MILESTONES`, `player.flags.ratingNoticed`). The 大學演算法培訓班
@@ -260,11 +288,54 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 21/36/50 | 98% | 82% | 31% | 4.2% | ~1% | 0 |
-| balanced | 22/36/49 | 87% | 48% | 7.6% | 0.6% | 0 | 0 |
-| casual | 17/27/35 | 38% | 0.8% | 0 | 0 | 0 | 0 |
-| gradesFirst | 12/20/27 | 20% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 15/24/32 | 62% | 12% | 0 | 0 | 0 | 12.5 |
+| grinder | 22/39/53 | 89% | 62% | 28% | 4.8% | ~0.4% | 0 |
+| balanced | 21/36/48 | 85% | 47% | 15% | 1.2% | 0 | 0 |
+| casual | 17/27/35 | 23% | 0.2% | 0 | 0 | 0 | 0 |
+| gradesFirst | 12/20/27 | 10% | 0 | 0 | 0 | 0 | 0 |
+| reckless | 12/19/25 | 15% | 0.4% | 0 | 0 | 0 | 22 |
+
+**Targets.** grinder 二階 25–40%, 國手 3–8%; balanced 一階 40–60%; reckless
+at least one burnout a game. And from the strategy check (`npm run
+strategies`, below): no simple plan beats the grinder's 國手 rate by more
+than ~1.5×; IOI gold in 15–25% of IOI entries and in under 3% of games for
+every plan; ignoring school (`gradesMin 0`) does worse than keeping grades;
+只刷題 without breaks (rest only when tired) burns out at least once a game.
+
+**Strategy check** (`scripts/strategies.ts`, `npm run strategies -- N`): N
+games (default 150, seeds 9000 on; the background cycles with the seed) for
+each persona and a set of simple plans, run in worker threads like
+simulate.ts. A plan rests below `restBelow` energy, takes `relief` (打電動 by
+default) above `stressCap` stress, studies once a school week while grades
+are below `gradesMin`, asks for 公假 at ≥ 50% and otherwise spreads its
+slots over a weighted mix (只刷題 is `judge` alone: rest below 30, relief
+above 65, grades 60). It prints, per plan, the 全國賽 / 一階 / 二階 / 國手
+rates, burnouts, final grades, skill, speed / debug / impl, peak stress
+and 暑修常客 endings, then IOI medals per entry and gold per game.
+Simulate's 100 seeds × 5 backgrounds are only 100 distinct students, so
+its 國手 rate is noisy (±2%); the strategy check on 1,200 seeds gives the
+grinder 6.5% 國手 and 35% 二階.
+
+The stat-tuning playtest (150 games each, seeds 9000 on) that started the
+retuning below, and the same plans after it (300 games):
+
+| plan | before 一階 / 二階 / 國手 | after 一階 / 二階 / 國手 | after burnouts, grades |
+|---|---|---|---|
+| grinder | 81 / 36 / 8.7% | 69 / 37 / 8.0% | 0, 62 |
+| balanced | 57 / 12 / 2.0% | 53 / 21 / 2.0% | 0, 78 |
+| 只刷題 | 88 / 47 / 13.3% | 22 / 3.3 / 0% | 0, 59 |
+| 只刷題, ignore school | 92 / 58 / 23.3% | 14 / 2.3 / 0% | 0, 2 |
+| 只刷題, no relief | 88 / 47 / 13.3% | 5.7 / 0 / 0% | 11.3, 60 |
+| mixed (刷題 3 : 線上 1 : 對拍 1 : 補題 1) | 79 / 17 / 0.7% | 27 / 7 / 0.3% | 0, 59 |
+| all-round (the grinder's mix as a plan) | — | 66 / 36 / 6.7% | 0, 60 |
+| all-round, ignore school | — | 63 / 33 / 6.3% | 0, 3 (40% 暑修常客) |
+
+IOI, grinder: before, every entrant medalled and 47–67% of entries were
+gold (gold in 5–14% of games for the 只刷題 plans); after, pooling 1,200-game
+runs on seeds 9000 and 20000, 18% gold, 32% silver, 32% bronze, 18% no
+medal (158 entries), gold in 0.8–1.6% of games (2.0% in the 300-game run,
+under 2% for every other plan); balanced 0% gold, 19% none. At the IOI the grinder has topics ~72 and speed
+/ debug / impl ~84 against a field of mean 69, sd 8, general stats level
+with its topics.
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -309,8 +380,10 @@ background gave 81.6% (86.4% before). At NHSPC a level-60 entrant earned
 a bye in 63.8% of contests (76.7% before). Run `scripts/schoolBalance.ts`
 with and without `--generated` to compare single contests.
 
-Field means after retuning: 區賽 26 · NHSPC 51 · 初選 38 · 一階 67 (29 NPCs) ·
-二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62 before adjustment.
+Field means after retuning: 區賽 26 · NHSPC 51 · 初選 36 · 一階 56 (29 NPCs,
+general 1) · 二階 = the 一階 cohort + 6 skill (`cohortGrowth`) · APIO 55
+(general 1) · IOI 69, sd 8 (general 1)
+before adjustment.
 For sampled IOI opponents whose eight topic skills average below 50, subtract
 1.35 times the gap to 50 from each topic and 90% of that adjustment from
 speed, implementation and debugging. Each stat has a floor of zero. This
@@ -339,9 +412,23 @@ gradesFirst 8% → 20%): impl and the club help most on the short 區賽 papers.
 The grinder now gets about 7 公假 weeks a game (12 asks), the balanced
 player about 17 (24 asks).
 
+Re-measured after **each activity got its role, stress and school got a
+cost, and the top fields got their contest craft** (§3.1; the playtest
+above). Before retuning, the general stats of everyone dropped from ~100 to
+50–90 while the camp, APIO and IOI fields gained theirs: grinder 76% 全國賽,
+27% 一階, 0 二階 with the old persona; with the new grinder (a weighted mix
+of 培訓班 1 : 刷題 2 : 社課 1 : 線上比賽 1 : 練對拍 1, a break above 50
+stress, grades kept above 62) on the old fields 52% 一階, 6% 二階. The
+balanced persona now takes its break above 40 stress (was 45), goes to the
+club every other school week and rotates 線上比賽 / 練對拍 / 線上比賽 / 補題
+in its third slot. Retuned:
+一階 67 → 56, 初選 38 → 36, 二階 `cohortGrowth` 4 → 6, IOI 62 / sd 15 →
+69 / sd 8. Weak players reach the 全國賽 less often (casual 38% → 23%,
+gradesFirst 20% → 10%): 刷題 no longer brings speed and impl for free.
+The reckless persona (no breaks at all) now burns out about every 7 weeks
+(12.5 → 22 a game), which is the intended lesson of the new stress.
+
 Talent is log-normal (median ≈ 0.97, clamped 0.6–1.6), so prodigies are rare.
-Open issue: reckless players burn out about every 10 weeks. That's probably too
-often; soften the stress gains in `activities.ts` or `weeklyDrift`.
 
 ### 3.4 Parents, 好感 and 公假
 
@@ -472,7 +559,7 @@ fictional. Real training programs and schools are generic in-game for now
    loop, endings, save/load, bilingual UI, tests, balance script.
 2. ✅ **Interactive contest mode** (`contestSession.ts`, `src/ui/screens/contest/`), the research content from §8, and balance personas
 3. **Make choices matter:**
-   * stress/burnout tuning (reckless players now burn out, maybe too often)
+   * stress/burnout tuning (done, §3.1: practice without breaks burns out; the personas that take breaks never do)
    * a registration step for optional contests
    * grade-based parental restrictions
 4. **Technique tree** replacing pure topic numbers in problem requirements.

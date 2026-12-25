@@ -33,25 +33,43 @@ interface Persona extends Text {
 
 // The balanced persona reads the book while its focus topic is below this.
 const BOOK_BELOW = 15;
+// The grinder takes a break above this stress, and otherwise spreads its
+// slots over these activities by weight (mixPick).
+const GRINDER_STRESS = 50;
+const GRINDER_MIX: Partial<Record<ActivityId, number>> = { training: 1, judge: 2, club: 1, virtual: 1, stresstest: 1 };
 
 const has = (p: Player, id: ActivityId) => !!ACTIVITIES[id] && isAvailable(p, id);
 // First available activity among the candidates.
 const first = (p: Player, ...ids: ActivityId[]) => ids.find((id) => has(p, id)) ?? 'rest';
 
+// The available activity of the mix furthest behind its share of the slots so far.
+function mixPick(c: SlotCtx, mix: Partial<Record<ActivityId, number>>): ActivityId {
+  const ids = (Object.keys(mix) as ActivityId[]).filter((id) => has(c.p, id));
+  const total = ids.reduce((a, id) => a + mix[id]!, 0);
+  let best: ActivityId = 'judge';
+  let behind = -Infinity;
+  for (const id of ids) {
+    const d = (mix[id]! / total) * (c.i + 1) - (c.count[id] ?? 0);
+    if (d > behind) [behind, best] = [d, id];
+  }
+  return first(c.p, best, 'judge');
+}
+
 const PERSONA_DEFS: Record<string, Persona> = {
-  // Always grind; rests only when nearly empty, plays games to dodge burnout.
+  // All in on CP: 培訓班 when it can, 刷題 for the topics, 線上比賽 and 練對拍
+  // for speed, debug and impl, the CS club (practice that also lowers
+  // stress); school only to keep grades just above 60, and games just when stress
+  // starts to slow the practice down (learning.ts stressFactor).
   grinder: {
     zh: '刷題狂',
     en: 'Grinder',
     leaveAt: 0.5,
     slot(c) {
-      const { p, i } = c;
+      const { p } = c;
       if (c.energy < 30) return 'rest';
-      if (c.stress > 65) return first(p, 'games', 'rest');
-      if (c.grades < 62 && i === 0) return first(p, 'study');
-      if (i === 1 && has(p, 'training')) return 'training';
-      if (i % 3 === 2) return first(p, c.week % 4 ? 'virtual' : 'stresstest', 'virtual', 'judge');
-      return first(p, 'judge');
+      if (c.stress > GRINDER_STRESS) return first(p, 'games', 'rest');
+      if (!c.vacation && c.grades < 62 && !c.count.study) return first(p, 'study');
+      return mixPick(c, GRINDER_MIX);
     },
   },
   // Serious about CP, but keeps grades ≥ ~70, studies every school week and
@@ -63,13 +81,13 @@ const PERSONA_DEFS: Record<string, Persona> = {
     slot(c) {
       const { p, i, n } = c;
       if (c.energy < 40) return 'rest';
-      if (c.stress > 45) return first(p, 'sports', 'games', 'rest');
+      if (c.stress > 40) return first(p, 'sports', 'games', 'rest');
       if (!c.vacation && c.count.study < (c.grades < 72 ? 2 : 1)) return first(p, 'study');
-      // Every third school week the fun slot is the CS club instead.
-      if (i === n - 1) return first(p, !c.vacation && c.week % 3 === 0 ? 'club' : c.week % 2 ? 'sports' : 'games', 'rest');
+      // Every other school week the fun slot is the CS club instead.
+      if (i === n - 1) return first(p, !c.vacation && c.week % 2 === 0 ? 'club' : c.week % 4 === 1 ? 'games' : 'sports', 'rest');
       if (c.vacation && i === n - 2) return first(p, c.week % 2 ? 'games' : 'sports', 'rest');
       if (!c.count.training && has(p, 'training')) return 'training';
-      if (i % 3 === 2) return first(p, (['virtual', 'upsolve', 'stresstest'] as const)[c.week % 3], 'upsolve', 'judge');
+      if (i % 3 === 2) return first(p, (['virtual', 'stresstest', 'virtual', 'upsolve'] as const)[c.week % 4], 'upsolve', 'judge');
       // A brand-new focus topic: one slot with the book first.
       if (!c.count.book && p.skills[weakestTopic(p)] < BOOK_BELOW) return first(p, 'book', 'judge');
       return first(p, 'judge');

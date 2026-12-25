@@ -10,6 +10,9 @@ export {
   bugChance,
   makeNpc,
   playerEntity,
+  nerves,
+  NERVES_FROM,
+  NPC_GENERAL,
 } from './contest/model.ts';
 export {
   problemCount,

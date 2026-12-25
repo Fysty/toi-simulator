@@ -1,24 +1,27 @@
-// Stat tuning (user's notes on 「各項數值的變化方式」): 實作 grows faster and
-// matters more, every skill caps at 100, the online rating gets the teacher's
-// notice and opens the 培訓班, 公假 needs less 好感, and 讀演算法書 / 資訊社社課
+// Stat tuning (user's notes on 「各項數值的變化方式」): 實作 matters more,
+// every skill caps at 100, the online rating gets the teacher's notice and
+// opens the 培訓班, 公假 needs less 好感, and 讀演算法書 / 資訊社社課
 // are worth a slot.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRng } from '../src/core/rng.ts';
-import { clampPlayer, createPlayer, SKILL_MAX } from '../src/core/player.ts';
-import { TOPIC_IDS } from '../src/data/topics.ts';
-import { CONTESTS } from '../src/data/contests.ts';
-import { RANDOM_EVENTS, TRAINING_IMPL, TRAINING_RATING } from '../src/data/events.ts';
-import { bugChance, makeNpc, solveMinutes, simulateRun } from '../src/core/contest.ts';
-import { drawSchool } from '../src/core/contest/school.ts';
-import { grown } from '../src/core/selection.ts';
-import { ACTIVITIES, RATING_MILESTONES, RATING_FAVOUR, bookBase, performActivity } from '../src/core/activities.ts';
-import { favourAfterContest } from '../src/core/parents.ts';
-import { newGame, migrateSave, LEAVE_MIN_FAVOUR, SAVE_VERSION } from '../src/core/game.ts';
+import { createRng } from '../../src/core/rng.ts';
+import { clampPlayer, createPlayer, SKILL_MAX } from '../../src/core/player.ts';
+import { TOPIC_IDS } from '../../src/data/topics.ts';
+import { CONTESTS } from '../../src/data/contests.ts';
+import { RANDOM_EVENTS, TRAINING_IMPL, TRAINING_RATING } from '../../src/data/events.ts';
+import { bugChance, makeNpc, solveMinutes, simulateRun } from '../../src/core/contest.ts';
+import { drawSchool } from '../../src/core/contest/school.ts';
+import { grown } from '../../src/core/selection.ts';
+import { ACTIVITIES, RATING_MILESTONES, RATING_FAVOUR, bookBase, performActivity } from '../../src/core/activities.ts';
+import { favourAfterContest } from '../../src/core/parents.ts';
+import { newGame, migrateSave, LEAVE_MIN_FAVOUR, SAVE_VERSION } from '../../src/core/game.ts';
+import type { ActivityId, Ctx, Entity, Message, Skills, TopicId, WeekInfo } from '../../src/core/types.ts';
 
-const ctx = (focus = 'dp', messages = []) => ({ rng: createRng(3), focus, say: (zh, en, tone) => messages.push({ zh, en, tone }), state: { week: 10 } });
-const entity = (lvl, d = {}) => ({
-  skills: Object.fromEntries(TOPIC_IDS.map((id) => [id, lvl])),
+type Said = Pick<Message, 'zh' | 'en' | 'tone'>;
+const ctx = (focus: TopicId = 'dp', messages: Said[] = []) =>
+  ({ rng: createRng(3), focus, say: (zh: string, en: string, tone: Message['tone']) => messages.push({ zh, en, tone }), state: { week: 10 } }) as unknown as Ctx;
+const entity = (lvl: number, d: Partial<Record<'speed' | 'debug' | 'impl', number>> = {}): Entity => ({
+  skills: Object.fromEntries(TOPIC_IDS.map((id) => [id, lvl])) as Skills,
   speed: lvl * 0.9 + (d.speed ?? 0), debug: lvl * 0.9 + (d.debug ?? 0), impl: lvl * 0.9 + (d.impl ?? 0),
   stress: 40, form: 0,
 });
@@ -45,7 +48,7 @@ test('NPCs cap at 100 too: a strong field, and a grown camp cohort', () => {
 
 test('100 is the best: speed, debug and impl gain nothing past it', () => {
   const st = { req: 40, points: 25 };
-  const at = (v) => ({ ...entity(50), speed: v, debug: v, impl: v });
+  const at = (v: number) => ({ ...entity(50), speed: v, debug: v, impl: v });
   assert.equal(solveMinutes(at(100), st, 50), solveMinutes(at(130), st, 50));
   assert.equal(bugChance(at(100)), bugChance(at(130)));
   assert.ok(solveMinutes(at(90), st, 50) > solveMinutes(at(100), st, 50));
@@ -68,12 +71,13 @@ test('5 → 6 also clamps a contest in progress and the camp cohort, idempotentl
   const s = newGame({ seed: 12 });
   const old = JSON.parse(JSON.stringify(s));
   old.version = 5;
-  const e = () => ({ skills: { dp: 130 }, speed: 125, debug: 50, impl: 130, stress: 40, form: 0 });
+  const e = () => ({ skills: { dp: 130 } as Skills, speed: 125, debug: 50, impl: 130, stress: 40, form: 0 });
   old.pendingContest = { entity: e(), run: { me: e() } };
   old.roundContest = { entity: e(), run: { me: e() } };
   old.selection = { npcs: [{ e: e() }] };
   const once = migrateSave(JSON.parse(JSON.stringify(old)));
-  for (const x of [once.pendingContest.entity, once.pendingContest.run.me, once.roundContest.entity, once.roundContest.run.me, once.selection.npcs[0].e]) {
+  const pending = once.pendingContest!, round = once.roundContest!;
+  for (const x of [pending.entity, pending.run!.me, round.entity, round.run!.me, once.selection!.npcs[0].e]) {
     assert.deepEqual([x.skills.dp, x.speed, x.impl, x.debug], [100, 100, 100, 50]);
   }
   const twice = migrateSave(JSON.parse(JSON.stringify({ ...once, version: 5 })));
@@ -92,7 +96,7 @@ test('5 → 6 marks rating milestones already passed as noticed', () => {
 });
 
 test('+10 實作 is worth about as much as +10 除錯 at NHSPC', () => {
-  const score = (d) => {
+  const score = (d: Parameters<typeof entity>[1]) => {
     let tot = 0;
     for (let i = 0; i < 60; i++) {
       const rng = createRng(1000 + i);
@@ -107,22 +111,22 @@ test('+10 實作 is worth about as much as +10 除錯 at NHSPC', () => {
   assert.ok(impl > 0.6 * debug && impl < 1.6 * debug, `impl +${impl.toFixed(1)} vs debug +${debug.toFixed(1)}`);
 });
 
-test('實作 grows twice as fast as before from 練對拍 and 刷題', () => {
+test('實作 grows from 練對拍 (+0.8), only a little from 刷題 (+0.15)', () => {
   const p = createPlayer({ rng: createRng(1) });
   Object.assign(p, { talent: 1, impl: 0 });
   performActivity(p, 'stresstest', ctx());
-  assert.equal(p.impl, 1);
+  assert.ok(Math.abs(p.impl - 0.8) < 1e-9, `${p.impl}`);
   p.impl = 0;
   p.energy = 100;
   performActivity(p, 'judge', ctx());
-  assert.ok(Math.abs(p.impl - 0.6) < 1e-9, `${p.impl}`);
+  assert.ok(Math.abs(p.impl - 0.15) < 1e-9, `${p.impl}`);
 });
 
 test('rating milestones: the teacher notices each one once', () => {
   assert.deepEqual([...RATING_MILESTONES], [1400, 1700, 2000]);
   const p = createPlayer({ rng: createRng(1) });
   p.favour.teacher = 50;
-  const messages = [];
+  const messages: Said[] = [];
   // A strong player whose rating goes up past 1400 and then wobbles around it.
   Object.assign(p, { speed: 100, impl: 100, rating: 1390 });
   for (const id of TOPIC_IDS) p.skills[id] = 60;
@@ -135,7 +139,7 @@ test('rating milestones: the teacher notices each one once', () => {
     if (i === 3) p.rating = 1390; // drops back below 1400, then crosses again
   }
   const lines = messages.filter((m) => m.tone === 'good');
-  const reached = RATING_MILESTONES.filter((m) => p.rating >= m || (p.flags.ratingNoticed ?? 0) >= m).length;
+  const reached = RATING_MILESTONES.filter((m) => (p.rating ?? 0) >= m || (p.flags.ratingNoticed ?? 0) >= m).length;
   assert.ok(lines.length >= 1);
   assert.equal(lines.length, noticed);
   assert.equal(lines.length, reached, 'each milestone once');
@@ -144,15 +148,16 @@ test('rating milestones: the teacher notices each one once', () => {
 });
 
 test('the 培訓班 invite also comes with a rating of 1500', () => {
-  const ev = RANDOM_EVENTS.find((e) => e.id === 'training_invite');
+  const ev = RANDOM_EVENTS.find((e) => e.id === 'training_invite')!;
+  const info = {} as WeekInfo;
   const s = newGame({ seed: 3 });
   Object.assign(s.player, { motivation: 80, impl: TRAINING_IMPL - 5, rating: TRAINING_RATING - 1 });
   assert.equal(TRAINING_RATING, 1500);
-  assert.ok(!ev.when(s, {}));
+  assert.ok(!ev.when!(s, info));
   s.player.rating = TRAINING_RATING;
-  assert.ok(ev.when(s, {}));
+  assert.ok(ev.when!(s, info));
   Object.assign(s.player, { rating: null, impl: TRAINING_IMPL });
-  assert.ok(ev.when(s, {}));
+  assert.ok(ev.when!(s, info));
 });
 
 test('公假 needs 好感 40; awards and 晉級 give the teacher +6 each', () => {
@@ -170,7 +175,7 @@ test('讀演算法書 gives more on a new topic than before; 社課 grows debug 
   Object.assign(p, { talent: 1, debug: 20, impl: 20 });
   performActivity(p, 'club', ctx());
   assert.ok(p.debug > 20 && p.impl > 20);
-  for (const id of ['book', 'club']) {
+  for (const id of ['book', 'club'] as ActivityId[]) {
     assert.match(ACTIVITIES[id].desc.zh, /↑/);
     assert.match(ACTIVITIES[id].desc.en, /↑/);
   }

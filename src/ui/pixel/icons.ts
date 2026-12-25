@@ -54,7 +54,7 @@ const ART_ICON: Record<string, string> = {
   codebook: 'book', brute_force_80: 'stresstest', nhspc_mock: 'contest', guesthouse_night: 'rest', fourth_again: 'sad',
   team_read_order: 'club', restroom_proof: 'bulb', apio_counts: 'contest', year_in_review: 'calendar',
   regional_tip: 'chat', regional_practice: 'club',
-  leave: 'calendar',
+  leave: 'calendar', credit_failed: 'exam', make_up: 'exam',
 };
 export const artIcon = (art: string | undefined) => (art && ART_ICON[art]) || null;
 

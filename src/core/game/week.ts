@@ -25,6 +25,22 @@ import type { ActivityId, BackgroundId, RegionId, Ctx, GameState, Look, Message,
 
 const RANDOM_EVENT_CHANCE = 0.35;
 
+// School has a cost (user's notes: low grades should hurt), the same for
+// every parent type:
+// - below GRADES_MOOD_FROM, each school week adds stress (homework piling up,
+//   teachers on your case: (60 − grades) / 8, grades 0 → +7.5) and motivation
+//   drifts toward a lower level (60 − half the shortfall: grades 0 → 30);
+// - a final exam (期末考) below CREDIT_FAIL_SCORE fails a credit: the next
+//   MAKE_UP_WEEKS vacation weeks have MAKE_UP_SLOTS (3) slots instead of 6
+//   (重補修), and three failed credits end the game as 暑修常客
+//   (credit_trouble) when nothing better happened.
+export const GRADES_MOOD_FROM = 60;
+export const GRADES_STRESS_DIV = 8;
+export const CREDIT_FAIL_SCORE = 50;
+export const MAKE_UP_WEEKS = 4;
+/** The level motivation drifts toward each week. */
+export const motivationTarget = (grades: number) => 60 - Math.max(0, GRADES_MOOD_FROM - grades) / 2;
+
 // A new game state (plain JSON, see ../game.ts).
 export function newGame(
   { seed, name, backgroundId, look, region }: { seed?: number; name?: string; backgroundId?: BackgroundId; look?: Look; region?: RegionId } = {},
@@ -85,6 +101,11 @@ export function advanceWeek(
 
   const leave = leaveThisWeek(state);
   let actions = plan.slice(0, slotsFor(state));
+  if (info.vacation && (p.flags.makeUpWeeks ?? 0) > 0) {
+    p.flags.makeUpWeeks! -= 1;
+    p.grades += 1;
+    say('重補修：這週假期有一半的時段要回學校上課。', 'Make-up classes for a failed credit: half of this break week is back at school.', 'muted', 'make_up');
+  }
   if (leave?.granted) {
     p.grades -= LEAVE_GRADES;
     say('請了公假，這週多了兩個時段，不過課也落後了一點。', 'You got school leave (公假): two extra slots this week, but you fell a little behind in class.', 'good', 'leave');
@@ -127,12 +148,14 @@ export function advanceWeek(
   return messages;
 }
 
-function weeklyDrift(p: Player, info: WeekInfo) {
+/** The week's drift: energy back, stress down, grades slip in school weeks, school worries, motivation. */
+export function weeklyDrift(p: Player, info: WeekInfo) {
   p.energy += info.vacation ? 25 : 15;
   p.stress -= info.vacation ? 8 : 3;
   if (!info.vacation) p.grades -= 0.8;
   if (!info.vacation && p.grades < 50) addFavour(p, -1, 0); // falling behind in class
-  p.motivation += (60 - p.motivation) * 0.05;
+  if (!info.vacation) p.stress += Math.max(0, GRADES_MOOD_FROM - p.grades) / GRADES_STRESS_DIV;
+  p.motivation += (motivationTarget(p.grades) - p.motivation) * 0.05;
 }
 
 function maybeRandomEvent(ctx: Ctx, info: WeekInfo, completed: ActivityId[]) {
@@ -164,6 +187,17 @@ function handleScheduled(state: GameState, ev: ScheduleEvent, info: WeekInfo, ct
       } else {
         if (score >= 85) p.motivation += 4;
         ctx.say(`📝 ${ev.zh}：平均 ${score} 分。`, `📝 ${ev.en}: average ${score}.`, score >= 85 ? 'good' : 'info', 'exam');
+      }
+      if (ev.final && score < CREDIT_FAIL_SCORE) {
+        p.flags.creditsFailed = (p.flags.creditsFailed ?? 0) + 1;
+        p.flags.makeUpWeeks = MAKE_UP_WEEKS;
+        p.motivation -= 3;
+        ctx.say(
+          '期末成績不及格，有學分被當了：接下來的假期前四週，每週有一半時間要回學校重補修。',
+          'You failed a credit at the final: for the first four weeks of the coming break, half of each week goes to make-up classes.',
+          'bad',
+          'credit_failed',
+        );
       }
       break;
     }

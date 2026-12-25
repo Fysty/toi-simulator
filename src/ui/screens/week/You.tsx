@@ -1,5 +1,6 @@
 // You: the room, the numbers, the skills and the rating.
 import { weekInfo } from '../../../core/calendar.ts';
+import { STRESS_LEARN_FROM } from '../../../core/learning.ts';
 import type { GameState, Stats } from '../../../core/types.ts';
 import { SCHEDULE } from '../../../data/schedule.ts';
 import { TOPICS } from '../../../data/topics.ts';
@@ -62,7 +63,7 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
         <span class={s.mood}>{mood}</span>
       </div>
       <StatRow label={L('體力', 'Energy')} value={now.energy} warn={p.energy < 25} delta={delta.energy} />
-      <StatRow label={L('壓力', 'Stress')} value={now.stress} warn={p.stress > 75} delta={delta.stress} upIsBad />
+      <StatRow label={L('壓力', 'Stress')} value={now.stress} warn={p.stress > STRESS_LEARN_FROM} delta={delta.stress} upIsBad />
       <StatRow label={L('動力', 'Motivation')} value={now.motivation} delta={delta.motivation} />
       <StatRow label={L('在校成績', 'Grades')} value={now.grades} warn={p.grades < 60} delta={delta.grades} />
       {/* The keys: asking makes new rows, so they move even if last week's animation was on them.

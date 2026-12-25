@@ -12,6 +12,7 @@ npm run typecheck  # tsc
 npm run lint       # ESLint; `npm run lint -- --fix` repairs what it can
 npm run build      # type check + the site in dist/ (npm run preview serves it)
 npm run simulate   # balance report: 200 autoplayed games per background
+npm run strategies # simple plans (只刷題, mixes, ignoring school…) against the personas, IOI medals
 ```
 
 TypeScript, [Preact](https://preactjs.com) and CSS Modules, built by Vite. Needs
@@ -54,6 +55,12 @@ statistics. Simulation seeds and preview codes use separate RNG streams.
 Add `--generated` for the procedural baseline on the same
 seeds, including the old regional and IOI fields. Use `--json` for
 per-seed results.
+
+`npm run strategies -- 300` plays 300 games (default 150) with each of the
+personas and a set of simple plans, such as 只刷題, a fixed mix, ignoring
+school or never taking a break, on the same seeds. It reports how far each
+gets, burnouts, grades and IOI medals per entry. No plan should beat the
+grinder by much (DESIGN.md §3.3). `--only=grinder,只刷題` picks strategies.
 
 Pushing to `main` checks, builds and publishes the site with GitHub Actions
 (`.github/workflows/site.yml`); in the repository's settings, Pages → Source has

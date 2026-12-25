@@ -78,6 +78,8 @@ export interface Flags {
   projectProgress?: number;
   projectWarnings?: number;
   creditsFailed?: number;
+  /** Vacation weeks left of 重補修 (make-up classes after a failed final): 3 slots instead of 6. */
+  makeUpWeeks?: number;
   qualExam?: 'exempt' | 'pass' | 'fail';
   campCount?: number;
   campFriends?: boolean;
@@ -262,6 +264,8 @@ export interface CustomSlot extends ScheduleBase, Text {
 export interface SimpleSlot extends ScheduleBase, Text {
   type: 'exam' | 'apcs' | 'gsat' | 'flavor' | 'selection';
   id?: string;
+  /** A semester's final exam: failing it loses a credit (game/week.ts). */
+  final?: boolean;
 }
 export type ScheduleEvent = ContestSlot | CustomSlot | SimpleSlot;
 
@@ -315,7 +319,7 @@ export interface ContestDef extends ProblemSetDef, Text {
    * NPC opponents. entrants: [min, max] contestants including the player,
    * rolled per contest (size = the roll − 1); without it, `size` NPCs.
    */
-  field: { size: number; mean: number; sd: number; entrants?: [min: number, max: number] };
+  field: { size: number; mean: number; sd: number; general?: number; entrants?: [min: number, max: number] };
   awards: Award[];
   qualifies?: { id: ContestId; topK?: number; awardTiers?: AwardTier[] };
   cohortGrowth?: number;

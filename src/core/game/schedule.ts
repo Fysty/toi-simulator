@@ -8,12 +8,18 @@ import { hasQual } from '../player.ts';
 import { finalPending } from '../selection.ts';
 import type { ContestDef, GameState, Player, ScheduleEvent, Text, UpcomingEvent } from '../types.ts';
 
+/** Slots of a vacation week with 重補修 make-up classes (week.ts). */
+export const MAKE_UP_SLOTS = 3;
+
 /**
- * Slots this week: 6 in a vacation week or a school week with 公假 granted
- * (state.leave for this week, see leave.ts), else 4.
+ * Slots this week: 6 in a vacation week (MAKE_UP_SLOTS while 重補修 make-up
+ * classes last, player.flags.makeUpWeeks, see week.ts) or a school week with
+ * 公假 granted (state.leave for this week, see leave.ts), else 4.
  */
-export const slotsFor = (state: Pick<GameState, 'week'> & Partial<Pick<GameState, 'leave'>>) =>
-  weekInfo(state.week).vacation || (state.leave?.week === state.week && state.leave.granted) ? 6 : 4;
+export const slotsFor = (state: Pick<GameState, 'week'> & Partial<Pick<GameState, 'leave' | 'player'>>) => {
+  if (weekInfo(state.week).vacation) return (state.player?.flags.makeUpWeeks ?? 0) > 0 ? MAKE_UP_SLOTS : 6;
+  return state.leave?.week === state.week && state.leave.granted ? 6 : 4;
+};
 
 export function eventName(ev: ScheduleEvent): Text {
   return ev.type === 'contest' ? CONTESTS[ev.id] : ev;
