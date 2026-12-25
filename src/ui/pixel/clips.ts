@@ -1,0 +1,73 @@
+// What the character does now and then: short actions made of poses, and which
+// of them fit where it is, how it feels and what it did last week.
+import type { ActivityId } from '../../core/types.ts';
+import type { Mood, Pose } from './actor.ts';
+
+/** Poses on top of the mood's, each for some milliseconds. */
+export type Clip = [ms: number, pose: Partial<Pose>][];
+
+const turns = (n: number, ms: number, a: Partial<Pose>, b: Partial<Pose>): Clip => Array.from({ length: n * 2 }, (_, i) => [ms, i % 2 ? b : a]);
+
+const typing = turns(6, 200, { arms: 'typeA', eyes: 'right' }, { arms: 'typeB', eyes: 'right' });
+const writing = turns(4, 400, { arms: 'writeA', eyes: 'down' }, { arms: 'writeB', eyes: 'down' });
+const idea: Clip = [[1400, { arms: 'chin', eyes: 'left', fx: 'question' }], [1600, { eyes: 'wide', mouth: 'smile', fx: 'bulb' }]];
+
+export const CLIPS = {
+  /** A look down at the new clothes (start screen). */
+  dressed: [[250, { eyes: 'blink' }], [900, { eyes: 'down' }], [200, { eyes: 'blink' }], [700, { eyes: 'happy' }]],
+  type: typing,
+  write: writing,
+  /** Solving problems when it should be listening. */
+  secret: [[600, { eyes: 'left' }], [600, { eyes: 'right' }], ...writing.slice(0, 5), [800, { eyes: 'happy', mouth: 'smile', fx: 'bulb' }]],
+  drink: [[700, { arms: 'hold', prop: 'tea', eyes: 'left' }], [1600, { arms: 'hold', prop: 'tea', eyes: 'blink', mouth: 'open' }], [900, { eyes: 'happy', mouth: 'smile' }]],
+  stretch: [[1800, { arms: 'cheer', eyes: 'blink', mouth: 'open' }]],
+  think: [[1500, { arms: 'chin', eyes: 'left' }], [200, { arms: 'chin', eyes: 'blink' }], [1500, { arms: 'chin', eyes: 'right' }]],
+  idea,
+  /** Out of the window, which is always on the left. */
+  window: [[1600, { eyes: 'left' }], [200, { eyes: 'blink' }], [1600, { eyes: 'left', mouth: 'smile' }]],
+  hum: [[2800, { eyes: 'happy', mouth: 'smile', fx: 'note' }]],
+  fret: [[2600, { arms: 'headHold', eyes: 'wide', mouth: 'wavy', fx: 'sweat' }]],
+  doze: [[2800, { eyes: 'blink', mouth: 'flat', fx: 'zzz' }], [600, { eyes: 'wide', mouth: 'open' }]],
+  /** Head on the desk. */
+  nap: [[3800, { head: [0, 5], eyes: 'blink', mouth: 'flat', fx: 'zzz' }]],
+  read: [[1700, { arms: 'both', prop: 'book', eyes: 'down' }], [200, { arms: 'both', prop: 'book', eyes: 'blink' }], [1700, { arms: 'both', prop: 'book', eyes: 'down' }]],
+  games: [[1300, { arms: 'both', prop: 'games', eyes: 'down' }], [900, { arms: 'both', prop: 'games', eyes: 'wide', mouth: 'open' }], [1300, { arms: 'both', prop: 'games', eyes: 'down', mouth: 'smile' }]],
+  ball: [[2400, { arms: 'hold', prop: 'sports', mouth: 'smile' }]],
+  cards: [[1200, { arms: 'both', prop: 'cards', eyes: 'down' }], [800, { arms: 'both', prop: 'cards', eyes: 'left' }], [1300, { arms: 'both', prop: 'cards', eyes: 'happy', mouth: 'smile' }]],
+  /** With whoever sits on the left. */
+  talk: turns(4, 400, { eyes: 'left', mouth: 'open', fx: 'talk' }, { eyes: 'left', mouth: 'smile', fx: 'talk' }),
+  /** Aaaah, into the fan on the right. */
+  fan: [[600, { eyes: 'right' }], [2000, { eyes: 'right', mouth: 'open' }], [800, { eyes: 'happy', mouth: 'smile' }]],
+} satisfies Record<string, Clip>;
+export type ClipId = keyof typeof CLIPS;
+
+export type Place = 'class' | 'home' | 'camp' | 'ioi';
+
+/** What there is to do in a place. */
+const AT: Record<Place, ClipId[]> = {
+  class: ['write', 'secret', 'drink', 'stretch', 'think', 'idea', 'window', 'talk'],
+  home: ['type', 'read', 'games', 'drink', 'stretch', 'think', 'idea', 'window'],
+  camp: ['type', 'write', 'cards', 'drink', 'stretch', 'think', 'idea', 'talk'],
+  ioi: ['type', 'drink', 'stretch', 'think', 'idea', 'talk'],
+};
+/** How an activity of last week shows; at school the computer stays away. */
+const SHOWS: Record<ActivityId, ClipId> = {
+  judge: 'type', virtual: 'type', stresstest: 'type', upsolve: 'idea', project: 'think', book: 'read', club: 'talk', training: 'write',
+  study: 'write', cram: 'write', rest: 'nap', games: 'games', sports: 'ball',
+};
+const MOODS: Record<Mood, ClipId[]> = { normal: [], happy: ['hum', 'hum', 'hum'], tired: ['doze', 'doze', 'doze', 'nap', 'nap', 'nap'], worried: ['fret', 'fret', 'fret', 'think'], burnout: [] };
+/** Not in the mood for these. */
+const NOT: Partial<Record<Mood, ClipId[]>> = { tired: ['hum', 'ball'], worried: ['hum', 'window', 'nap'] };
+
+/** What the character picks from; something more likely is in it more than once. */
+export function habits(place: Place, mood: Mood, plan: ActivityId[] = [], summer = false): ClipId[] {
+  if (mood === 'burnout') return ['nap'];
+  const did = plan.map((id): ClipId => {
+    const clip = SHOWS[id];
+    if (place === 'class' && clip === 'type') return 'secret';
+    if (place === 'class' && clip === 'nap') return 'doze';
+    return clip;
+  });
+  const all = [...AT[place], ...did, ...did, ...MOODS[mood], ...(summer && place === 'home' ? ['fan', 'fan'] as const : [])];
+  return all.filter((id) => !NOT[mood]?.includes(id));
+}

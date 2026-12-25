@@ -60,7 +60,8 @@ src/ui/prefs.ts     localStorage: the save, remembered plan, language, animation
 src/ui/contest/     the contest screen's state, and what it shows about a problem
 src/ui/screens/     one component per screen; components/ has the shared ones
 src/ui/pixel/       pixel art drawn in code; look.ts has the character's heads and outfits,
-                    actor.ts its poses and how it moves (clock.ts keeps the time)
+                    actor.ts its poses and how it moves (clock.ts keeps the time),
+                    clips.ts what it does now and then, rooms.ts the main screen's places
 src/ui/**/*.module.css  each component's styles; styles/global.css has the colour
             tokens, plain elements and the few shared classes
 ```

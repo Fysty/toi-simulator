@@ -1,85 +1,20 @@
-// Pixel scenes: the player's room, the contest hall, event pictures. Each
-// function returns a Picture (a Stage, with the character in it) built only from
-// what the player may know.
-import type { Look, Player } from '../../core/types.ts';
-import { drawActor, MOOD_POSE, type Mood } from './actor.ts';
+// Pixel scenes: portraits, the contest hall, event pictures and the title (the
+// main screen's rooms are in rooms.ts). Each function returns a Picture (a Stage,
+// with the character in it) built only from what the player may know.
+import type { Look } from '../../core/types.ts';
+import type { Mood } from './actor.ts';
 import { PixelCanvas, type Picture } from './canvas.ts';
-import { ICONS, PALETTE } from './icons.ts';
 import { FRIENDS, lookOf, type Looks } from './look.ts';
-import { stage, type ActorAt, type Stage } from './stage.ts';
-
-export type { Mood };
-
-const K = '#26343b';
-const WHITE = '#fdfbf2';
+import { flags, icon, K, kid, monitor, WHITE } from './parts.ts';
+import { stage, type Stage } from './stage.ts';
 
 export type ContestMood = 'calm' | 'worried' | 'ac' | 'wa' | 'final';
 
-export function moodOf(p: Player): Mood {
-  if ((p.flags?.burnout ?? 0) > 0) return 'burnout';
-  if (p.stress > 75) return 'worried';
-  if (p.energy < 25) return 'tired';
-  if (p.motivation >= 75 && p.stress < 50) return 'happy';
-  return 'normal';
-}
-
-const kid = (c: PixelCanvas, x: number, y: number, look: Look, mood: Mood) => drawActor(c, x, y, look, MOOD_POSE[mood]);
-const icon = (c: PixelCanvas, x: number, y: number, id: string) => c.grid(x, y, ICONS[id], PALETTE);
-
-function monitor(c: PixelCanvas, x: number, y: number, w = 24, h = 16, lines = ['#f0be4a', '#a9d4e8', '#fdfbf2']) {
-  c.box(x, y, w, h, '#1f4f3e', K).rect(x + w / 2 - 3, y + h, 6, 3, '#6f7e80').rect(x + w / 2 - 6, y + h + 2, 12, 1, K);
-  for (let j = 0; j < Math.floor((h - 4) / 2); j++) c.rect(x + 3 + ((j * 2) % 5), y + 2 + j * 2, 5 + ((j * 7) % Math.max(4, w - 14)), 1, lines[j % lines.length]);
-}
-
-// ---------- your room ----------
-function weatherIn(c: PixelCanvas, x: number, y: number, w: number, h: number, month: number, art: string | null) {
-  const typhoon = art === 'typhoon';
-  const winter = month === 12 || month <= 2;
-  c.box(x, y, w, h, typhoon ? '#6d7f8a' : winter ? '#b9c9d2' : month >= 6 && month <= 9 ? '#8ecdec' : '#a9d4e8', K);
-  if (typhoon) {
-    for (let i = 0; i < 9; i++) c.dot(x + 3 + ((i * 7) % (w - 5)), y + 3 + ((i * 5) % (h - 6)), WHITE).dot(x + 2 + ((i * 7) % (w - 5)), y + 4 + ((i * 5) % (h - 6)), WHITE);
-  } else if (!winter) {
-    c.rect(x + w - 8, y + 3, 4, 4, '#f7d56b');
-    c.rect(x + 3, y + 5, 7, 2, WHITE).rect(x + 5, y + 4, 4, 1, WHITE);
-  } else c.rect(x + 2, y + 4, 10, 2, '#dfe7ea').rect(x + 12, y + 7, 9, 2, '#dfe7ea');
-  // rooftops with a water tower, seen from a Taiwanese apartment
-  c.rect(x + 1, y + h - 7, 9, 6, '#7f9a94').rect(x + 10, y + h - 5, w - 11, 4, '#98aca4').rect(x + 14, y + h - 9, 4, 4, '#c4cfcf').rect(x + 3, y + h - 5, 2, 2, '#f7d56b');
-  c.rect(x + Math.floor(w / 2), y, 1, h, K);
-  if (typhoon) for (let i = 3; i < h - 3; i++) c.dot(x + i, y + i, '#e9d9a6').dot(x + h - i, y + i, '#e9d9a6');
-}
-
-/** The main screen's picture: window follows month and weather, awards collect on the wall. */
-export function roomScene(p: Player, { month, art = null, label = '' }: { month: number; art?: string | null; label?: string }): Stage {
-  return stage(132, 57, label, (c, front) => {
-    c.rect(0, 0, 132, 40, '#cfe0d4').rect(0, 40, 132, 2, '#a8c2b2').rect(0, 42, 132, 15, '#b98a5e').rect(0, 47, 132, 1, '#a5784f').rect(0, 54, 132, 1, '#a5784f');
-    weatherIn(c, 5, 5, 34, 21, month, art);
-    // shelf
-    c.rect(99, 22, 28, 2, '#8a5a3c').rect(99, 24, 28, 1, K);
-    const spines = ['#cf4b42', '#3d78b8', '#f0be4a', '#3f8f68', '#a779c4', '#df8a3c'];
-    const total = Object.values(p.skills ?? {}).reduce((a, b) => a + b, 0);
-    for (let i = 0; i < Math.min(7, 2 + Math.floor(total / 60)); i++) c.rect(101 + i * 3, 14 + (i % 3), 2, 8 - (i % 3), spines[i % 6]);
-    // certificates
-    const best: Record<string, string> = { gold: '#f0be4a', first: '#f0be4a', silver: '#aeb9b8', second: '#aeb9b8' };
-    (p.awards ?? []).slice(-5).forEach((a, i) => {
-      const x = 44 + i * 11;
-      const y = 4 + (i % 2);
-      c.box(x, y, 9, 7, WHITE, '#8a5a3c').rect(x + 2, y + 2, 5, 1, '#aeb9b8').rect(x + 4, y + 4, 2, 1, best[a.tier] ?? '#df8a3c');
-    });
-    if (!(p.awards ?? []).length) c.box(80, 6, 11, 9, WHITE, '#8a5a3c').rect(82, 8, 7, 1, '#cf4b42').rect(82, 10, 7, 1, '#aeb9b8').rect(82, 12, 5, 1, '#aeb9b8');
-    const mood = moodOf(p);
-    // desk
-    front.rect(12, 47, 108, 4, '#d9a870').rect(12, 46, 108, 1, K).rect(12, 51, 108, 1, K).rect(16, 52, 4, 5, '#8a5a3c').rect(112, 52, 4, 5, '#8a5a3c');
-    monitor(front, 84, 28, 26, 15);
-    icon(front, 28, 35, mood === 'tired' || mood === 'burnout' ? 'tea' : 'book');
-    if (mood === 'worried') front.box(44, 43, 8, 3, WHITE, K).box(78, 44, 5, 2, WHITE, K);
-    return { x: 55, y: 22, look: lookOf(p), mood };
-  });
-}
-
+// ---------- portraits ----------
 const PORTRAIT_WALL = '#cfe0d4';
 export const portrait = (look: Look, mood: Mood = 'normal', label = ''): Stage => stage(26, 28, label, (c) => {
   c.rect(0, 0, 26, 28, PORTRAIT_WALL);
-  return { x: 2, y: 2, look, mood };
+  return { actor: { x: 2, y: 2, look, mood } };
 });
 /** Only the half that is being picked; it does not move. */
 export function swatch(look: Look, part: 'head' | 'outfit'): Picture {
@@ -106,9 +41,8 @@ export function contestScene(
   const v = VENUE[contestId] ?? CAMP_VENUE;
   return stage(120, 60, '', (c, front) => {
     c.rect(0, 0, 120, 40, v.wall).rect(0, 38, 120, 2, K).rect(0, 40, 120, 20, v.floor);
-    if (contestId === 'ioi') {
-      ['#cf4b42', '#f0be4a', '#3f8f68', '#fdfbf2', '#a779c4', '#df8a3c', '#a9d4e8'].forEach((f, i) => c.rect(4 + i * 17, 3, 10, 6, f).rect(4 + i * 17, 3, 1, 10, WHITE));
-    } else if (contestId === 'nhspc') c.rect(14, 3, 70, 8, v.board).rect(20, 6, 58, 2, '#f0be4a');
+    if (contestId === 'ioi') flags(c);
+    else if (contestId === 'nhspc') c.rect(14, 3, 70, 8, v.board).rect(20, 6, 58, 2, '#f0be4a');
     else c.box(12, 3, 72, 15, v.board, '#8a5a3c').rect(18, 7, 22, 1, WHITE).rect(18, 10, 34, 1, '#a9c9ba').rect(18, 13, 14, 1, '#a9c9ba');
     // wall clock: the hand moves with the time left
     c.box(98, 4, 13, 13, WHITE, K);
@@ -122,9 +56,8 @@ export function contestScene(
     const faces: Record<ContestMood, Mood> = { calm: 'normal', worried: 'worried', final: 'worried', ac: 'happy', wa: 'tired' };
     front.rect(22, 52, 82, 8, '#d9a870').rect(22, 51, 82, 1, K);
     monitor(front, 68, 33, 26, 15, mood === 'ac' ? ['#8be0a5'] : mood === 'wa' ? ['#ff9b8f'] : undefined);
-    icon(front, 25, 40, 'tea');
     if (mood === 'ac') front.dot(35, 27, '#f0be4a').rect(34, 29, 3, 1, '#f0be4a').dot(35, 31, '#f0be4a').dot(64, 25, '#f0be4a').rect(63, 27, 3, 1, '#f0be4a').dot(64, 29, '#f0be4a');
-    return { x: 40, y: 27, look, mood: faces[mood] };
+    return { actor: { x: 40, y: 27, look, mood: faces[mood] }, item: { id: 'tea', x: 25, y: 40 } };
   });
 }
 
@@ -198,9 +131,9 @@ const PICTURES: Record<string, Paint> = {
     return [25, 18, 'happy'];
   },
 };
-export const picture = (id: string, p: Looks, label = ''): Stage => stage(72, 44, label, (back, front): ActorAt => {
+export const picture = (id: string, p: Looks, label = ''): Stage => stage(72, 44, label, (back, front) => {
   const [x, y, mood] = (PICTURES[id] ?? PICTURES.award)(back, front);
-  return { x, y, look: lookOf(p), mood };
+  return { actor: { x, y, look: lookOf(p), mood } };
 });
 
 /** Start screen: the school at dusk, with a lit computer room on the top floor. */

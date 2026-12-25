@@ -35,7 +35,7 @@ export function Week({ game }: { game: GameState }) {
           <nav class="row"><HistoryButton /><Toggles /><Button command={{ type: 'reset' }}>{L('重新開始', 'New game')}</Button></nav>
         </header>
         <main class={s.desk}>
-          <You game={game} />
+          <You game={game} week={week} events={events} />
           {waiting ? <Banner game={game} class={cx('panel', s.plan)} /> : <Planner game={game} events={events} class={cx('panel', s.plan)} />}
           <div class={s.side}><ComingUp game={game} events={events} week={week} /><Journal game={game} /></div>
         </main>

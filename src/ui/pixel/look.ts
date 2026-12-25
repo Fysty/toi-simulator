@@ -52,6 +52,11 @@ const BY_BACKGROUND: Record<BackgroundId, Look> = {
   science_class: { head: 'black', outfit: 'coat' },
 };
 export const DEFAULT_LOOK: Look = BY_BACKGROUND.ordinary;
+/** Classmates, and whoever sits next to you at a camp. */
+export const NEIGHBOURS: Look[] = [
+  { head: 'long', outfit: 'green_uniform' }, { head: 'black', outfit: 'green_uniform' },
+  { head: 'curly', outfit: 'hoodie' }, { head: 'ponytail', outfit: 'tracksuit' },
+];
 /** The friends on the graduation photo. */
 export const FRIENDS: Look[] = [BY_BACKGROUND.cram_kid, BY_BACKGROUND.gifted_math];
 

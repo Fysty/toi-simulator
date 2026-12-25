@@ -1,9 +1,11 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockNow, onTick, wantsStill } from '../clock.ts';
 import { cx } from '../cx.ts';
-import { actorPicture, MOOD_POSE, ORIGIN, poseAt, type Act, type Mood } from '../pixel/actor.ts';
+import { actorPicture, MOOD_POSE, ORIGIN, poseAt, type Act } from '../pixel/actor.ts';
 import type { Picture } from '../pixel/canvas.ts';
 import { iconPicture } from '../pixel/icons.ts';
+import { SKY_FRAME_MS, skyPicture, type Sky } from '../pixel/sky.ts';
 import type { ActorAt, Stage } from '../pixel/stage.ts';
 
 const Paths = ({ of }: { of: Picture }) => <>{of.paths.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}</>;
@@ -15,25 +17,44 @@ export function Pixel({ picture, class: cls, act }: { picture: Picture | Stage; 
   return (
     <svg class={cx('px', cls)} viewBox={`0 0 ${w} ${h}`} shape-rendering="crispEdges" {...aria}>
       {'actor' in picture ? (
-        <><g><Paths of={picture.back} /></g><Actor {...picture.actor} act={act} /><g><Paths of={picture.front} /></g></>
+        <>
+          <g><Paths of={picture.back} /></g>
+          {picture.sky && <Weather sky={picture.sky} />}
+          <Actor {...picture.actor} act={act} item={picture.item}><g><Paths of={picture.front} /></g></Actor>
+        </>
       ) : <Paths of={picture} />}
     </svg>
   );
 }
 
-const poseNow = (mood: Mood, act?: Act | null) => (wantsStill() ? MOOD_POSE[mood] : poseAt(clockNow(), mood, act));
-
-/** Only this part is drawn again as time goes by, and only when the pose is not the one on the page. */
-function Actor({ x, y, look, mood, act }: ActorAt & { act?: Act | null }) {
+/** Draw this component again whenever `now()` is no longer what it drew. */
+function useClock<T>(now: () => T): T {
   const [, redraw] = useState(0);
-  const pose = poseNow(mood, act);
-  const key = JSON.stringify(pose);
-  const drawn = useRef(key);
-  useEffect(() => void (drawn.current = key), [key]);
+  const value = now();
+  const latest = useRef({ now, key: '' });
+  useEffect(() => void (latest.current = { now, key: JSON.stringify(value) }));
   useEffect(() => onTick(() => {
-    if (JSON.stringify(poseNow(mood, act)) !== drawn.current) redraw((n) => n + 1);
-  }), [mood, act]);
-  return <g data-actor transform={`translate(${x - ORIGIN.x} ${y - ORIGIN.y})`}><Paths of={actorPicture(look, pose)} /></g>;
+    if (JSON.stringify(latest.current.now()) !== latest.current.key) redraw((n) => n + 1);
+  }), []);
+  return value;
+}
+
+/** Only this part is drawn again as time goes by. children: what is in front of the character. */
+function Actor({ x, y, look, mood, habits, act, item, children }: ActorAt & Pick<Stage, 'item'> & { act?: Act | null; children: ComponentChildren }) {
+  const pose = useClock(() => (wantsStill() ? MOOD_POSE[mood] : poseAt(clockNow(), mood, act, habits)));
+  const thing = item && item.id !== pose.prop && iconPicture(item.id);
+  return (
+    <>
+      <g data-actor transform={`translate(${x - ORIGIN.x} ${y - ORIGIN.y})`}><Paths of={actorPicture(look, pose)} /></g>
+      {children}
+      {thing && <g transform={`translate(${item.x} ${item.y})`}><Paths of={thing} /></g>}
+    </>
+  );
+}
+
+function Weather({ sky }: { sky: Sky }) {
+  const frame = useClock(() => (wantsStill() ? 0 : Math.floor(clockNow() / SKY_FRAME_MS)));
+  return <g data-sky={sky.weather} transform={`translate(${sky.x} ${sky.y})`}><Paths of={skyPicture(sky, frame)} /></g>;
 }
 
 export const Scene = ({ picture, class: cls }: { picture: Picture | Stage; class?: string }) => <Pixel picture={picture} class={cx('scene', cls)} />;

@@ -31,6 +31,7 @@ export const ICONS: Record<string, string[]> = {
   chat: ['............', '.kkkkkkkkkk.', 'kwwwwwwwwwwk', 'kwEEEEEEwwwk', 'kwwwwwwwwwwk', 'kwEEEEwwwwwk', 'kwwwwwwwwwwk', '.kkkwwkkkkk.', '...kwk......', '...kk.......', '............', '............'],
   envelope: ['..kkkkkkkk..', '..krrrrrrk..', '..krryyrrk..', '..krykkyrk..', '..krryyrrk..', '..krrrrrrk..', '..krryyrrk..', '..krryyrrk..', '..krryyrrk..', '..krrrrrrk..', '..kkkkkkkk..', '............'],
   calendar: ['..k......k..', 'kkkkkkkkkkkk', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', 'kwwwwwwwwwwk', 'kwEwEwEwEwwk', 'kwwwwwwwwwwk', 'kwEwrwEwEwwk', 'kwwwwwwwwwwk', 'kwEwEwEwwwwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk'],
+  cards: ['............', '............', '.kkkk.......', 'kwwwwkkkk...', 'kwrwkwwwwkk.', 'kwwrkwkwkwwk', 'kwwwkwwkkwrk', 'kwwkwwwkwwwk', '.kwkwwwkwrwk', '.kkkwwkwwwk.', '...kkkkkkk..', '............'],
   // starting backgrounds
   bg_early_coder: ['............', '............', 'kkkkkkkkkkkk', 'kwEwEwEwEwEk', 'kwwwwwwwwwwk', 'kEwEwEwEwEwk', 'kwwwwwwwwwwk', 'kwEggggggEwk', 'kwwwwwwwwwwk', 'kkkkkkkkkkkk', '............', '............'],
   bg_gifted_math: ['k...........', 'kk..........', 'kyk.........', 'kyyk........', 'kyyyk.......', 'kykyyk......', 'kykkyyk.....', 'kyk.kyyk....', 'kykkkkyyk...', 'kyyyyyyyyk..', 'kkkkkkkkkkk.', '............'],

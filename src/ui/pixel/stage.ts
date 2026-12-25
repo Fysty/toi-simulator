@@ -3,14 +3,25 @@
 import type { Look } from '../../core/types.ts';
 import type { Mood } from './actor.ts';
 import { PixelCanvas, type Picture } from './canvas.ts';
+import type { ClipId } from './clips.ts';
+import type { Sky } from './sky.ts';
 
 export interface ActorAt {
   x: number;
   y: number;
   look: Look;
   mood: Mood;
+  /** What it does now and then (see clips.ts); nothing if left out. */
+  habits?: ClipId[];
 }
-export interface Stage {
+/** What moves or goes away besides the character. */
+export interface Scenery {
+  /** A window with weather outside. */
+  sky?: Sky;
+  /** An icon on the desk; gone while the character has it in the hand. */
+  item?: { id: string; x: number; y: number };
+}
+export interface Stage extends Scenery {
   w: number;
   h: number;
   back: Picture;
@@ -19,10 +30,10 @@ export interface Stage {
   label: string;
 }
 
-/** paint draws what is behind on `back` and then what is in front on `front`; it returns the character. */
-export function stage(w: number, h: number, label: string, paint: (back: PixelCanvas, front: PixelCanvas) => ActorAt): Stage {
+/** paint draws what is behind on `back` and then what is in front on `front`; it returns the character and the scenery. */
+export function stage(w: number, h: number, label: string, paint: (back: PixelCanvas, front: PixelCanvas) => Scenery & { actor: ActorAt }): Stage {
   const back = new PixelCanvas(w, h);
   const front = new PixelCanvas(w, h);
-  const actor = paint(back, front);
-  return { w, h, back: back.picture(), actor, front: front.picture(), label };
+  const painted = paint(back, front);
+  return { w, h, back: back.picture(), front: front.picture(), label, ...painted };
 }

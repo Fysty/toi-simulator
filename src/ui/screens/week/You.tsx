@@ -1,20 +1,24 @@
 // You: the room, the numbers, the skills and the rating.
 import { weekInfo } from '../../../core/calendar.ts';
 import type { GameState, Stats } from '../../../core/types.ts';
+import { SCHEDULE } from '../../../data/schedule.ts';
 import { TOPICS } from '../../../data/topics.ts';
+import { placeOf, type CalendarEvent } from '../../calendarModel.ts';
 import { Button, Kbd } from '../../components/controls.tsx';
 import { StatRow } from '../../components/Meter.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { Sparkline } from '../../components/RatingGraph.tsx';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
-import { moodOf, roomScene, type Mood } from '../../pixel/scenes.ts';
+import { moodOf, type Mood } from '../../pixel/actor.ts';
+import { roomScene } from '../../pixel/rooms.ts';
 import { titleOf } from '../../rating.ts';
 import { homeRegion } from '../../region.ts';
 import { shownStats, type StatDelta } from '../../stats.ts';
 import { ui } from '../../store.ts';
 import s from './You.module.css';
 
+const NEW_YEAR = SCHEDULE.find((e) => e.id === 'lunar_new_year')!.week;
 const MOOD: Record<Mood, [zh: string, en: string]> = {
   normal: ['普通的一天', 'An ordinary day'],
   happy: ['狀態很好！', 'Feeling great!'],
@@ -23,19 +27,29 @@ const MOOD: Record<Mood, [zh: string, en: string]> = {
   burnout: ['燃燒殆盡', 'Burned out'],
 };
 
-export function You({ game }: { game: GameState }) {
+/** week: the one on the header. */
+export function You({ game, week, events }: { game: GameState; week: number; events: CalendarEvent[] }) {
   const { L } = useI18n();
   const p = game.player;
   const last = game.log.at(-1);
   // What last week changed (saves from before the history have no snapshot).
   const before = game.log.length > 1 ? game.log.at(-2)!.stats : last ? game.startStats : null;
   const { now, delta } = shownStats(p, before);
-  const art = last?.messages.some((m) => m.art === 'typhoon') ? 'typhoon' : null;
   const mood = L(...MOOD[moodOf(p)]);
   return (
     <section class={cx('panel', s.you)}>
       <div class={s.room}>
-        <Scene picture={roomScene(p, { month: weekInfo(last?.week ?? 0).month, art, label: mood })} />
+        <Scene
+          picture={roomScene(p, {
+            place: placeOf(game, week, events),
+            week,
+            month: weekInfo(week).month,
+            typhoon: last?.messages.some((m) => m.art === 'typhoon'),
+            newYear: weekInfo(week).weekOfYear === NEW_YEAR,
+            plan: last?.plan,
+            label: mood,
+          })}
+        />
         <span class={s.mood}>{mood}</span>
       </div>
       <StatRow label={L('體力', 'Energy')} value={now.energy} warn={p.energy < 25} delta={delta.energy} />

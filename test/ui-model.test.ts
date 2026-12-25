@@ -8,17 +8,21 @@ import { RANDOM_EVENTS } from '../src/data/events.ts';
 import { BACKGROUNDS } from '../src/data/backgrounds.ts';
 import { CONTESTS } from '../src/data/contests.ts';
 import {
-  dateOf, weekRange, slotTimes, calendarEvents, routineBlocks, decorBlocks, schoolBreaks, timedBlocks,
+  dateOf, placeOf, weekRange, slotTimes, calendarEvents, routineBlocks, decorBlocks, schoolBreaks, timedBlocks,
 } from '../src/ui/calendarModel.ts';
 import { shownStats } from '../src/ui/stats.ts';
 import { statsSnapshot } from '../src/core/history.ts';
 import { ICONS, PALETTE, artIcon, iconPicture } from '../src/ui/pixel/icons.ts';
-import { actorPicture, CLIPS, drawActor, MOOD_POSE, ORIGIN, poseAt, type Mood, type Pose } from '../src/ui/pixel/actor.ts';
+import { actorPicture, drawActor, MOOD_POSE, moodOf, ORIGIN, poseAt, type Mood, type Pose } from '../src/ui/pixel/actor.ts';
 import { PixelCanvas } from '../src/ui/pixel/canvas.ts';
-import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.ts';
+import { CLIPS, habits, type ClipId, type Place } from '../src/ui/pixel/clips.ts';
+import { roomScene } from '../src/ui/pixel/rooms.ts';
+import { contestScene, picture, portrait } from '../src/ui/pixel/scenes.ts';
+import { skyPicture, weatherOf } from '../src/ui/pixel/sky.ts';
 import { DEFAULT_LOOK, HEAD_IDS, lookOf, OUTFIT_IDS, randomLook, readLook } from '../src/ui/pixel/look.ts';
 import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.ts';
 
+const PLACES: Place[] = ['class', 'home', 'camp', 'ioi'];
 const WEEKS = Array.from({ length: TOTAL_WEEKS }, (_, w) => w);
 const overlap = (a, b) => a.day === b.day && a.from < b.to && b.from < a.to;
 
@@ -129,7 +133,7 @@ test('pixel art: 12×12 icons with known colours, one per activity; every pictur
     const p = newGame({ seed: 1, backgroundId: bg.id }).player;
     for (const flags of [{}, { stress: 90 }, { energy: 5 }, { motivation: 95 }, { flags: { burnout: 1 } }]) {
       const q = { ...p, ...flags };
-      assert.ok(drawn(roomScene(q, { month: 1 })) && drawn(portrait(lookOf(q), moodOf(q))));
+      assert.ok(PLACES.every((place) => [1, 8].every((month) => drawn(roomScene(q, { place, month, week: 3, newYear: month === 1 })))) && drawn(portrait(lookOf(q), moodOf(q))));
     }
     for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation']) assert.ok(drawn(picture(art, p)), art);
   }
@@ -156,9 +160,10 @@ test('every pose stays inside its picture and looks different', () => {
   const poses: Pose[] = [
     ...(['open', 'blink', 'left', 'right', 'down', 'wide', 'happy', 'tired', 'dizzy'] as const).map((eyes) => ({ ...base, eyes })),
     ...(['smile', 'wavy', 'open'] as const).map((mouth) => ({ ...base, mouth })),
-    ...(['typeA', 'typeB', 'cheer', 'headHold', 'chin', 'hold'] as const).map((arms) => ({ ...base, arms })),
-    ...(['sweat', 'zzz', 'sparkle', 'question', 'steam'] as const).map((fx) => ({ ...base, fx })),
+    ...(['typeA', 'typeB', 'writeA', 'writeB', 'cheer', 'headHold', 'chin', 'hold'] as const).map((arms) => ({ ...base, arms })),
+    ...(['sweat', 'zzz', 'sparkle', 'question', 'steam', 'bulb', 'note', 'talk'] as const).map((fx) => ({ ...base, fx })),
     { ...base, arms: 'hold', prop: 'tea' },
+    { ...base, arms: 'both', prop: 'games' },
   ];
   for (const head of HEAD_IDS) for (const outfit of OUTFIT_IDS) {
     const look = { head, outfit };
@@ -197,6 +202,70 @@ test('a clip plays once and then the character is back to itself', () => {
   assert.equal(poseAt(5000, 'happy', act).eyes, 'blink');
   assert.equal(poseAt(5300, 'happy', act).eyes, 'down');
   for (const t of [4999, 5000 + length]) assert.deepEqual(poseAt(t, 'happy', act), poseAt(t, 'happy'));
+});
+
+test('the place: a camp you may go to, then vacation, then school', () => {
+  const at = (week: number, quals: string[] = []) => {
+    const s = newGame({ seed: 5 });
+    s.week = week;
+    s.player.qualifications.push(...quals);
+    return placeOf(s, week, calendarEvents(s));
+  };
+  assert.equal(at(0), 'home');
+  assert.equal(at(10), 'class');
+  assert.equal(at(27), 'home');
+  for (const week of [33, 34, 37]) assert.equal(at(week), 'class', 'not qualified');
+  assert.equal(at(33, ['toi1@0']), 'camp');
+  assert.equal(at(47), 'home');
+  assert.equal(at(47, ['ioi@0']), 'camp');
+  assert.equal(at(50, ['ioi@0']), 'ioi');
+  // Waiting to go in: the calendar has already moved on to the next week.
+  assert.equal(placeOf({ pendingContest: { contestId: 'toi1' } as never }, 33, []), 'camp');
+  assert.equal(placeOf({ pendingContest: { contestId: 'regional' } as never }, 12, []), 'class');
+});
+
+test('habits fit the place, the mood and last week; doing them stays a now and then', () => {
+  const all = (p: Place, m: Mood, plan = [], summer = false) => new Set<ClipId>(habits(p, m, plan, summer));
+  assert.deepEqual(habits('home', 'burnout', ['games', 'sports']), ['nap']);
+  assert.ok(!all('class', 'normal', ['judge', 'virtual', 'rest']).has('type') && all('class', 'normal', ['rest']).has('doze'));
+  const typed = (id: ClipId) => CLIPS[id].some(([, pose]) => /^type/.test((pose as Partial<Pose>).arms ?? ''));
+  for (const mood of MOODS) assert.ok(!habits('class', mood, Object.keys(ACTIVITIES) as never).some(typed), 'no keyboard at school');
+  assert.ok(all('home', 'normal', ['sports']).has('ball') && !all('home', 'normal').has('ball'));
+  assert.ok(all('camp', 'tired').has('nap') && all('ioi', 'worried').has('fret'));
+  assert.ok(all('home', 'normal', [], true).has('fan') && !all('class', 'normal', [], true).has('fan'));
+  const count = (plan) => habits('home', 'normal', plan).filter((x) => x === 'games').length;
+  assert.ok(count(['games', 'games']) > count([]));
+
+  for (const [id, clip] of Object.entries(CLIPS)) {
+    const length = clip.reduce((n, [ms]) => n + ms, 0);
+    assert.ok(length >= 1800 && length <= 4500, `${id}: ${length}`);
+    for (const [, pose] of clip) {
+      const { prop, head } = pose as Partial<Pose>;
+      assert.ok(!prop || ICONS[prop], id);
+      assert.ok(!head || id === 'nap', `${id}: the head only goes down for a nap`);
+    }
+  }
+  let busy = 0;
+  const starts: number[] = [];
+  const quiet = (t: number) => JSON.stringify(poseAt(t, 'normal')) === JSON.stringify(poseAt(t, 'normal', null, ['drink']));
+  for (let t = 0, was = true; t < 600000; t += 100) {
+    const q = quiet(t);
+    if (!q) busy++;
+    if (was && !q && t - (starts.at(-1) ?? -5000) >= 4000) starts.push(t);
+    was = q;
+  }
+  assert.ok(busy / 6000 > 0.2 && busy / 6000 < 0.45, `${busy / 60}% busy`);
+  assert.equal(starts.length, 60);
+});
+
+test('the weather moves and stays inside the window', () => {
+  assert.equal(weatherOf(3, 8, true), 'typhoon');
+  assert.equal(weatherOf(24, 1, false), 'cloudy');
+  assert.equal(weatherOf(12, 10, false), 'leaves');
+  for (const weather of ['sunny', 'cloudy', 'leaves', 'rain', 'typhoon'] as const) {
+    const at = (frame: number) => JSON.stringify(skyPicture({ x: 5, y: 5, w: 34, h: 21, weather }, frame));
+    assert.ok(new Set(Array.from({ length: 40 }, (_, i) => at(i))).size > 4, weather);
+  }
 });
 
 test('the look: only for show, follows the background when it is missing or unknown', () => {

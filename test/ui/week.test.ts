@@ -3,8 +3,7 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { slotsFor } from '../../src/core/game.ts';
 import { TOPICS } from '../../src/data/topics.ts';
-import { poseAt } from '../../src/ui/pixel/actor.ts';
-import { moodOf } from '../../src/ui/pixel/scenes.ts';
+import { moodOf, poseAt } from '../../src/ui/pixel/actor.ts';
 import { $, $$, button, click, closeCards, has, key, load, root, SAVE, saved, sleep, store, text } from './harness.ts';
 import { gameAt } from './play.ts';
 
@@ -261,12 +260,14 @@ test('the character moves even with animations off, but not when the system asks
   load(gameAt(3));
   const mood = moodOf(saved().player);
   let later = 0; // when the face has changed
-  while (JSON.stringify(poseAt(later, mood)) === JSON.stringify(poseAt(0, mood))) later += 200;
-  const [still, room] = [actor(), $('[data-actor]')!.previousElementSibling];
+  const pose = (at: number) => JSON.stringify(poseAt(at, mood)); // its habits start after 1.5 s
+  while (pose(later) === pose(0)) later += 200;
+  assert.ok(later < 1500);
+  const [still, room] = [actor(), $('.room g path')];
   now = later;
   await sleep(250);
   assert.notEqual(actor(), still);
-  assert.equal($('[data-actor]')!.previousElementSibling, room, 'the room is not drawn again');
+  assert.equal($('.room g path'), room, 'the room is not drawn again');
   now = 0;
   await sleep(250);
   assert.equal(actor(), still);

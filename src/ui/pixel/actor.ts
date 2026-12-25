@@ -1,8 +1,9 @@
 // The character in motion. A Pose says how it sits; poseAt() says which pose it
 // has at a moment, as a pure function of time, so a rebuilt screen carries on
 // where it was. components/Actor.tsx keeps the time.
-import type { Look } from '../../core/types.ts';
+import type { Look, Player } from '../../core/types.ts';
 import { PixelCanvas, type Picture } from './canvas.ts';
+import { CLIPS, type Clip, type ClipId } from './clips.ts';
 import { ICONS, PALETTE } from './icons.ts';
 import { HEADS, OUTFITS, type Outfit } from './look.ts';
 
@@ -13,11 +14,11 @@ export interface Pose {
   head: [dx: number, dy: number];
   eyes: 'open' | 'blink' | 'left' | 'right' | 'down' | 'wide' | 'happy' | 'tired' | 'dizzy';
   mouth: 'flat' | 'smile' | 'wavy' | 'open';
-  /** typeA and typeB take turns; hold: one hand out, with the prop. */
-  arms: 'down' | 'typeA' | 'typeB' | 'cheer' | 'headHold' | 'chin' | 'hold';
+  /** typeA and typeB take turns, and so do writeA and writeB (pencil and paper); hold: one hand out, with the prop; both: the prop in front, in two hands. */
+  arms: 'down' | 'typeA' | 'typeB' | 'writeA' | 'writeB' | 'cheer' | 'headHold' | 'chin' | 'hold' | 'both';
   /** An icon in the hand. */
   prop?: string;
-  fx?: 'sweat' | 'zzz' | 'sparkle' | 'question' | 'steam';
+  fx?: 'sweat' | 'zzz' | 'sparkle' | 'question' | 'steam' | 'bulb' | 'note' | 'talk';
 }
 
 /** How each mood sits still. */
@@ -29,14 +30,15 @@ export const MOOD_POSE: Record<Mood, Pose> = {
   burnout: { head: [0, 3], eyes: 'dizzy', mouth: 'open', arms: 'down' },
 };
 
+export function moodOf(p: Player): Mood {
+  if ((p.flags?.burnout ?? 0) > 0) return 'burnout';
+  if (p.stress > 75) return 'worried';
+  if (p.energy < 25) return 'tired';
+  if (p.motivation >= 75 && p.stress < 50) return 'happy';
+  return 'normal';
+}
+
 // ---------- time ----------
-/** A short action: poses on top of the mood's, each for some milliseconds. */
-export type Clip = [ms: number, pose: Partial<Pose>][];
-export const CLIPS = {
-  /** A look down at the new clothes. */
-  dressed: [[250, { eyes: 'blink' }], [900, { eyes: 'down' }], [200, { eyes: 'blink' }], [700, { eyes: 'happy' }]],
-} satisfies Record<string, Clip>;
-export type ClipId = keyof typeof CLIPS;
 /** A clip that started at a moment of the shared clock. */
 export interface Act {
   clip: ClipId;
@@ -94,8 +96,18 @@ function idlePose(mood: Mood, t: number): Pose {
   return pose;
 }
 
-export function poseAt(t: number, mood: Mood, act?: Act | null): Pose {
-  const clip = act && clipPose(CLIPS[act.clip], t - act.at);
+/** One of the habits every HABIT_MS, at a varying moment, so 6 to 14 seconds apart. */
+const HABIT_MS = 10000;
+function habitAt(t: number, habits: ClipId[]): Act | null {
+  if (!habits.length) return null;
+  const n = Math.floor(t / HABIT_MS);
+  return { clip: habits[Math.floor(chance(n, 70) * habits.length)], at: n * HABIT_MS + 1500 + chance(n, 71) * 4000 };
+}
+
+/** act: something going on right now; otherwise the character has its habits. */
+export function poseAt(t: number, mood: Mood, act?: Act | null, habits: ClipId[] = []): Pose {
+  const doing = (a: Act | null | undefined) => a && clipPose(CLIPS[a.clip], t - a.at);
+  const clip = doing(act) || doing(habitAt(t, habits));
   return clip ? { ...MOOD_POSE[mood], ...clip } : idlePose(mood, t);
 }
 
@@ -132,6 +144,15 @@ function drawArms(c: PixelCanvas, x: number, y: number, o: Outfit, skin: string,
     const [l, r] = arms === 'typeA' ? [0, 1] : [1, 0];
     c.rect(x + 3, y + 20 + l, 5, 4, K).rect(x + 3, y + 21 + l, 5, 2, sleeve).rect(x + 14, y + 20 + r, 5, 4, K).rect(x + 14, y + 21 + r, 5, 2, sleeve);
     c.rect(x + 7, y + 20 + l, 3, 4, K).rect(x + 7, y + 21 + l, 2, 2, skin).rect(x + 12, y + 20 + r, 3, 4, K).rect(x + 13, y + 21 + r, 2, 2, skin);
+  } else if (arms === 'writeA' || arms === 'writeB') {
+    // a sheet of paper, one hand keeping it in place, the other with a pencil going along the line
+    const px = x + (arms === 'writeA' ? 9 : 12);
+    c.rect(x + 3, y + 20, 16, 6, K).rect(x + 4, y + 21, 14, 5, WHITE).rect(x + 7, y + 22, px - x - 6, 1, '#8d9a9c');
+    c.rect(x + 1, y + 20, 4, 4, K).rect(x + 2, y + 21, 2, 2, sleeve).rect(x + 4, y + 21, 2, 2, skin);
+    // the pencil leans out over the shoulder, so that it shows
+    for (let i = 0; i < 9; i++) c.rect(px + i, y + 21 - i, 4, 1, K).rect(px + i, y + 22 - i, 4, 1, K);
+    for (let i = 0; i < 9; i++) c.rect(px + 1 + i, y + 21 - i, 2, 1, i > 6 ? '#e8967c' : '#f0be4a');
+    c.dot(px, y + 22, K).rect(px + 2, y + 20, 4, 4, K).rect(px + 3, y + 21, 2, 2, skin).rect(px + 5, y + 20, x + 20 - px - 5, 4, K).rect(px + 5, y + 21, x + 19 - px - 5, 2, sleeve);
   } else if (arms === 'cheer') {
     for (const ax of [x - 2, x + 19]) {
       c.rect(ax, y + 6, 5, 16, K).rect(ax + 1, y + 7, 3, 14, sleeve);
@@ -150,6 +171,12 @@ function drawArms(c: PixelCanvas, x: number, y: number, o: Outfit, skin: string,
     c.rect(x - 1, y + 19, 6, 5, K).rect(x, y + 20, 5, 3, sleeve);
     if (prop) c.grid(x - 12, y + 10, ICONS[prop], PALETTE);
     hand(x - 2, y + 19);
+  } else if (arms === 'both') {
+    if (prop) c.grid(x + 5, y + 13, ICONS[prop], PALETTE);
+    for (const [ax, hx] of [[x + 2, x + 4], [x + 17, x + 15]]) {
+      c.rect(ax, y + 20, 3, 5, K).rect(ax + (hx > ax ? 1 : 0), y + 21, 2, 3, sleeve);
+      hand(hx, y + 20);
+    }
   }
 }
 
@@ -158,6 +185,9 @@ function drawFx(c: PixelCanvas, x: number, y: number, fx: Pose['fx']) {
   if (fx === 'sweat') c.rect(x + 18, y + 6, 1, 3, '#7cc0e0').dot(x + 18, y + 9, '#4c9cc8');
   else if (fx === 'zzz') ink(['....xxx', '......x', 'xxx..x.', '..x.xxx', '.x.....', 'xxx....'], K);
   else if (fx === 'question') ink(['.xxx.', 'x...x', '...x.', '..x..', '.....', '..x..'], '#cf4b42');
+  else if (fx === 'bulb') c.grid(x + 21, y - 4, ['.kkk.', 'kywyk', 'kyyyk', 'kyyyk', '.kyk.', '.kEk.', '..k..'], PALETTE);
+  else if (fx === 'note') ink(['..xx.', '..x.x', '..x..', 'xxx..', 'xxx..'], '#3d78b8');
+  else if (fx === 'talk') c.grid(x - 9, y - 1, ['.kkkkkkk.', 'kwwwwwwwk', 'kwkwkwkwk', 'kwwwwwwwk', '.kkkkwkk.', '.....kk..'], PALETTE);
   else if (fx === 'steam') ink(['.x...x.', 'x...x..', '.x...x.', 'x...x..'], '#8d9a9c', 7, -6);
   else if (fx === 'sparkle') {
     const star = ['.x.', 'xxx', '.x.'];
