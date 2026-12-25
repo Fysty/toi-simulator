@@ -1,7 +1,7 @@
 // One problem on the contest screen: as a row of the overview, or as its own page.
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { readMinutes, stressChoices, untestableTargets } from '../../../core/contestSession.ts';
+import { canCode, readMinutes, stressChoices, untestableTargets } from '../../../core/contestSession.ts';
 import type { Belief, LiveSession, Localize, ProblemView, ReadProblem } from '../../../core/types.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
 import { Button } from '../../components/controls.tsx';
@@ -16,6 +16,9 @@ import s from './Problem.module.css';
 
 const STATUS: Record<ProblemStatusId, [zh: string, en: string, cls: string]> = {
   unread: ['未讀', 'Unread', 'muted'],
+  blind: ['陷入盲點', 'Stuck', 'bad'],
+  thinking: ['思考中', 'Thinking', 'muted'],
+  idea: ['有解法', 'Idea ready', 'good'],
   draft: ['待提交', 'Ready', ''],
   counterexample: ['找到反例', 'Failing case', 'bad'],
   full: ['滿分', 'Full', 'good'],
@@ -33,7 +36,7 @@ function useStatus({ status, view }: ProblemModel) {
 }
 
 /** Topic guesses, each with a small bar. */
-function Beliefs({ view }: { view: ProblemView }) {
+export function Beliefs({ view }: { view: ProblemView }) {
   const { L, tr } = useI18n();
   const guesses = view.belief.filter((b) => b.conf > 0.005).sort((a, b) => b.conf - a.conf).slice(0, 3);
   return (
@@ -62,6 +65,7 @@ function chipTitle(c: SubtaskChip, j: number, L: Localize) {
     `${subtaskName(j, L)}: ${c.points}${L(' 分', ' pts')}`,
     list.length > 0 && L(`也會通過子題 ${list.join('、')}`, `also passes subtask${list.length > 1 ? 's' : ''} ${list.join(', ')}`),
     state,
+    c.idea && (canCode(c.idea) ? L('已想到解法', 'Solution ready') : L('已保留思考進度', 'Thinking progress saved')),
     j < 10 && L(`鍵 ${(j + 1) % 10}`, `key ${(j + 1) % 10}`),
   ].filter(Boolean).join(L('；', '; '));
 }
@@ -76,7 +80,8 @@ function Chip({ problem, j, chip: c, preview: p }: { problem: number; j: number;
   return (
     <Button command={{ type: 'contest', act: 'toggle', problem, subtask: j }} class={cls} title={chipTitle(c, j, L)} data-subtask={j} data-state={c.state ?? undefined}>
       {c.points}
-      {c.failed && (c.dots ? <i class={s.dots}>{'•'.repeat(c.dots)}</i> : !c.retry && '✗')}
+      {c.idea && <span class={s.dots} aria-hidden="true">{canCode(c.idea) ? '💡' : '•'.repeat(c.idea === 'close' ? 3 : c.idea === 'lead' ? 2 : 1)}</span>}
+      {!c.idea && c.failed && (c.dots ? <i class={s.dots}>{'•'.repeat(c.dots)}</i> : !c.retry && '✗')}
     </Button>
   );
 }
@@ -109,26 +114,31 @@ function PlanLine({ model: { main, view }, preview }: { model: ProblemModel; pre
 
 // ---------- actions ----------
 /** Key hints only on the problem the keyboard is on, to keep the table calm. */
-function Actions({ model: { index: problem, main, focused, view }, session }: { model: ProblemModel; session: LiveSession }) {
+function Actions({ model: { index: problem, main, focused, view, status }, session }: { model: ProblemModel; session: LiveSession }) {
   const { L } = useI18n();
   const hint = (key: string) => focused && key;
   const missing = untestableTargets(session.run, problem).map((j) => j + 1).join(', ');
   const labels = {
     read: <>📖 {L('讀題', 'Read')} <small>~{Math.round(readMinutes(session.run, problem))}′</small></>,
-    pick: L('寫這些子題', 'Write these'),
-    write: L('寫這些子題', 'Write these'),
-    rethink: L('換個角度再想', 'Rethink'),
+    pick: L('思考解法', 'Think'),
+    think: L('思考解法', 'Think'),
+    write: L('查看解法', 'Review solution'),
+    rethink: L('繼續思考', 'Keep thinking'),
     submit: L('直接提交', 'Submit now'),
     repair: L('除錯', 'Debug'),
     debug: L('除錯重交', 'Debug & resubmit'),
     optimize: L('壓常', 'Optimize'),
   };
-  const title = main?.kind === 'rethink'
-    ? L('之前卡住的子題：這次從別的角度想，累積的想法會加分', 'A subtask you got stuck on: think about it from another angle; the ideas you collected help')
+  const writing = ui.judging?.problem === problem && ui.judging.job === 'write' && ui.judging.phase === 'write';
+  const title = !writing && main?.kind === 'rethink'
+    ? L('接著上次的進度想', 'Resume from where you left off')
     : undefined;
+  const label = main && (writing ? L('實作中...', 'Coding...')
+    : status === 'blind' && main.kind !== 'pick' && main.kind !== 'write' ? L('查看進度', 'Check progress')
+    : labels[main.kind]);
   return (
     <div class={s.actions}>
-      {main && <Button command={main.command} class="primary" title={title} hint={hint('W')}>{labels[main.kind]}</Button>}
+      {main && <Button command={main.command} class="primary" title={title} hint={!writing && hint('W')} aria-busy={writing || undefined}>{label}</Button>}
       {view.read && (
         <>
           {missing && <small class="bad">{L(`子題 ${missing} 缺少測資，無法對拍`, `Missing cases for subtask ${missing}. Testing unavailable.`)}</small>}
@@ -150,7 +160,7 @@ const Tested = ({ view }: { view: ProblemView }) => {
   const { L } = useI18n();
   return view.tested ? <span class="tag">{L('已對拍', 'tested')}</span> : null;
 };
-const difficulty = (v: ReadProblem) => `≈${Math.round(v.difficultyEst)}`;
+const difficulty = (v: ReadProblem, L: Localize) => v.difficultyEst === null ? L('還沒想過', 'Not explored') : `≈${v.difficultyEst}`;
 
 /** The model of problem `index`, and what the mouse is pointing at in it. */
 function useProblem(session: LiveSession, index: number) {
@@ -201,7 +211,7 @@ export function ProblemRow({ session, index }: ProblemProps) {
           <div class="muted small">{L('還沒讀題：子題、難度、類型都不知道', 'Not read yet: subtasks, difficulty and type unknown')}</div>
         )}
       </td>
-      <td class={cx('num', !v.read && 'muted')}>{v.read ? difficulty(v) : '?'}</td>
+      <td class={cx('num', !v.read && 'muted')}>{v.read ? difficulty(v, L) : '?'}</td>
       <td class={status.cls} title={v.stuck ? L('目前的子題都卡住了，但還能換個角度再想', 'Every open subtask is stuck for now, but you can still rethink them') : undefined}>{status.text}</td>
       <td class="num"><strong>{v.score}</strong></td>
       <td class={s.acts}><Actions model={model!} session={session} /></td>
@@ -244,10 +254,10 @@ export function ProblemPage({ session, index }: ProblemProps) {
   };
   return page(
     <>
-      <p>{L('估計難度', 'Estimated difficulty')} <strong>{difficulty(v)}</strong> <Tested view={v} /></p>
+      <p>{L('估計難度', 'Estimated difficulty')} <strong>{difficulty(v, L)}</strong> <Tested view={v} /></p>
       <Beliefs view={v} />
       <table class={s.subtasks}>
-        <thead><tr><th>{L('子題', 'Subtask')}</th><th>{L('分數（點選要寫的）', 'Points (click to pick)')}</th><th>{v.limits ? L('限制與沿用', 'Limits & reuse') : L('涵蓋與沿用', 'Coverage & reuse')}</th><th>{L('單寫預估', 'Solo estimate')}</th></tr></thead>
+        <thead><tr><th>{L('子題', 'Subtask')}</th><th>{L('分數（點選要寫的）', 'Points (click to pick)')}</th><th>{v.limits ? L('限制與沿用', 'Limits & reuse') : L('涵蓋與沿用', 'Coverage & reuse')}</th><th>{L('實作預估', 'Coding effort')}</th></tr></thead>
         <tbody>
           {model!.chips.map((c, j) => {
             const list = c.includes.map((k) => k + 1);

@@ -72,13 +72,15 @@ test('reading one problem reveals its subtasks; bulk read is cheaper per problem
   assert.equal(v!.read, true);
   assert.deepEqual(v!.subtasks.map((x) => x.points), pr.subtasks.map((x) => x.points));
   assert.deepEqual(v!.subtasks.map((x) => x.covers), pr.subtasks.map((x) => x.covers));
-  assert.equal(typeof v!.difficultyEst, 'number');
+  assert.equal(v!.difficultyEst, null);
   assert.ok(v!.belief.length >= 1 && v!.belief.every((b) => b.conf > 0 && b.conf <= 1));
   assert.equal(problemView(s, 0)!.read, false);
   assert.equal(canAct(s.run, { type: 'read', problem: 1 }), false);
   const p = perceivedAttempt(s, 1, [pr.subtasks.length - 1]);
   assert.equal(p!.kind, 'attempt');
   assert.equal(p!.gain, 100);
+  assert.equal(p!.minutes, null);
+  assert.equal(p!.p, null);
   // Bulk read reads the rest.
   assert.ok(act(s, { type: 'read' }, rng));
   assert.ok(s.run!.progress.every((x) => x.read));
@@ -92,7 +94,9 @@ test('the gut feeling uses believed topics, not the true ones', () => {
   p.skills.geometry = 0;
   const s = startContest(CONTESTS.nhspc, p, rng);
   act(s, { type: 'read', problem: 2 }, rng);
+  act(s, { type: 'think', problem: 2, subtasks: [1], budget: 5 }, rng);
   const before = perceivedAttempt(s, 2, [0]);
+  assert.equal(typeof before!.p, 'number');
   s.run!.problems[2].topics = [{ id: 'geometry', w: 1 }]; // the truth changes; the belief doesn't
   assert.deepEqual(perceivedAttempt(s, 2, [0]), before);
   assert.notEqual(attemptInfo(s.run!, 2, [0])!.p, undefined);

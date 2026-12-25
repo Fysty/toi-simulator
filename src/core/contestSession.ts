@@ -5,15 +5,18 @@
 // The player drives it through act(); NPCs drive the very same engine with
 // autoAction(), a greedy policy that reads every problem and then picks the
 // subtask whose solution has the best P(solve) × points / minutes, on true
-// values. The player's auto play (自動打完, headless play) uses the same policy
-// through playerAutoAction(), on believed topics and estimated difficulty only.
+// values. The player's auto play (自動打完, headless play) cycles through
+// the paper and uses the same thinking and writing actions as a human.
 //
 // Information: a problem shows only its label and title until it is read.
-// Reading reveals its subtasks (points and which subtasks each one covers), a
-// difficulty estimate and a first, noisy guess at its topics (progress.belief,
-// [{id, conf}]). The true topics stay hidden until the contest ends; work on
-// the problem sharpens the guess. The UI reads problems only through
-// problemView() / perceivedAttempt(), which never expose true values.
+// Reading reveals subtasks, coverage and a first guess at its topics.
+// Thinking reveals difficulty. Coding estimates require a solution. The true topics stay
+// hidden until the contest ends. Work sharpens the guess.
+// The UI reads problems only through problemView() / perceivedAttempt(), which never expose true values.
+//
+// Manual play: think until a discovery or the chosen limit. Only write a
+// known solution. Testing, repairing and submitting all use the same draft.
+// APCS and NPCs can bundle a fresh idea and submission into an attempt.
 //
 // Subtask sets: an attempt names a set S of unsolved subtasks and writes one
 // solution for it; on AC every subtask in S ∪ covers(S) is solved. A failed
@@ -32,17 +35,19 @@
 //
 // The contest engine's public entry point. The code lives in src/core/contest/:
 //   rules.ts     tuning constants and per-problem progress helpers
+//   ideas.ts     persistent thinking progress and implementation costs
 //   run.ts       one contest day: clock, submissions, actions, judging
 //   stress.ts   draft testing, reusable tools and counterexamples
 //   sets.ts      subtask sets and coverage: chance, minutes, gain
 //   beliefs.ts   the player's guess at a problem's hidden topics
-//   policy.ts    the greedy AI (NPCs, auto-play, headless)
+//   policy.ts    NPCs, auto-play and headless play
 //   session.ts   whole contests: days, staged rounds, day breaks, finalizing
 //   view.ts      what the player may see (never true values for unread problems)
 //   review.ts    賽後檢討
 //   migrate.ts   old contest shapes → current (used once on load by ../save.ts)
 // This file re-exports the same names it always had, so importers don't change.
 export {
+  REST_MINUTES,
   SUBMIT_GAP,
   FINAL_WINDOW,
   INSIGHT_FAIL,
@@ -54,6 +59,7 @@ export {
   freshEyes,
   retryBonus,
 } from './contest/rules.ts';
+export { BLIND_SPOT_MINUTES, THINK_BUDGETS, canCode } from './contest/ideas.ts';
 export { newRun, canAct, actRun, runSummary } from './contest/run.ts';
 export { stressOptions, stressChoices, untestableTargets } from './contest/stress.ts';
 export { coverClosure, attemptInfo } from './contest/sets.ts';
@@ -70,6 +76,6 @@ export {
   finalizeContest,
   runContest,
 } from './contest/session.ts';
-export { estimatedDifficulty, perceivedView, perceivedAttempt, perceivedInfo, problemView } from './contest/view.ts';
+export { type PerceivedAttempt, estimatedDifficulty, perceivedView, perceivedAttempt, perceivedInfo, problemView } from './contest/view.ts';
 export { contestReview } from './contest/review.ts';
 export { cutoffGap } from './contest/ranking.ts';

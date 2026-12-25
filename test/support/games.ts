@@ -136,7 +136,7 @@ const reload = (s: GameState) => migrateSave(JSON.stringify(s));
 
 /**
  * A seeded game with interactive contests. scripted: how many scripted actions
- * start each contest day (the greedy policy plays the rest).
+ * start each contest day (auto-play handles the rest).
  * opts.oldSave: { shape: 'v1'|'v2', at } — at the first scripted action with
  *   index ≥ at in a day run with something to convert (see `worked`), save, rewrite the pending contest into that old shape, load
  *   and play on.
@@ -172,7 +172,7 @@ export function play(state: GameState, persona: string, scripted = 14, opts: Pla
         nextContestDay(s);
       } else {
         // The first few actions of each day follow the script, the rest the
-        // greedy policy (so the player stays competitive and reaches the camps).
+        // same auto-play as the contest button.
         const ck = `${pc.contestId}@${pc.startWeek ?? pc.week}`;
         if (ck !== contestKey) [contestKey, memo] = [ck, {}];
         const dk = `${pc.contestId}@${pc.week}:${pc.day}`;

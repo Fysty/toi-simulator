@@ -10,7 +10,7 @@ import { advanceWeek } from '../../src/core/game.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { TOPICS } from '../../src/data/topics.ts';
 import { SAVE, $, $$, browser, button, click, enabled, has, key, load, pointer, saved, sleep, store, text } from './harness.ts';
-import { checkTable, checkUnread, gameAt, isLive, playDay, tickOne, weekOf } from './play.ts';
+import { checkTable, checkUnread, gameAt, isLive, leaveTimeOver, playDay, tickOne, weekOf } from './play.ts';
 
 const toContest = (weeks: number) => {
   for (let w = 0; w < weeks && !has('enter'); w++) {
@@ -167,7 +167,12 @@ test('a contest from the keyboard', () => {
   key(String(j + 1));
   assert.equal(button(`contest:toggle:0:${j}`)!.dataset.state, 'picked');
   key('w');
+  assert.equal(events(), idle, 'choosing how long to think costs no time');
+  assert.match(text('dialog[open]'), /稍微想想.*認真思考.*深入思考.*All in/s);
+  key('1');
   assert.ok(events() > idle);
+  assert.equal(run().events.at(-1)?.kind, 'think');
+  key('Escape');
 
   key('R', { shiftKey: true });
   assert.equal($$('.unread').length, 0);
@@ -201,12 +206,241 @@ test('a contest from the keyboard', () => {
   assert.equal(saved().pendingContest, null, 'Enter continues past the results');
 });
 
+test('simplification shows only the current estimate until the player pays for it', () => {
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  key('a');
+  key('4');
+  key('w');
+  key('2');
+  assert.match(text('dialog'), /實作約 39 分鐘.*簡化解法.*有機會減少實作時間/s);
+  assert.equal(enabled('contest:think:').length, 4);
+  assert.doesNotMatch(text('dialog'), /35 分鐘|35′/);
+  assert.doesNotMatch(button('contest:think:0:5')!.textContent, /→|%|′/);
+  key('1');
+  assert.match(text('dialog'), /解法簡化好了.*這次想了 4 分鐘.*實作約 35 分鐘/s);
+  assert.equal(enabled('contest:think').length, 0);
+  key('Escape');
+});
+
+test('a partial solution can be simplified without dropping the original goal', () => {
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  key('c');
+  key('5');
+  key('w');
+  key('2');
+  assert.match(text('dialog'), /實作約 10 分鐘.*簡化部分分解法.*子題 5 · \+100 分/s);
+  const original = run();
+  click('contest:aim:2:true');
+  assert.match(text('dialog'), /有機會減少實作時間/);
+  assert.equal(enabled('contest:think:').length, 4);
+  key('s');
+  assert.match(text('dialog'), /子題 5 · \+100 分 · 大概會很難寫/);
+  key('s');
+  assert.deepEqual(run(), original);
+  key('2');
+  assert.match(text('dialog'), /解法簡化好了.*滿分解也有了新線索.*實作約 9 分鐘.*子題 5 · \+100 分/s);
+  assert.ok(!has('contest:aim:2:true'));
+  const after = run();
+  assert.equal(after.t - original.t, 4);
+  assert.equal(after.thinkingStreak?.minutes, 5);
+  assert.equal(after.thinkingStreak?.simplifying, 4);
+  assert.equal(after.events.at(-1)!.inspiration, 'progress');
+  assert.ok(after.progress[2].thinking!.ideas[4]!.remaining < original.progress[2].thinking!.ideas[4]!.remaining);
+  assert.equal(after.progress[2].score, 0);
+  key('2');
+  assert.match(text('dialog'), /好像會了.*這次想了 7 分鐘.*實作約 63 分鐘.*簡化解法/s);
+  key('1');
+  assert.match(text('dialog'), /還在想有沒有更簡單的寫法.*實作約 63 分鐘.*快想通了/s);
+  key('3');
+  assert.match(text('dialog'), /解法簡化好了.*實作約 44 分鐘/s);
+  key('w');
+  assert.deepEqual(run().progress[2].draft?.set, [4]);
+});
+
+test('an unfinished simplification survives a switch and reload, and the partial solution stays writable', () => {
+  const game = startCamp('toi1', 19, 64);
+  game.pendingContest!.run!.me.impl = 0;
+  load(game);
+  click('contest:read');
+  key('c');
+  key('5');
+  key('w');
+  key('2');
+  key('s');
+  key('1');
+  assert.match(text('dialog'), /本題共想了 14 分鐘.*實作約 14 分鐘.*簡化解法 · 有點方向/s);
+  const partial = run().progress[2].thinking!.ideas[0]!;
+  assert.equal(partial.simplification?.minutes, 5);
+  key('s');
+  key('1');
+  assert.deepEqual(run().progress[2].thinking!.ideas[0], partial);
+  key('Escape');
+  load();
+  key('c');
+  key('5');
+  key('w');
+  key('s');
+  assert.match(text('dialog'), /簡化解法 · 有點方向/);
+  key('1');
+  assert.match(text('dialog'), /本題共想了 24 分鐘.*實作約 14 分鐘.*簡化解法 · 快想通了/s);
+  key('w');
+  assert.deepEqual(run().progress[2].draft?.set, [0]);
+  assert.equal(run().lastSubmit, null);
+});
+
+test('a simplification that saves no time still leaves the original solution ready', () => {
+  load(startCamp('toi1', 0, 64));
+  click('contest:read');
+  key('a');
+  key('5');
+  key('w');
+  key('2');
+  assert.match(text('dialog'), /實作約 49 分鐘/);
+  key('4');
+  assert.match(text('dialog'), /沒想到更簡單的寫法.*實作約 49 分鐘/s);
+  assert.equal(enabled('contest:think:').length, 0);
+  key('w');
+  assert.deepEqual(run().progress[0].draft?.set, [4]);
+});
+
+test('an unfinished solution gives only a coding impression in both languages', () => {
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  key('b');
+  key('4');
+  key('w');
+  key('1');
+  assert.match(text('dialog'), /大概會很難寫/);
+  assert.doesNotMatch(text('dialog'), /實作約/);
+  key('Escape');
+  const line = 'tr[data-problem="1"] .planLine';
+  assert.match(text(line), /大概會很難寫/);
+  assert.doesNotMatch(text(line), /實作約/);
+  key('Enter');
+  assert.match(text('[data-solo="3"]'), /大概會很難寫/);
+  assert.doesNotMatch(text('.subtasks'), /~\d+′/);
+  click('lang');
+  key('w');
+  assert.match(text('dialog'), /Probably hard to code/);
+  assert.doesNotMatch(text('dialog'), /min to code/);
+  key('2');
+  assert.match(text('dialog'), /~51 min to code.*May reduce coding time/s);
+  key('Escape');
+  click('lang');
+});
+
+test('a partial idea can be banked, reloaded and improved into the original goal', () => {
+  const game = startCamp('toi1', 19, 64);
+  load(game);
+  click('contest:read');
+  key('c');
+  key('5');
+  key('w');
+  key('2');
+  assert.match(text('dialog'), /部分分解法.*這次想了 9 分鐘/s);
+  assert.match(text('dialog'), /子題 1 · \+7 分.*子題 5 · \+100 分/s);
+  assert.match(text('dialog'), /子題 1 · \+7 分 · 實作約 10 分鐘/);
+  assert.match(text('dialog'), /子題 5 · \+100 分 · 大概會很難寫/);
+  assert.doesNotMatch(text('dialog'), /實作約 63 分鐘/);
+  const savedIdea = run();
+  key('Escape');
+  key('b');
+  assert.match(text('tr[data-problem="2"]'), /有解法/);
+  load();
+  assert.deepEqual(run(), savedIdea);
+  key('c');
+  key('5');
+  key('w');
+  assert.match(text('dialog'), /部分分解法/);
+  key('3');
+  assert.match(text('dialog'), /好像會了.*這次想了 10 分鐘.*本題共想了 19 分鐘/s);
+  assert.match(text('dialog'), /實作約 63 分鐘/);
+  key('1');
+  assert.match(text('dialog'), /解法簡化好了.*實作約 38 分鐘/s);
+  assert.equal(enabled('contest:think').length, 0);
+  key('w');
+  assert.deepEqual(run().progress[2].draft?.set, [4]);
+  assert.equal(run().lastSubmit, null);
+});
+
+test('thinking reveals estimates, a blind spot survives changing tabs and rest clears it', () => {
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  assert.doesNotMatch(text(), /提早停下|盲點/);
+  key('d');
+  key('6');
+  assert.match(text('tr[data-problem="3"] .planLine'), /還沒想過・\+100 分/);
+  click('lang');
+  key('w');
+  assert.match(text('dialog'), /Not explored/);
+  assert.doesNotMatch(text(), /stop early|tunnel vision/i);
+  key('Escape');
+  click('lang');
+  key('Enter');
+  assert.match(text('.page'), /估計難度.*還沒想過/s);
+  assert.doesNotMatch(text('.page'), /實作約|~\d+′|≈\d/);
+  key('w');
+  assert.match(text('dialog'), /還沒想過/);
+  assert.doesNotMatch(text('dialog'), /實作約|提早停下|盲點/);
+  key('4');
+  assert.match(text('dialog'), /這次想了 13 分鐘.*實作約/s);
+  assert.match(text('dialog'), /子題 6 · \+100 分 · 對實作會多複雜還沒有概念/);
+  assert.doesNotMatch(text('dialog'), /提早停下|盲點/);
+  key('4');
+  assert.match(text('dialog'), /本題共想了 45 分鐘.*陷入盲點/s);
+  assert.deepEqual(enabled('contest:think:'), []);
+  assert.ok(enabled('contest:write:3').length);
+  const blocked = run();
+  key('1');
+  key('Escape');
+  key('a');
+  key('d');
+  key('w');
+  assert.match(text('dialog'), /陷入盲點/);
+  assert.deepEqual(run(), blocked);
+  key('s');
+  assert.equal(enabled('contest:think:').length, 4);
+  assert.deepEqual(run(), blocked);
+  key('s');
+  assert.deepEqual(enabled('contest:think:'), []);
+  click('contest:rest');
+  assert.ok(!$('dialog'));
+  key('w');
+  assert.equal(enabled('contest:think:').length, 4);
+  assert.match(text('dialog'), /本題共想了 45 分鐘/);
+  assert.deepEqual(run().progress[3].thinking, blocked.progress[3].thinking);
+  key('Escape');
+});
+
+test('all in closes the dialog at time over and does not silently submit anything', () => {
+  const game = startCamp('toi1', 19, 64);
+  game.pendingContest!.run!.duration = 15;
+  load(game);
+  click('contest:read');
+  key('d');
+  key('6');
+  key('w');
+  key('4');
+  assert.ok(!$('dialog'));
+  assert.match(text('.verdict'), /TIME OVER/);
+  assert.equal(saved().pendingContest!.days[0].run.score, 0);
+  leaveTimeOver();
+});
+
 test('writing keeps one draft across reloads and choosing how to test costs no time', () => {
   openContest(gameAt(weekOf('regional'), { skill: 100 }));
   key('a');
   key('w');
   assert.ok(!has('contest:test:0'));
   key('1');
+  key('w');
+  const start = run().t;
+  key('2');
+  assert.match(text('dialog'), /好像會了，要直接開始寫嗎/);
+  assert.ok(run().t > start && run().t < start + 15);
+  assert.equal(run().progress[0].draft, undefined);
   key('w');
   const written = run();
   assert.ok(written.progress[0].draft);
@@ -276,6 +510,11 @@ test('the scheduled TOI prelim shows bank limits and checks both selected soluti
   assert.ok(text().includes(p.subtasks[0].rule!.zh));
   key('1');
   key('2');
+  key('w');
+  key('2');
+  assert.match(text('dialog'), /有部分分解法/);
+  key('2');
+  assert.match(text('dialog'), /好像會了/);
   key('w');
   const draft = run().progress[0].draft;
   assert.deepEqual(draft?.set, [0, 1]);
@@ -415,7 +654,7 @@ test('pointing at a subtask shows what a click would change; touching does not',
   const game = store.getItem('toi-sim-save');
   await point(chip);
   assert.ok(chip.classList.contains('pointed'));
-  assert.match(text('[data-preview]'), /→ 約 \d+ 分鐘/);
+  assert.match(text('[data-preview]'), /→ 還沒想過・\+\d+ 分/);
   const preview = text('[data-preview]').replace(/^\s*→\s*/, '');
   assert.equal(store.getItem('toi-sim-save'), game);
   click(chip.dataset.action!);
@@ -427,12 +666,20 @@ test('pointing at a subtask shows what a click would change; touching does not',
 test('a written solution helps with the next subtask; points that came along do not', () => {
   openContest(gameAt(weekOf('toi1'), { skill: 55, qualified: ['toi1@0'] })); // more subtasks per problem
   key('R', { shiftKey: true });
+  const harder = run().problems.findIndex(p => p.difficulty >= 75 && p.subtasks.at(-1)?.dependencies?.length);
+  click(`contest:toggle:${harder}:${run().problems[harder].subtasks.length - 1}`);
+  click(`contest:plan:${harder}`);
+  click(`contest:think:${harder}:5`);
+  key('Escape');
   const game = saved();
   const { problems, progress } = game.pendingContest!.run!;
   // Below the player's skill, an authored solution is already at its
   // base writing time. Use a hard target so the time saving is visible.
-  const i = problems.findIndex(p => p.difficulty >= 75 && p.subtasks.at(-1)?.dependencies?.length);
+  const i = harder;
   const j = problems[i].subtasks.length - 1;
+  // Only a discovered solution has a numeric coding estimate to compare.
+  progress[i].thinking!.ideas[j]!.remaining = 0;
+  load(game);
   const sources = problems[i].subtasks[j].dependencies!;
   const from = sources[0].from;
   const row = () => $(`tr[data-problem="${i}"] [data-reuse="${j}"]`)?.textContent;
@@ -484,25 +731,23 @@ const VERDICT = /\b(AC|WA|TLE|MLE)\b/;
 /** Everything on the page that a result would change. */
 const known = () => [text('.side'), $$('.boxes i').map((x) => x.className).join(), text('.log'), text('.problems') || text('.page')].join('|');
 /** In a contest with animations on, write a program. Returns which problem, and what the page showed before. */
-function write() {
+function write(seed = 99) {
   store.setItem('toi-sim-anim', 'off'); // no waiting on the way in
-  openContest(gameAt(weekOf('regional'), { skill: 95 }));
+  openContest(gameAt(weekOf('regional'), { seed, skill: 95 }));
   click('anim');
   click('contest:read');
-  for (;;) {
-    const before = events();
-    const chip = enabled('contest:toggle:').at(0)!;
-    click(chip);
-    const picked = known();
-    click(`contest:attempt:${chip.split(':')[2]}`);
-    const added = saved().pendingContest!.run!.events.slice(before);
-    if (added.some((e) => e.kind === 'draft')) return { picked, problem: Number(chip.split(':')[2]) };
-    key('x'); // no idea came: once more
-  }
+  const chip = enabled('contest:toggle:')[0];
+  const problem = Number(chip.split(':')[2]);
+  click(chip);
+  click(`contest:plan:${problem}`);
+  click(`contest:think:${problem}:15`);
+  const picked = known();
+  click(`contest:write:${problem}`);
+  return { picked, problem };
 }
 /** ... and submit it. */
-function submit() {
-  const { problem } = write();
+function submit(seed = 99) {
+  const { problem } = write(seed);
   key('x');
   const picked = known();
   click(`contest:attempt:${problem}`);
@@ -514,10 +759,39 @@ test('writing: the draft only shows when it is written', async () => {
   assert.match(text('.verdict'), /寫程式中/);
   assert.equal($('[data-screen]')!.dataset.screen, 'write');
   assert.ok($('.hall.pinned'));
-  assert.equal(known(), picked);
+  assert.equal(button(`contest:plan:${problem}`)!.textContent, '實作中...');
+  assert.equal(known(), picked.replace('查看解法', '實作中...'));
   await sleep(1700);
   assert.match(text('.verdict'), /已寫完，尚未提交/);
   assert.match(button(`contest:attempt:${problem}`)!.textContent, /直接提交/);
+});
+
+test('writing a partial solution marks only the active problem, even with keyboard focus elsewhere', () => {
+  store.setItem('toi-sim-anim', 'on');
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  key('a');
+  key('4');
+  key('w');
+  key('2');
+  key('Escape');
+  click('contest:toggle:2:4');
+  click('contest:plan:2');
+  click('contest:think:2:15');
+  assert.match(text('dialog'), /部分分解法/);
+  click('contest:write:2');
+  assert.match(button('contest:plan:0')!.textContent, /查看解法/);
+  assert.equal(button('contest:plan:2')!.textContent, '實作中...');
+  key('x');
+  assert.match(button('contest:attempt:2')!.textContent, /直接提交/);
+  click('lang');
+  click('contest:open:0');
+  key('w');
+  key('w');
+  assert.equal(button('contest:plan:0')!.textContent, 'Coding...');
+  key('x');
+  assert.match(button('contest:attempt:0')!.textContent, /Submit now/);
+  click('lang');
 });
 
 test('testing first: the dialog closes, the cases run, and only a clean program is judged', async () => {
@@ -607,7 +881,7 @@ test('with animations off the result is there right away, with the reaction', ()
 test('points: the solved boxes fill, and the score runs up to the right number', async () => {
   let run = saved().pendingContest?.run;
   for (let i = 0; i < 20 && !$('.gain'); i++) {
-    submit();
+    submit(99 + i);
     key('x');
     run = saved().pendingContest!.run!;
   }

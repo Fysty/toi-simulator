@@ -17,8 +17,8 @@ export const APCS_IMPL: ProblemSetDef & { duration: number } = { problemsPerDay:
 /**
  * The player's APCS 實作 exam as a session-like object (plain JSON): one day,
  * a belief-tracking run and pre-rolled estimate noise, so the player's auto
- * play (playerAutoAction) judges it only by what the player can see, as in
- * every other player contest.
+ * play judges it on noisy first impressions. This unattended exam keeps
+ * its original policy because it has no manual thinking controls.
  */
 export function startApcs(player: Player, rng: Rng) {
   const me = playerEntity(player);
@@ -26,7 +26,7 @@ export function startApcs(player: Player, rng: Rng) {
   me.form = normal(rng, 0, 4);
   const problems = generateProblems(APCS_IMPL, rng);
   const noise = [problems.map(() => normal(rng, 0, 1))];
-  return { day: 0, noise, run: newRun(me, problems, APCS_IMPL.duration, 0, { track: true }) } satisfies SeenSession;
+  return { apcs: true, day: 0, noise, run: newRun(me, problems, APCS_IMPL.duration, 0, { track: true }) } satisfies SeenSession;
 }
 
 export function runApcs(player: Player, rng: Rng): Apcs {

@@ -28,6 +28,11 @@ function play(s: Example, type: ActionType, subtasks?: number[], scope?: string)
   return s.run.events.at(-1);
 }
 
+function findSolution(s: Example) {
+  assert.ok(actRun(s.run, { type: 'think', problem: 0, subtasks: [1], budget: 15 }, s.rng));
+  assert.ok(canAct(s.run, { type: 'write', problem: 0, subtasks: [1] }));
+}
+
 const draft = (s: Example) => problemView(s, 0)!.draft;
 const sampleOf = (s: Example) => (draft(s)!.report as TestReport).sample!;
 
@@ -39,6 +44,7 @@ test('the contest offers two timed choices without exposing the task or the test
     pr.limits = { zh: 'N ≤ 500', en: 'N ≤ 500' };
     pr.subtasks[0].rule = { zh: 'N ≤ 10', en: 'N ≤ 10' };
     assert.deepEqual(stressChoices(s.run, 0), []);
+    findSolution(s);
     play(s, 'write', [1]);
     const before = structuredClone(s);
     const choices = stressChoices(s.run, 0);
@@ -58,6 +64,7 @@ test('the contest offers two timed choices without exposing the task or the test
 
 test('a spot check can miss a WA and does not buy tools for a later full run', () => {
   const s = example('tree', 33, true);
+  findSolution(s);
   play(s, 'write', [1]);
   const [quick, thorough] = stressChoices(s.run, 0);
   const [narrow, wide] = stressOptions(s.run, 0);
@@ -240,6 +247,7 @@ test('passing small tests cannot fix overflow or time limits', () => {
 
 test('writing reserves one version and direct submission never charges for it twice', () => {
   const s = example('checker', 2);
+  findSolution(s);
   const direct = structuredClone(s);
   assert.equal(play(direct, 'attempt', [1])!.kind, 'ac');
   assert.equal(play(s, 'write', [1])!.kind, 'draft');
@@ -258,6 +266,7 @@ test('test and submit stops on a discrepancy and submits exactly once on a clean
   for (const seed of [1, 2]) {
     const s = example('checker', seed);
     assert.equal(canAct(s.run, { ...testAndSend, subtasks: [1] }), false);
+    findSolution(s);
     play(s, 'write', [1]);
     assert.ok(actRun(s.run, testAndSend, s.rng));
     if (seed === 1) {
@@ -275,6 +284,7 @@ test('test and submit stops on a discrepancy and submits exactly once on a clean
 
 test('only a reproduced failure improves WA debugging, including the actual resubmission roll', () => {
   const s = example('tree', 33, true);
+  findSolution(s);
   play(s, 'write', [1]);
   assert.ok(actRun(s.run, { type: 'test', problem: 0, scope: 'chain', submitIfClean: true }, s.rng));
   const failedAt = s.run.lastSubmit;
@@ -301,6 +311,7 @@ test('only a reproduced failure improves WA debugging, including the actual resu
 
 test('a version completed exactly at the deadline can still be submitted directly', () => {
   const s = example('checker', 2);
+  findSolution(s);
   s.run.duration = s.run.t + attemptInfo(s.run, 0, [1])!.minutes;
   play(s, 'write', [1]);
   assert.equal(s.run.over, false);

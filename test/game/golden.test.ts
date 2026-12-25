@@ -22,7 +22,7 @@ const CASES: Case[] = [
   ...['grinder', 'balanced', 'casual', 'gradesFirst', 'reckless'].map((p, i): Case => ['headless', p, ['ordinary', 'early_coder', 'gifted_math', 'cram_kid', 'science_class'][i], 4100 + i]),
   ['headless', 'grinder', 'science_class', 4200],
   // Interactive: the 4th value is how many scripted actions start each contest
-  // day (the greedy policy plays the rest). 4326 reaches 二階, APIO and the
+  // day (auto-play handles the rest). 4361 reaches 二階, APIO and the
   // 決選, then the IOI with zero scripted actions, including reloads.
   ['interactive', 'grinder', 'early_coder', 4300, 14],
   ['interactive', 'balanced', 'science_class', 4301, 6],
@@ -59,6 +59,9 @@ const keyOf = ([mode, persona, bg, seed, scripted, opts]: Case) =>
 // Raw skills, difficulties and times can differ in the last bits across
 // architectures. Match the paper replay's precision only when hashing.
 const engineValue = (_: string, v: unknown) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(10)) : v;
+// The fractional exponent in advanceIdea can leave the last bit of remaining
+// different across V8 versions. Keep all other action and progress data exact.
+const traceValue = (key: string, v: unknown) => key === 'remaining' ? engineValue(key, v) : v;
 
 for (const c of CASES) {
   const [mode, persona, bg, seed, scripted, opts] = c;
@@ -70,7 +73,7 @@ for (const c of CASES) {
     // evidence), so small changes in the contest rules show up even when they
     // don't change a final score.
     const trace = createHash('sha256');
-    const traced: PlayOptions = { ...opts, trace: (a, evs, _, run) => void trace.update(JSON.stringify([a, evs, run.t, run.me.stress, run.progress])) };
+    const traced: PlayOptions = { ...opts, trace: (a, evs, _, run) => void trace.update(JSON.stringify([a, evs, run.t, run.me.stress, run.progress], traceValue)) };
     const s = mode === 'headless'
       ? headless(persona, bg as BackgroundId, seed)
       : mode === 'save'

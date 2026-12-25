@@ -1,4 +1,5 @@
 // A contest day being played, laid out like a judge.
+import { ThinkDialog } from './ThinkDialog.tsx';
 import { StressDialog } from './StressDialog.tsx';
 import { currentScore, FINAL_WINDOW, problemView, readMinutes, roundGap } from '../../../core/contestSession.ts';
 import { fmtClock, formatEvent } from '../../../core/history.ts';
@@ -21,9 +22,9 @@ import { ui } from '../../store.ts';
 import s from './Live.module.css';
 import { Overview, ProblemPage } from './Problem.tsx';
 
-const VERDICTS = new Set<RunEvent['kind']>(['ac', 'wa', 'tle', 'hack', 'draft', 'repair', 'test', 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
+const VERDICTS = new Set<RunEvent['kind']>(['think', 'ac', 'wa', 'tle', 'hack', 'draft', 'repair', 'test', 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
 /** Nothing was submitted, and there is work left. */
-const UNSENT = new Set<RunEvent['kind']>(['draft', 'repair', 'test']);
+const UNSENT = new Set<RunEvent['kind']>(['think', 'draft', 'repair', 'test']);
 const lastVerdict = (run: Run) => run.events.findLast((e) => VERDICTS.has(e.kind));
 
 /** The contest hall: the character works, waits for the judge and takes the verdict. */
@@ -59,6 +60,7 @@ export function Live({ game, session, ended }: { game: GameState; session: LiveS
   const open = openProblem(ui.contest, session);
   return (
     <div class={cx(s.judge, left <= FINAL_WINDOW && s.finalMinutes, ui.bell && s.bell)}>
+      {ui.contest.thinking && <ThinkDialog session={session} thinking={ui.contest.thinking} />}
       {ui.contest.testing !== null && <StressDialog session={session} problem={ui.contest.testing} />}
       <Header game={game} session={session} />
       <TimeBar run={run} />
@@ -139,7 +141,7 @@ function Side({ session }: { session: LiveSession }) {
       </div>
       <div class={cx(s.acts, s.leave)}>
         <Button command={{ type: 'contest', act: 'end' }}>{endLabel}</Button>
-        <Button command={{ type: 'contest', act: 'auto' }}>{L('自動打完這場', 'Auto-play this contest')}</Button>
+        <Button command={{ type: 'contest', act: 'auto' }} title={L('輪流想各題，每次最多 15 分鐘，有解就寫，不對拍、不唬爛。', 'Rotate through problems, think up to 15 minutes at a time, then code. No testing or hacking.')}>{L('自動打完這場', 'Auto-play this contest')}</Button>
       </div>
     </aside>
   );
@@ -228,8 +230,8 @@ function Rules() {
       <summary>{L('怎麼玩', 'How it works')}</summary>
       <p>
         {L(
-          '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；「有機會」這類感覺只是直覺。寫完可直接提交或先對拍，遇到 WA 也能對拍。找到反例會讓除錯更快、更容易。TLE 要靠壓常。讀過的題目可以唬爛拿一點部分分，但唬爛之後這題就不能再認真寫了。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
-          'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling (likely, maybe…) is just your gut. Submit directly or test first. You can also test after a WA. Finding a failing case makes debugging faster and more likely to succeed. TLE needs optimizing. You can hack a problem for a few partial points, but after a hack you can no longer really work on it. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
+          '讀題後勾選子題，最後一個是滿分解，淺色標示一起通過的子題。選擇最多想多久，換題會保留進度。圓點越多越接近想通，看到 💡 就能開始寫，也能繼續想更簡單的寫法。想過才會顯示估計難度，想出解法後才知道大概要寫多久。記得留時間寫程式，寫完可直接提交或先對拍。WA 也能對拍，找到反例更容易除錯。TLE 要靠壓常。讀過的題目可以唬爛搶部分分，之後就不能再認真寫這題了。',
+          'Read a problem and pick subtasks. The last is the full solution. Lighter marks show what it covers. Set a time limit for thinking. Switching problems keeps your progress. More dots mean you are getting closer. A 💡 means you can start coding or look for a simpler way to write it. Thinking gives you a sense of the difficulty. Once you have a solution, you can estimate the coding time. Leave time to code, then submit or test. You can also test after WA. Finding a failing case helps debugging. Optimize after TLE. Hacking a read problem for partial credit ends all work on it.',
         )}
       </p>
     </details>
@@ -245,7 +247,7 @@ function KeyLine({ run, onPage }: { run: Run; onPage: boolean }) {
       <span>{range(run.problems[0].label, run.problems.at(-1)!.label)} {L('選題', 'pick a problem')}</span>
       <span>{onPage ? <><Kbd>Backspace</Kbd> {L('回總覽', 'overview')}</> : <><Kbd>↵</Kbd> {L('進入單題', 'open it')}</>}</span>
       <span>{range('1', '9')} {L('選子題', 'tick subtasks')}</span>
-      <span><Kbd>W</Kbd> {L('讀題、寫子題', 'read / write')}</span>
+      <span><Kbd>W</Kbd> {L('讀題、思考、實作', 'read / think / code')}</span>
       <span><Kbd>T</Kbd> {L('對拍', 'stress-test')}</span>
       <span><Kbd>?</Kbd> {L('全部快捷鍵', 'all shortcuts')}</span>
     </p>

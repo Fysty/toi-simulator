@@ -3,21 +3,24 @@
 import {
   autoPlayPendingContest, contestAction, finishPendingContest, nextContestDay,
 } from '../../core/game.ts';
-import { canAct, perceivedAttempt, problemView, stressChoices } from '../../core/contestSession.ts';
+import { canAct, canCode, coverClosure, perceivedAttempt, problemView, stressChoices } from '../../core/contestSession.ts';
 import type { Effort } from '../../core/contest/stressTypes.ts';
-import type { Action, GameState, LiveSession, ProblemView, Session, SubtaskView } from '../../core/types.ts';
+import type { Action, GameState, LiveSession, ProblemView, Session, SubtaskView, ThinkBudget } from '../../core/types.ts';
 
 /** A command on the contest screen. */
 export type ContestCommand =
-  | { type: 'contest'; act: 'attempt' | 'optimize' | 'test' | 'hack' | 'open'; problem: number }
+  | { type: 'contest'; act: 'plan' | 'write' | 'attempt' | 'optimize' | 'test' | 'hack' | 'open'; problem: number }
   | { type: 'contest'; act: 'verify'; problem: number; scope: Effort }
-  | { type: 'contest'; act: 'cancelTest' }
+  | { type: 'contest'; act: 'think'; problem: number; budget: ThinkBudget }
+  | { type: 'contest'; act: 'aim'; problem: number; simplify: boolean }
+  | { type: 'contest'; act: 'cancelTest' | 'cancelPlan' }
   | { type: 'contest'; act: 'toggle'; problem: number; subtask: number }
   /** Without a problem: read all that are left. */
   | { type: 'contest'; act: 'read'; problem?: number }
   | { type: 'contest'; act: 'rest' | 'end' | 'auto' | 'overview' | 'results' | 'nextDay' | 'finish' };
 
 export interface ContestUi {
+  thinking: { problem: number; simplify?: boolean; spent?: number; previousEstimate?: number } | null;
   /** Problem whose test choices are open. */
   testing: number | null;
   /** Ticked subtasks per contest day and problem. */
@@ -33,7 +36,7 @@ export interface ContestUi {
    */
   over: { session: Session; view: LiveSession } | null;
 }
-export const newContestUi = (): ContestUi => ({ testing: null, picked: new Map(), focus: null, page: null, over: null });
+export const newContestUi = (): ContestUi => ({ thinking: null, testing: null, picked: new Map(), focus: null, page: null, over: null });
 
 const dayKey = (s: Session) => `${s.contestId}|${s.startWeek ?? s.week}|${s.day}`;
 const isLive = (s: Session): s is LiveSession => !!s.run;
@@ -75,12 +78,26 @@ export function toggled(subtasks: SubtaskView[], picked: number[], j: number): n
 }
 
 // ---------- commands ----------
-// The same action drives the main button, its availability and the W shortcut.
-function attempt(cu: ContestUi, s: LiveSession, problem: number): Action {
+// Prefer the selected solution. A known subset or a simpler solution found
+// along the way can be implemented without losing work on the rest.
+export function thinkingPlan(cu: ContestUi, s: LiveSession, problem: number) {
+  const v = problemView(s, problem);
+  if (!v?.read || !isEditable(s, v)) return null;
+  const picked = pickedSubtasks(cu, s, problem, v);
+  const goal = perceivedAttempt(s, problem, picked);
+  if (!goal) return null;
+  const known = coverClosure(v, picked).filter(j => canCode(v.subtasks[j].idea));
+  const ready = canCode(goal.idea);
+  const candidate = ready ? goal : perceivedAttempt(s, problem, known);
+  const canSwitch = !ready && candidate?.idea === 'ready';
+  const target = canSwitch && cu.thinking?.simplify ? candidate : goal;
+  return { v, goal, candidate, ready, canSwitch, target };
+}
+
+function attempt(s: LiveSession, problem: number): Action {
   const v = problemView(s, problem);
   if (v?.draft?.counterexample && v.status === 'idle') return { type: 'repair', problem };
-  if (!v || v.status !== 'idle' || v.draft) return { type: 'attempt', problem };
-  return { type: 'write', problem, subtasks: pickedSubtasks(cu, s, problem, v) };
+  return { type: 'attempt', problem };
 }
 
 function verify(s: LiveSession, problem: number, scope: Effort): Action {
@@ -90,6 +107,17 @@ function verify(s: LiveSession, problem: number, scope: Effort): Action {
 /** Whether a command makes sense right now: for the buttons and the keyboard alike. */
 export function canRun(cu: ContestUi, session: Session | null, c: ContestCommand): boolean {
   if (!session) return false;
+  if (c.act === 'cancelPlan') return cu.thinking !== null;
+  if (c.act === 'think' || c.act === 'write' || c.act === 'aim') {
+    if (cu.thinking?.problem !== c.problem || !isLive(session)) return false;
+    const plan = thinkingPlan(cu, session, c.problem);
+    if (!plan) return false;
+    if (c.act === 'aim') return plan.canSwitch;
+    return canAct(session.run, c.act === 'think'
+      ? { type: 'think', problem: c.problem, subtasks: plan.target.set, budget: c.budget }
+      : { type: 'write', problem: c.problem, subtasks: plan.candidate?.set });
+  }
+  if (cu.thinking) return c.act === 'rest' && canAct(session.run, { type: 'rest' });
   if (c.act === 'cancelTest') return cu.testing !== null;
   if (c.act === 'verify') return cu.testing === c.problem && isLive(session) && canAct(session.run, verify(session, c.problem, c.scope));
   if (cu.testing !== null) return false;
@@ -110,8 +138,12 @@ export function canRun(cu: ContestUi, session: Session | null, c: ContestCommand
       const v = problemView(s, c.problem);
       return !!v && canPick(s, c.problem, v, c.subtask);
     }
-    case 'attempt':
-      return canAct(s.run, attempt(cu, s, c.problem));
+    case 'plan':
+      return !!thinkingPlan(cu, s, c.problem) && s.run.t < s.run.duration;
+    case 'attempt': {
+      const st = s.run.progress[c.problem];
+      return !!(st?.draft || st?.status === 'wa') && canAct(s.run, attempt(s, c.problem));
+    }
     case 'test':
       return stressChoices(s.run, c.problem).length > 0;
     case 'hack':
@@ -162,13 +194,41 @@ export function runContestCommand(cu: ContestUi, game: GameState, c: ContestComm
       if (v?.subtasks) cu.picked.set(`${dayKey(s!)}|${c.problem}`, toggled(v.subtasks, pickedSubtasks(cu, s!, c.problem, v), c.subtask));
       break;
     }
-    case 'attempt': {
+    case 'plan':
+      cu.thinking = { problem: c.problem };
+      break;
+    case 'rest':
+      cu.thinking = null;
+      act({ type: 'rest' });
+      break;
+    case 'cancelPlan':
+      cu.thinking = null;
+      break;
+    case 'aim':
+      cu.thinking = { problem: c.problem, simplify: c.simplify };
+      break;
+    case 'think': {
       if (!s) break;
-      const action = attempt(cu, s, c.problem);
-      cu.picked.delete(`${dayKey(s)}|${c.problem}`);
-      act(action);
+      const { target, canSwitch, v } = thinkingPlan(cu, s, c.problem)!;
+      const run = s.run;
+      act({ type: 'think', problem: c.problem, subtasks: target.set, budget: c.budget });
+      const last = run.events.at(-1);
+      cu.thinking = cu.over ? null : {
+        problem: c.problem, spent: last?.minutes, previousEstimate: v.difficultyEst ?? undefined,
+        simplify: canSwitch && last?.simplifying && !canCode(last.idea),
+      };
       break;
     }
+    case 'write': {
+      if (!s) break;
+      const { candidate } = thinkingPlan(cu, s, c.problem)!;
+      cu.thinking = null;
+      if (candidate) act({ type: 'write', problem: c.problem, subtasks: candidate.set });
+      break;
+    }
+    case 'attempt':
+      if (s) act(attempt(s, c.problem));
+      break;
     case 'test':
       cu.testing = c.problem;
       break;
@@ -234,5 +294,6 @@ export function contestKey(cu: ContestUi, session: Session, key: string, shift =
   if (!v?.read) return k === 'w' ? { type: 'contest', act: 'read', problem: i } : null;
   const kind = perceivedAttempt(s, i, v.status === 'idle' ? pickedSubtasks(cu, s, i, v) : undefined)?.kind;
   if (kind === 'optimize') return { type: 'contest', act: 'optimize', problem: i };
+  if (k === 'w' && v.status === 'idle' && !v.draft) return { type: 'contest', act: 'plan', problem: i };
   return k === 'w' || kind === 'debug' ? { type: 'contest', act: 'attempt', problem: i } : null;
 }

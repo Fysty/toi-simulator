@@ -49,7 +49,9 @@ export function tickOne() {
   const row = button(chip)!.closest('tr')!;
   assert.match(row.textContent, /先選要寫的子題|Pick subtasks/);
   click(chip);
-  assert.match($(`tr[data-problem="${chip.split(':')[2]}"] .planLine`)!.textContent, /^(約 \d+ 分鐘・.+・\+\d+ 分|~\d+ min · .+ · \+\d+ pts)/);
+  const plan = $(`tr[data-problem="${chip.split(':')[2]}"] .planLine`)!.textContent;
+  assert.match(plan, /^(還沒想過|實作約 \d+ 分鐘|肯定很好寫|大概不難寫|大概會很難寫|對實作會多複雜還沒有概念|Not explored|Code ~\d+ min|Definitely easy|Probably |No sense yet)/);
+  assert.match(plan, /・\+\d+ 分| · \+\d+ pts/);
   return true;
 }
 
@@ -74,7 +76,8 @@ export function playDay() {
     assert.ok(steps < 500, 'the day does not end');
     if (has('contest:results')) return leaveTimeOver();
     checkUnread();
-    const next = () => ['contest:read', 'contest:optimize', 'contest:attempt'].flatMap((id) => enabled(id))[0];
+    const next = () => ['contest:read', 'contest:optimize', 'contest:attempt', 'contest:plan', 'contest:write', 'contest:think:'].flatMap((id) => enabled(id))[0];
+    if (!next() && has('contest:cancelPlan')) { click('contest:rest'); continue; }
     if (!next()) tickOne();
     click(next() ?? enabled('contest:hack')[0] ?? LIVE);
   }

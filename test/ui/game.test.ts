@@ -1,7 +1,7 @@
 // A whole game on the page, contests by hand and auto-played in turn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { $, $$, browser, button, click, enabled, has, load, saved, text } from './harness.ts';
+import { $, $$, browser, click, enabled, has, load, saved, text } from './harness.ts';
 import { checkTable, checkUnread, gameAt, isLive, leaveTimeOver, tickOne } from './play.ts';
 
 const seen = { byHand: 0, auto: 0, dayBreaks: 0, timeOvers: 0, singleReads: 0, bulkReads: 0, sets: 0, rethinks: 0, unread: 0, gaps: 0, reviews: 0 };
@@ -14,15 +14,13 @@ function step(n: number) {
   const single = enabled('contest:read:')[0];
   if (single && (n === 0 || (seen.byHand % 3 === 0 && n < 6))) return click(single), seen.singleReads++;
   if (enabled().includes('contest:read')) return click('contest:read'), seen.bulkReads++;
-  const stuck = $$('.chip.failed').find((b) => !(b as HTMLButtonElement).disabled);
-  if (stuck && (!seen.rethinks || n % 3 === 1)) {
-    const { action } = stuck.dataset;
-    const i = action!.split(':')[2];
-    for (const id of enabled(`contest:toggle:${i}:`)) if (button(id)!.dataset.state === 'picked' && id !== action) click(id);
-    if (button(action!)!.dataset.state !== 'picked') click(action!);
-    assert.match(button(`contest:attempt:${i}`)!.textContent, /換個角度再想|Rethink/);
-    return click(`contest:attempt:${i}`), seen.rethinks++;
+  if (enabled('contest:write:')[0]) return click(enabled('contest:write:')[0]);
+  if (enabled('contest:think:')[0]) {
+    const thinking = enabled('contest:think:');
+    if (/繼續嗎|再想一下|快想通|Keep going|Almost there/.test(text('dialog'))) seen.rethinks++;
+    return click(thinking[n % 3]);
   }
+  if (has('contest:cancelPlan')) return click('contest:rest');
   if (n % 7 === 3) return click('contest:rest');
   if (n % 5 === 2 && enabled('contest:test')[0]) {
     click(enabled('contest:test')[0]);
@@ -30,14 +28,14 @@ function step(n: number) {
     if (choice) return click(choice);
     click('contest:cancelTest');
   }
-  if (!enabled('contest:optimize')[0] && !enabled('contest:attempt')[0]) tickOne();
-  const act = enabled('contest:optimize')[0] ?? enabled('contest:attempt')[0] ?? enabled('contest:hack')[0] ?? 'contest:end';
+  if (!enabled('contest:optimize')[0] && !enabled('contest:attempt')[0] && !enabled('contest:plan')[0]) tickOne();
+  const act = enabled('contest:optimize')[0] ?? enabled('contest:attempt')[0] ?? enabled('contest:plan')[0] ?? enabled('contest:hack')[0] ?? 'contest:end';
   const chips = enabled(`contest:toggle:${act.split(':')[2]}:`);
-  if (act.startsWith('contest:attempt') && chips.length >= 2 && n % 2 === 0) {
+  if (act.startsWith('contest:plan') && chips.length >= 2 && n % 2 === 0) {
     // Build a set by hand.
     for (const id of [chips[0], chips.at(-1)!, chips[1]]) click(id);
     if ($$('.chip[data-state="picked"]').length >= 2) seen.sets++;
-    return click(enabled('contest:attempt')[0] ?? 'contest:end');
+    return click(enabled('contest:plan')[0] ?? 'contest:rest');
   }
   click(act);
 }

@@ -240,19 +240,56 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 * **Hidden information** (user's notes, 「比賽機制」): before a problem is
   read you know only its label and title. 讀題 (5 min by default, or a
   cheaper bulk read of all unread problems) reveals the subtasks, their
-  coverage and a rough difficulty estimate. The true topics stay hidden until
+  coverage and a first guess at the topics. Thinking reveals estimated
+  difficulty and confidence. Before a discovery, the player gets only a
+  rough impression of the coding effort. Estimated minutes appear for each
+  solution as it becomes ready to code. The true topics stay hidden until
   the results screen. Instead you hold a **topic guess with a confidence per
   topic**. It is noisy right after reading, may include wrong topics, and
   sharpens with every bit of work on the problem (attempts, failed ideas, AC,
   debugging, 對拍, 唬爛). The gut-feel on each button uses your guessed topics
   and estimated difficulty, not the truth.
+* **Thinking in a manual contest**. Pick the target subtasks, then set
+  a limit of 5, 15, 30 minutes or All in. The same simulation runs up to
+  that limit or the first discovery. Switching problems and reloading a
+  career keep each solution's progress. The time cap carries no bonus.
+  * Each independent solution gets one seeded amount of work, uniform
+    from 0.55 to 1.45. A unit takes `2 + 9 × ((1 − p) / p)^0.55` minutes,
+    using the current subtask solve chance. Skills, nerves and previously
+    implemented solutions affect the rate. The player sees broad progress
+    at thirds. Topic and difficulty estimates improve with observations
+    at 5, 15, 30 and 60 minutes of solution search and at discoveries.
+  * Searching for a solution and simplifying the code each have their
+    own limit of 45 minutes per problem. At the limit, tunnel vision
+    stops that activity. Each minute spent on one reduces the other's
+    streak by one minute. Time spent resting, coding, testing, fixing a
+    program or reading or thinking about another problem resets both
+    streaks. Changing the selection or reloading leaves them alone.
+  * Consider independent targets in subtask order. From the fifth minute
+    on a target, also explore its first unsolved covered subtask at half
+    speed. A partial solution can be kept, written now or built on later.
+    A discovery alone gives no points and unlocks no dependencies.
+  * A partial or full solution can be simplified using the same four time
+    limits. Each independent solution has its own seeded amount of work
+    in the same range as discovery. A unit takes
+    `2 + (16 + 40 × (1 − p)) × (1 − impl / 100)²` minutes. Implementation
+    skill speeds this up. Typing speed matters only when writing code.
+    You can start writing at any time, even while stuck.
+  * On completing a simplification, draw a reduction of 0%, 10%, 20%,
+    30% or 40% with equal probability. The result stays with the solution
+    even when it was zero. A completed partial simplification also has a
+    one-in-three chance to advance the full solution by three minutes'
+    worth of thinking. This can finish the idea without extra clock time.
+  * Coding requires ideas for all independent targets and takes 72% of
+    the bundled time, adjusted for any simplifications. A draft can still
+    fail judging. The player can test or submit it just as before.
 * **Subtask sets and coverage**: subtasks depend on each other. Each one
   `covers` the subtasks its solution also passes (chains like N ≤ 100 ⊂
   N ≤ 5000, plus independent special cases); the last subtask is the full
   solution and covers everything. You pick any set of open subtasks and write
-  one solution: the hardest idea in the set drives `P(solve)`, time is the
-  slowest subtask plus half of the rest, and on AC the whole coverage closure
-  is solved.
+  one solution. The slowest subtask plus half of the rest sets the
+  base time. On AC the whole coverage closure is solved. For bundled
+  attempts the hardest idea in the set drives `P(solve)`.
   * `P(solve) = sigmoid((effSkill − req) / 5)`, where `effSkill` includes
     contest-day form and stress.
   * A failed idea marks the hardest subtask of the set (and some others, plus
@@ -274,13 +311,15 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     A thorough check runs all distinct batches until the first discrepancy.
     Each batch can reuse a compatible implemented reference. The script and
     a general reference are built at most once per problem.
-* NPCs and 自動打完 use a greedy policy under the same rules (they read
-  before attempting), choosing singles or the full-solution set by
-  `P(solve) × gain / minutes`. NPCs judge with the true topics and difficulty
-  (the field model). The player's auto play (自動打完, headless play and the
-  APCS exam, the balance simulator included) judges only with what the player can see: the
-  guessed topics and the estimated difficulty (user's notes: 「比賽時的自動模式
-  不應使用隱藏數據」), so it sometimes misjudges a problem. Neither hacks.
+* **自動打完** reads all problems and cycles through them in paper order,
+  thinking for up to 15 minutes each time. It starts with the full solution
+  and moves down to unexplored subtasks on later visits. It codes a known
+  solution if the time estimate fits, submits and tries each fix once.
+  It skips blind spots and never simplifies, tests or hacks. Headless
+  careers use the same policy.
+* NPCs keep the greedy field model on true values, picking bundled attempts
+  by `P(solve) × gain / minutes`. APCS has no manual mode and keeps its
+  existing policy on guessed topics and noisy difficulty estimates.
 * Contest-day events have a time (`at` in contestDayEvents.ts): 「不存在的
   bug」 and bad test data happen mid-contest, the jammed judge queue near
   the end, and travel mishaps before the start.

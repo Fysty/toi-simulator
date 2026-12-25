@@ -26,6 +26,11 @@ switch among all nine regions and NHSPC. The event and six-digit code
 replay the paper, field and events. The career uses the same banks and
 ships in the production build. Preview pages run on the development server.
 
+Try [the first TOI camp mock](http://localhost:5173/demo/toi-camp/?mock=1&paper=000019&level=64)
+to practice thinking without touching your career save. Read all problems,
+pick the last subtask of A, open Think and allow 15 minutes. Restart with
+the same paper to try a different problem or time limit.
+
 Try [APIO](http://localhost:5173/demo/apio/?paper=000041&level=74) for a
 five-hour, three-problem paper. Changing the skill level keeps the same
 questions and opponents. 換一卷 changes all three questions. The preview
@@ -81,8 +86,13 @@ to be "GitHub Actions".
 
 Press `?` in the game for keyboard shortcuts (Enter plays the week and presses the
 進入比賽 / 下一天 / 看結局 buttons, G opens the rating graph; in
-contests, A–K pick a problem, Enter opens its page, 1–9 and 0 tick subtasks 1–10, W reads the
-problem or writes the ticked subtasks). Your weekly plan is remembered in the browser between games.
+contests, A–K pick a problem, Enter opens its page and 1–9 and 0 tick subtasks 1–10).
+W reads, opens the thinking dialog, starts coding or submits the draft.
+In the dialog, 1–4 set a limit of 5, 15, 30 minutes or all remaining time.
+When you find a partial solution, S switches between pursuing the original
+goal and looking for a simpler way to code the partial solution. You can
+also use 1–4 to simplify a full solution. W starts writing the current solution.
+Esc closes it and keeps your progress. Your weekly plan is remembered in the browser between games.
 While a week plays, you queue for a contest or a submission is judged, any key or click skips the wait.
 Animations can be turned off in the header. That is for the ones you wait for; the
 character keeps moving, unless your system asks for reduced motion; then only

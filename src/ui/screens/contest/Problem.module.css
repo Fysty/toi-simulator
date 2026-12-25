@@ -37,8 +37,8 @@
 .chip.drops { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--mark) 60%, var(--panel)) 0 4px, var(--panel) 4px 8px); color: var(--ink); }
 
 .planLine { min-height: 1.6em; line-height: 1.6; font-variant-numeric: tabular-nums; }
-/* One line always, also with the hover preview; in the table it may run on under the next columns. */
-.name .planLine { margin-top: 2px; white-space: nowrap; }
+/* Qualitative coding estimates and the hover preview can take two lines. */
+.name .planLine { margin-top: 2px; }
 .planNext { color: var(--contest); }
 
 /* ---------- actions ---------- */

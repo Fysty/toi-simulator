@@ -49,10 +49,10 @@ export const commandId = ({ type, ...args }: Command) => [type, ...(Object.value
 
 const WEEK_ANIM_MS = 1000;
 // Contest commands after which the screen shows something new.
-const NEWS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
+const NEWS = new Set<ContestCommand['act']>(['write', 'attempt', 'verify', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
 
 // These take contest time too, but nobody waits for a verdict.
-const QUICK = new Set<ContestCommand['act']>(['read', 'rest']);
+const QUICK = new Set<ContestCommand['act']>(['read', 'rest', 'think']);
 
 const L = (zh: string, en: string) => localizer(ui.lang).L(zh, en);
 
@@ -315,7 +315,7 @@ const REACT_MS = 2000;
 /** Any time in between, whatever the result: waiting longer must not mean anything. */
 const judgeMs = () => 2000 + Math.random() * 1200;
 /** Work on a program; it may end in a submission. */
-const WORKS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack']);
+const WORKS = new Set<ContestCommand['act']>(['write', 'attempt', 'verify', 'optimize', 'hack']);
 
 function playContest(game: GameState, c: ContestCommand) {
   if (!isEnabled(c)) return;
@@ -333,7 +333,7 @@ function playContest(game: GameState, c: ContestCommand) {
   const seen = messages().length;
   const awards = game.player.awards.length;
   runContestCommand(ui.contest, game, c);
-  if (!ui.preview && c.act !== 'test' && c.act !== 'cancelTest') saveGame(game);
+  if (!ui.preview && !['plan', 'aim', 'cancelPlan', 'test', 'cancelTest'].includes(c.act)) saveGame(game);
   if (c.act === 'nextDay') queueUp();
   ui.award = ui.anim && game.player.awards.length > awards;
   if (!game.pendingContest) ui.cards.push(...cardsIn(messages().slice(seen))); // the contest is over
@@ -344,7 +344,8 @@ function playContest(game: GameState, c: ContestCommand) {
 
 /** Something that takes contest time: the character does it, and reacts. */
 function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
-  const st = 'problem' in c && c.problem !== undefined ? s.run.progress[c.problem] : undefined;
+  const problem = 'problem' in c ? c.problem : undefined;
+  const st = problem !== undefined ? s.run.progress[problem] : undefined;
   // A draft without a failing case is only sent.
   const job: Job = c.act === 'hack' || c.act === 'optimize' ? c.act : c.act === 'verify' ? 'test'
     : st?.status === 'wa' || st?.draft?.evidence ? 'debug' : st?.draft ? 'submit' : 'write';
@@ -356,6 +357,7 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
   const contest = wait ? structuredClone(ui.contest) : ui.contest;
   runContestCommand(contest, next, c);
   if (!ui.preview) saveGame(next);
+  if (c.act === 'write') ui.contest.thinking = null;
   ui.contest.testing = null; // the choice is made, whatever comes of it
   const { run } = shownSession(contest, next.pendingContest!)!;
   const events = run.events.slice(known);
@@ -378,7 +380,7 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
   const phase = (name: 'write' | 'judge', clip: ClipId, ms: number, then: () => void) => {
     const since = clockNow();
     ui.act = { clip, at: since };
-    ui.judging = { next, contest, job, phase: name, since, done, timer: setTimeout(then, ms) };
+    ui.judging = { next, contest, problem, job, phase: name, since, done, timer: setTimeout(then, ms) };
     update();
   };
   const judged = verdictIn(events);
