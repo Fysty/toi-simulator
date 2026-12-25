@@ -8,11 +8,12 @@
 // case that plays it (test/golden.test.ts).
 import { normalizeSession, normalizeRun, type OldProgress } from './contest/migrate.ts';
 import { isTopicId } from '../data/topics.ts';
+import { initialFavour, parentsFromSeed } from './parents.ts';
 import { regionFromSeed } from './region.ts';
 import { messageOf } from './util.ts';
 import type { Entity, GameState, Session, Stats } from './types.ts';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 const MIGRATIONS: Record<number, (state: GameState) => void> = {
   // 1 → 2: everything saved before migrations existed. A contest in progress
@@ -57,6 +58,19 @@ const MIGRATIONS: Record<number, (state: GameState) => void> = {
       if (s.focus != null && !isTopicId(s.focus)) s.focus = null;
     }
     for (const n of state.selection?.npcs ?? []) if (n.e) moveImpl(n.e);
+  },
+  // 4 → 5: parents and 好感 (parents.ts), 公假 (game/leave.ts). The parents
+  // come from the seed (parentsFromSeed, the odds of a new game's roll)
+  // without drawing from state.rng, so the rest of the game replays the
+  // same; 好感 starts as a new game's would from the current grades. No 公假
+  // request is open.
+  4(state) {
+    const p = state.player;
+    if (p) {
+      if (!p.parents) p.parents = parentsFromSeed(state.seed);
+      if (!p.favour) p.favour = initialFavour(p);
+    }
+    if (state.leave === undefined) state.leave = null;
   },
 };
 

@@ -37,7 +37,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 ```
 
 * **Time unit:** 1 week. 52 weeks × 3 years = 156 turns (Aug of 高一 → Jul of 高三).
-* **Slots:** 4 per school week, 6 per vacation week.
+* **Slots:** 4 per school week, 6 per vacation week (or a school week with 公假, §3.4).
 * **Focus topic:** learning activities train the chosen topic.
 
 ## 3. Systems (what exists in code today)
@@ -50,6 +50,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 | Activities | `src/core/activities.ts` | 刷題, 讀書, 線上賽, 補題, 社課, 培訓班, 讀書, 補習, 休息, 電動, 打球 |
 | Contest sim | `src/core/contest.ts` | Procedural problems with subtasks, NPC field, greedy contestant AI |
 | Events | `src/data/events.ts` | 颱風假, 珍奶, epiphany, parents, hacked on CF, 培訓班 invite… |
+| Parents, 好感, 公假 | `src/core/parents.ts`, `src/core/game/leave.ts` | Hidden parent type; teacher / parent favour; leave for extra slots (§3.4) |
 | Endings | `src/core/ending.ts` | Priority-ordered ending table |
 | Balance | `scripts/simulate.ts` | Plays N games with `autoplay.ts`, prints ending distribution |
 
@@ -164,11 +165,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 20/35/49 | 99% | 93% | 36% | 7.2% | ~1% | 0 |
-| balanced | 18/32/44 | 79% | 48% | 3% | 0 | 0 | 0 |
-| casual | 16/25/32 | 10% | 0 | 0 | 0 | 0 | 0 |
-| gradesFirst | 12/20/27 | 5% | 0.2% | 0 | 0 | 0 | 0 |
-| reckless | 15/23/32 | 55% | 23% | 0.2% | 0 | 0 | 13.3 |
+| grinder | 20/35/49 | 98% | 94% | 37% | 5.4% | ~1% | 0 |
+| balanced | 18/33/45 | 82% | 54% | 5% | 0.6% | 0 | 0 |
+| casual | 16/25/32 | 11% | 0.8% | 0 | 0 | 0 | 0 |
+| gradesFirst | 12/20/27 | 4% | 0 | 0 | 0 | 0 | 0 |
+| reckless | 15/23/32 | 54% | 24% | 0.4% | 0 | 0 | 12.6 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -207,9 +208,48 @@ Field means after retuning: 區賽 31 · NHSPC 51 · 初選 38 · 一階 63 (29 
 Field means are strengths on the game's scoring curve; they sit somewhat above
 the literal skill scale in §3.1 because more partial credit is now available.
 
+Re-measured after parents, 好感 and 公假 (§3.4); no retuning. The grinder
+(asks at ≥ 50%) gets about 4–5 公假 weeks a game, the balanced player (asks
+at ≥ 60%, keeps 好感 higher with its grades) about 12. Before (40 games):
+grinder 45.5% 二階 / 10.5% 國手, balanced 55% 一階; after, 40 games: grinder
+43.5% / 7%, balanced 64% 一階; the 100-game numbers in the table are inside
+the targets (grinder 二階 25–40%, 國手 3–8%; balanced 一階 40–60%).
+
 Talent is log-normal (median ≈ 0.97, clamped 0.6–1.6), so prodigies are rare.
 Open issue: reckless players burn out about every 10 weeks. That's probably too
 often; soften the stress gains in `activities.ts` or `weeklyDrift`.
+
+### 3.4 Parents, 好感 and 公假
+
+From the user's notes 「爸媽不要一直不高興」 and 「請公假」.
+
+* **Parents** (`player.parents`, `core/parents.ts`): rolled in `newGame` after
+  the region: 嚴格 `strict` 45%, 不太管 `handsOff` 20%, 慢慢放寬 `warming` 35%.
+  **Hidden**: no screen or message names the type; the player learns it from
+  how the parents react to a bad exam (< 60) or the random 'parents' event
+  (grades < 60). strict: upset, stress +12 (as before). handsOff: a shrug, no
+  stress. warming: upset × (1 − results / 4), where results = 晉級 + 獎 so far
+  (softer lines in between, supportive ones at 0), and never upset once on the
+  national team (「我都當國手了還不高興」).
+* **好感** (`player.favour.teacher / parents`, 0–100): starts at 55 / 50
+  + (grades − 70) / 2 and grows the same for every parent type, so no number
+  on the player panel gives the type away; only the loss after a bad exam
+  differs (the intended clue, with the parents' lines). Exam ≥ 85: +6 / +6;
+  60–84: +2 / +2; < 60: teacher −6, parents −8 × upset (hands-off 0). 社課 +1
+  teacher per slot; grades < 50: teacher −1 a school week. Each award or
+  晉級: teacher +4, parents +3. National team +10 / +10.
+* **公假** (`game/leave.ts`): once a school week when both 好感 ≥ 50.
+  `leaveBlock` says why it can't be asked, and the week screen shows it:
+  `busy` (game over or a contest waiting), `vacation` (放假中), `asked`
+  (這週已經請過了), `camp` (a missSchool camp the player is in, which already
+  costs grades: 這週本來就不用上課), `burnout` (every slot is rest: 先休息吧),
+  `favour` (老師和家長的好感不夠). Chance = 0.10 + 0.60 × nearness +
+  0.25 × (lower 好感 − 50) / 50, clamped 5–95%; nearness is 1 in the week of
+  the next contest the player is entered in or eligible for and 0 at 8 weeks
+  or more (「任一周都可以請，但是越接近比賽成功率越高」). Granted: 6 slots that
+  week, grades −2.5, 好感 −3 / −1; denied: 好感 −6 / −3. `requestLeave` sets
+  `state.leave`; the week's log says how it went and clears it. Saves from
+  version 4 get parents from the seed (`parentsFromSeed`, same odds, no rng).
 
 ## 4. The Taiwanese pipeline (as modeled)
 
@@ -365,6 +405,33 @@ reference we have for a **long-arc story**.
 Note: this blog mostly confirms camp texture. It does not confirm the
 2026 numbers (34 / 12 / APCS ≥ 3), which come from the guide above.
 
+### Contest diaries, 高一 to 高三: wiwiho.me (read 2026-12-25)
+
+Eleven posts by one contestant: 北市賽 2020–21, NHSPC 2020–21 and the 2020
+mock, NPSC 2021, APIO 2020–22, IOI 2021–22. The best source so far for
+**區賽 and APIO**, which nothing else covered. Events built from it are in
+`src/data/blogEvents.ts`.
+
+| Observation | Game idea |
+|---|---|
+| 北市賽 2020: 5 problems × 100; 2021: 6 problems, the last output-only with 10 subtasks; about 3 h. A printed codebook is allowed, so the template is typed first | 區賽 problem count can vary by year (5–6); an output-only problem where 唬爛 is the intended play. Event `codebook` |
+| 北市賽 2020: 400 points tied ranks 2–10, broken by submission count at the last score change, so extra tries on a zero-point problem cost places | Ties broken by penalty: a reason not to spam 唬爛 on a hopeless problem |
+| 北市賽 2020: a statement changed mid-contest and the test data broke the stated limit (caught with an `assert`) | More contest-day events: a 公告 that changes a problem, and an `assert` that reveals bad data |
+| 北市賽 2021: an hour spent on a full solution when brute force was worth 80; a Gaussian-elimination idea dropped as "too slow" that was the intended solution | The review screen can point at the cheap subtask you skipped. Event `brute_force_80` |
+| 全國賽模擬賽 2020: a 5 h, 8-problem mock days before the final, with its own award-tier reference cutoffs | Settles §4's "practice day before NHSPC" question: yes (at least from 2020). Event `nhspc_mock` |
+| NHSPC 2020: Friday + Saturday, out-of-town contestants put up in a university guesthouse, games in one room at night; phones kept until results, so people ask each other's scores | A social night before the final. Event `guesthouse_night` |
+| NHSPC 2020 and 2021: 9 problems, OI-style, not sorted by difficulty; "read everything first" | Matches §4 (9–11). Supports the 讀題 action |
+| NHSPC 2021: about 5 h, no materials, organiser's ballpoint pens only, a signed log sheet for each water or restroom break; avoided a problem that "looked classic", solved it 10 s after the end; 4th place two years running | Restroom breaks could cost minutes. The 4th-place sting: event `fourth_again` (NHSPC rank 4–5, just past the 3 一等獎; 「又」 only if an earlier final ended the same way) |
+| NHSPC 2020: one year without even a 三等獎, the next year 4th; nerves fall after harder contests | The comeback arc again (already a hook) |
+| NPSC 2021 (team, online, 9 problems): one teammate reads from the front, one from the back; a misleading scoreboard made a team skip an easy problem | Team contests (IOICamp) could use "follow the scoreboard" as a gamble. Event `team_read_order` |
+| APIO 2020 (online, 5 h × 3 problems, the country picks its window) in 高一; reference materials allowed; a debugger issue cost half an hour | Matches §4. APIO is open-book: impl matters less, ideas more |
+| APIO 2021 (online, 3 problems with 7–8 subtasks each): the judge queue jammed and last-minute submissions caused extensions; silver by 1 point; warned that a weak APIO counts in the selection | `judge_queue` exists. APIO's 10% in 第二階段: event `apio_counts` |
+| APIO 2022: on site with your own laptop (charger forgotten), 251/300, 1st in Taiwan, 6th overall | A pre-contest "forgot the charger" mishap like `hsr_delay` |
+| IOI 2021 (online from two test sites, 國培 cancelled, a 2 h practice round): silver, one 20-point subtask short of gold; deleted a DSU that turned out to be needed | The gap-to-cutoff display matters at IOI too; a "deleted the wrong code" WA reason |
+| IOI 2022 (高三, the last high-school contest): 2 days × 3 problems × 5 h, no phones or live scoreboard; misread a problem and lost an hour; "move on when stuck"; the lowest-scoring gold | Supports §4 (高三 students can go to IOI). A misread-statement bug in contest mode |
+| Restroom breaks to unstick (APIO 2022, IOI 2021: a proof found there; IOI 2022: a dash in the last 10 minutes) | Event `restroom_proof` |
+| APIO 2020: at the end of 高一, pleased with a year's rating climb | Event `year_in_review` |
+
 ### Sources
 
 A reader-facing copy of this list, grouped by type, is in [SOURCES.md](SOURCES.md).
@@ -381,6 +448,7 @@ A reader-facing copy of this list, grouped by type, is in [SOURCES.md](SOURCES.m
 * [2019 NHSPC 全國模擬賽心得 (HackMD)](https://hackmd.io/@SorahISA/rJsdmBsTB)
 * [資奧完整指南: 選訓流程、資格與升學 (2026)](https://aacpschool.com/guide/toi-guide/). A commercial site; it cites the official notices, so treat its numbers as secondary.
 * [蛋餅的競程隨筆](https://omeletwithoutegg.github.io/): [TOI-1!](https://omeletwithoutegg.github.io/2020/04/30/TOI-1/), [TOI-2!](https://omeletwithoutegg.github.io/2020/05/07/TOI-2/), [IOICamp 2020](https://omeletwithoutegg.github.io/2020/01/25/IOICamp-2020/), [IOICamp 2021](https://omeletwithoutegg.github.io/2021/02/06/IOICamp-2021/), [IOI2021](https://omeletwithoutegg.github.io/2021/07/01/IOI2021/), [after IOI 2020](https://omeletwithoutegg.github.io/2020/10/06/after-IOI/), [科學班三年](https://omeletwithoutegg.github.io/2021/08/13/ckcos-10th/), [Farewell NPSC](https://omeletwithoutegg.github.io/2025/07/14/farewell-npsc/). Not yet read, for the 大學 act: [ICPC WF Luxor](https://omeletwithoutegg.github.io/2024/04/25/icpc-wf-luxor/), [ICPC Korea Regional 2024](https://omeletwithoutegg.github.io/2024/11/22/icpc-korea-regional-2024/)
+* [wiwiho.me](https://wiwiho.me/) (北市賽, NHSPC and its mock, NPSC, APIO, IOI, 2020–22): the 11 posts are listed in [SOURCES.md](SOURCES.md)
 * [114 特選心得總彙整](https://youtong0826.github.io/%E7%89%B9%E6%AE%8A%E9%81%B8%E6%89%8D-exp/index.html)
 * News: [IOI 2026 1金2銀1榮譽獎 (自由)](https://news.ltn.com.tw/news/life/breakingnews/5541501), [IOI 2026 (教育人傳媒)](https://www.educatorfocus.com.tw/News/Detail/0E8913938AF06A4B), [IOI 2022 2金2銀 (TBO)](https://tbotaiwan.com/ioi-2022/)
 * Not readable (server down, blocked, or DNS failure), worth retrying later:
@@ -389,4 +457,4 @@ A reader-facing copy of this list, grouped by type, is in [SOURCES.md](SOURCES.m
   * [2016 TOI 第二週心得](https://chino.taipei/diary-2016-0330TOI選訓營第二個禮拜心得/)
   * [iThome 『資奧』IOI](https://ithelp.ithome.com.tw/articles/10290239)
   * [中時 2016 金牌專訪](https://magazine.chinatimes.com/gfamily/20180213002635-300404)
-* Not found: any APIO write-ups or 區賽 write-ups. PTT, Dcard and Discord are worth a manual look.
+* Not found: 區賽 write-ups outside 臺北 (APIO and 北市賽 are now covered by wiwiho.me). PTT, Dcard and Discord are worth a manual look.

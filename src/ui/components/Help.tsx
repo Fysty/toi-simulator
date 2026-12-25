@@ -16,6 +16,7 @@ export function Help() {
       [['1', '…', '6'], L('選第 N 個時段', 'Go to slot N')],
       [['←', '↑', '↓', '→'], L('換這個時段的活動', "Change the slot's activity")],
       [['⇧↑', '⇧↓'], L('換專注主題', 'Change the focus topic')],
+      [['P'], L('請公假：這週多 2 個時段（要老師和家長答應）', 'Ask for leave: 2 more slots this week (if the teachers and parents agree)')],
       [['G'], L('Rating 折線圖', 'Rating graph')],
       [['H'], L('📜 紀錄：回顧整輪遊戲（結局畫面也可以）', '📜 History: look back over the run (also on the ending screen)')],
     ]],

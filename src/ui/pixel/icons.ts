@@ -40,6 +40,10 @@ const ART_ICON: Record<string, string> = {
   typhoon: 'weather', earthquake: 'weather', bubble_tea: 'tea', night_market: 'tea', epiphany: 'bulb', stresstest_epiphany: 'bulb',
   parents: 'chat', hacked: 'stresstest', senpai_notes: 'book', senpai_admission: 'chat', discord_night: 'chat', pc_broken: 'stresstest',
   training_invite: 'training', teacher_regional: 'chat', lunar_new_year: 'envelope', lounge: 'club', toi_final: 'exam',
+  // From contestants' blogs (data/blogEvents.ts).
+  codebook: 'book', brute_force_80: 'stresstest', nhspc_mock: 'contest', guesthouse_night: 'rest', fourth_again: 'sad',
+  team_read_order: 'club', restroom_proof: 'bulb', apio_counts: 'contest', year_in_review: 'calendar',
+  leave: 'calendar',
 };
 export const artIcon = (art: string | undefined) => (art && ART_ICON[art]) || null;
 

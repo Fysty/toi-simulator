@@ -16,6 +16,7 @@ import {
 } from '../contestSession.ts';
 import { contestDetail, statsSnapshot } from '../history.ts';
 import { contestDef, rollField, sessionDef } from '../region.ts';
+import { favourAfterContest } from '../parents.ts';
 import { addQual, clampPlayer, hasQual } from '../player.ts';
 import {
   cohortApio,
@@ -311,5 +312,6 @@ function applyContestResult(
     );
   }
   if (r.review) ctx.say(`🔍 檢討：${r.review.zh}`, `🔍 Review: ${r.review.en}`, 'muted');
+  favourAfterContest(p, !!r.award, !!r.qualified);
   for (const hook of HOOKS.afterContest) hook(state, r, def, info, ctx);
 }

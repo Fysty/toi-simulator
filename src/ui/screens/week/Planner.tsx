@@ -1,9 +1,11 @@
 // This week's plan: the timetable, the slots in a row, and what to do in them.
 import { ACTIVITIES, isAvailable } from '../../../core/activities.ts';
+import { leaveBlock, leaveChance, type LeaveBlock } from '../../../core/game.ts';
 import type { ActivityId, GameState } from '../../../core/types.ts';
 import { TOPICS } from '../../../data/topics.ts';
 import { DAY_NAMES, slotTimes, type CalendarEvent } from '../../calendarModel.ts';
 import { dispatch } from '../../commands.ts';
+import { feeling } from '../../contest/labels.ts';
 import { Button, Kbd, PrimaryButton } from '../../components/controls.tsx';
 import { Icon } from '../../components/Pixel.tsx';
 import { cx } from '../../cx.ts';
@@ -26,6 +28,7 @@ export function Planner({ game, events, class: cls }: { game: GameState; events:
     <section class={cx(cls, !ui.timetable && s.noTimetable)}>
       <Button command={{ type: 'timetable' }} class={s.toggle} aria-expanded={ui.timetable}>{ui.timetable ? L('收起時間表', 'Hide the timetable') : L('看時間表', 'Show the timetable')}</Button>
       <div class={s.timetable}><Timetable game={game} events={thisWeek} {...slots} /></div>
+      <Leave game={game} />
       {(game.player.flags.burnout ?? 0) > 0 && (
         <p class={cx('bad', s.burnout)}>{L('你燃燒殆盡了，這週不管排什麼都只能休息。', 'You are burned out: whatever you plan, this week is rest.')}</p>
       )}
@@ -48,6 +51,36 @@ export function Planner({ game, events, class: cls }: { game: GameState; events:
       </div>
       <Footer slots={plan.length} />
     </section>
+  );
+}
+
+/** Why 公假 can't be asked this week ('asked' is covered by the outcome note). */
+const BLOCKED: Record<LeaveBlock, [string, string]> = {
+  busy: ['現在不能請公假', 'You can\'t ask for leave right now'],
+  vacation: ['放假中', 'On break'],
+  asked: ['這週已經請過了', 'Already asked this week'],
+  camp: ['這週本來就不用上課', 'No school for you this week anyway'],
+  burnout: ['先休息吧', 'Rest first'],
+  favour: ['老師和家長的好感不夠', 'The teachers and parents do not back you enough'],
+};
+
+/** 請公假: the button, a gut feeling for the chance or why it can't be asked, and how it went. */
+function Leave({ game }: { game: GameState }) {
+  const { L } = useI18n();
+  const asked = game.leave?.week === game.week ? game.leave : null;
+  const chance = leaveChance(game);
+  const block = leaveBlock(game);
+  const note = asked
+    ? asked.granted
+      ? <span class="good">{L('公假准了！這週多了 2 個時段。', 'Leave granted! 2 more slots this week.')}</span>
+      : <span class="bad">{L('公假沒有准，這週照常上課。', 'Leave refused: school as usual this week.')}</span>
+    : block || chance === null ? <span class="muted">{L(...BLOCKED[block ?? 'busy'])}</span>
+    : <span class="muted" title={L('越接近比賽越容易准', 'The closer a contest, the likelier')}>{L('感覺', 'Feels')}：{feeling(chance, L)}</span>;
+  return (
+    <div class={s.leave}>
+      <Button command={{ type: 'leave' }} hint="P">{L('請公假', 'Ask for leave')}</Button>
+      <span class="small" data-leave={asked ? (asked.granted ? 'granted' : 'denied') : chance === null ? 'off' : 'open'}>{note}</span>
+    </div>
   );
 }
 

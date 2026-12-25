@@ -61,6 +61,7 @@ function weekAction(game: GameState, ev: KeyboardEvent, inSelect: boolean): KeyA
   if (ui.drawer) return null;
   if (key === 'Enter') return { type: game.pendingContest ? 'enter' : game.ending ? 'ending' : 'next' };
   if (game.pendingContest || game.ending) return null;
+  if (!inSelect && letter === 'p') return { type: 'leave' };
   if (/^[1-9]$/.test(key) && Number(key) <= slotsFor(game)) return { type: 'slot', slot: Number(key) - 1 };
   const arrow = ARROWS[key];
   if (inSelect || !arrow) return null;

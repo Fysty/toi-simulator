@@ -1,7 +1,7 @@
 // Everything the player can do, as data. A button and its keyboard shortcut
 // send the same command through dispatch().
 import {
-  advanceWeek, enterPendingContest, newGame, seeEnding, slotsFor,
+  advanceWeek, enterPendingContest, leaveChance, newGame, requestLeave, seeEnding, slotsFor,
 } from '../core/game.ts';
 import { isAvailable } from '../core/activities.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
@@ -21,6 +21,8 @@ export type Command =
   | { type: 'download'; format: 'text' | 'json' }
   /** 過完這週, 進入比賽, 看結局. */
   | { type: 'next' | 'enter' | 'ending' }
+  /** 請公假: ask for this week off school, for more slots. */
+  | { type: 'leave' }
   | { type: 'slot'; slot: number }
   | { type: 'pick'; activity: ActivityId }
   | { type: 'focus'; topic: TopicId }
@@ -92,6 +94,11 @@ export function dispatch(c: Command) {
       return leaveWeek(game);
     case 'next':
       return playWeek(game);
+    case 'leave':
+      if (leaveChance(game) === null) return;
+      requestLeave(game); // granted: this week has the extra slots
+      saveGame(game);
+      return update();
     case 'slot':
       ui.slot = c.slot;
       return update();
@@ -119,7 +126,10 @@ export function dispatch(c: Command) {
 }
 
 /** Whether a command would do something: a contest action can be out of reach. */
-export const isEnabled = (c: Command) => c.type !== 'contest' || canRun(ui.contest, ui.game?.pendingContest ?? null, c);
+export function isEnabled(c: Command) {
+  if (c.type === 'leave') return !!ui.game && leaveChance(ui.game) !== null;
+  return c.type !== 'contest' || canRun(ui.contest, ui.game?.pendingContest ?? null, c);
+}
 
 // ---------- start ----------
 /** Remember the name as it is typed, so picking a background and later games keep it. */

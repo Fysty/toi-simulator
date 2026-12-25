@@ -26,6 +26,28 @@ One contestant's whole arc, from NPSC in 國中 to IOI gold to ICPC.
 
 Blog home: <https://omeletwithoutegg.github.io/>
 
+### wiwiho.me (read 2026-12-25)
+
+One contestant's contest diaries over 高一 to 高三: 北市賽 twice, NHSPC twice
+plus its mock, NPSC, APIO three times, IOI twice. Events in
+`src/data/blogEvents.ts` cite these posts.
+
+| Post | Topic |
+|---|---|
+| [臺北市資訊學科能力競賽 2020](https://wiwiho.me/2020/11/15/thspc2020/) | 區賽: codebook allowed, mid-contest statement fixes, a tiebreak by submission count |
+| [臺北市資訊學科能力競賽 2021](https://wiwiho.me/2021/11/18/thspc2021/) | 區賽: 6 problems incl. output-only, chasing full solutions over partial points |
+| [全國賽模擬賽 2020](https://wiwiho.me/2020/12/15/nhspc-pre2020/) | The NHSPC mock (模擬賽) days before the final, 5 h, 8 problems |
+| [全國資訊學科能力競賽 2020](https://wiwiho.me/2020/12/20/nhspc2020/) | NHSPC: 9 problems, guesthouse for out-of-town contestants, 4th place, a comeback year |
+| [2021 全國賽](https://wiwiho.me/2021/12/19/nhspc2021/) | NHSPC: 9 problems, 5 h, pens only, sign-out sheet for breaks, avoiding classic-looking problems |
+| [NPSC 2021](https://wiwiho.me/2021/11/21/npsc2021/) | A team contest: splitting the reading order, misleading scoreboard |
+| [APIO 2020](https://wiwiho.me/2020/10/08/apio2020/) | Online APIO in 高一, 5 h × 3 problems, a year's rating climb |
+| [APIO 2021](https://wiwiho.me/2021/05/27/apio2021/) | Online APIO, jammed judge queue, APIO's weight in the selection |
+| [APIO 2022](https://wiwiho.me/2022/06/02/apio2022/) | On-site APIO with your own laptop (forgot the charger), 1st in Taiwan |
+| [IOI 2021](https://wiwiho.me/2021/07/01/ioi2021/) | Online IOI from test sites, 國培 cancelled, silver one subtask short of gold |
+| [IOI 2022](https://wiwiho.me/2022/09/13/ioi2022/) | IOI in 高三: no phones, no live scoreboard, getting stuck on a misread problem, gold |
+
+Blog home: <https://wiwiho.me/>
+
 ### Other write-ups
 
 | Post | Topic |

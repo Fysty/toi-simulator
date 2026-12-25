@@ -1,6 +1,8 @@
 .toggle { display: none; }
 .timetable { flex: none; }
 .burnout { margin: 0; font-weight: 600; }
+.leave { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.leave button { font-size: 0.85rem; padding: 3px 8px; }
 
 .slots { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; margin-bottom: 18px; }
 .slot { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 1px 6px; align-items: center; padding: 3px 7px; font-size: 0.82rem; font-weight: 600; line-height: 1.15; text-align: left; }

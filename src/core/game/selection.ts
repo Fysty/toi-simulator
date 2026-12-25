@@ -4,6 +4,7 @@
 import { CONTESTS } from '../../data/contests.ts';
 import { selectionCut } from '../../data/hooks.ts';
 import { finalizeContest } from '../contestSession.ts';
+import { favourForNationalTeam } from '../parents.ts';
 import { addQual, clampPlayer } from '../player.ts';
 import { sessionDef } from '../region.ts';
 import { computePrelim, computeStage2, decideFinal, type PrelimResult, type Stage2Result } from '../selection.ts';
@@ -87,6 +88,7 @@ export function announceFinal(state: GameState, info: WeekInfo, ctx: Ctx, week: 
   if (qualified) {
     addQual(p, 'ioi', info.year);
     p.motivation += 15;
+    favourForNationalTeam(p);
     ctx.say(`🇹🇼 入選國手！取得「${CONTESTS.ioi.zh}」資格。`, `🇹🇼 You made the national team: you are going to the ${CONTESTS.ioi.en}!`, 'good', 'national_team');
   } else {
     p.motivation -= 6;

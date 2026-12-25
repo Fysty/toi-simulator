@@ -2,7 +2,9 @@ import { TOPIC_BY_ID, TOPIC_IDS } from './topics.ts';
 import { learn, grow } from '../core/learning.ts';
 import { pick } from '../core/rng.ts';
 import { hasQual } from '../core/player.ts';
+import { parentNag } from '../core/parents.ts';
 import type { RandomEvent } from '../core/types.ts';
+import { BLOG_EVENTS } from './blogEvents.ts';
 
 // Random weekly events. At most one fires per week (see game.ts).
 // when(state, info) → eligible?   apply(player, ctx)
@@ -39,9 +41,11 @@ export const RANDOM_EVENTS: RandomEvent[] = [
     id: 'parents',
     weight: 5,
     when: (s) => s.player.grades < 60,
+    // How it goes depends on the (hidden) parents: core/parents.ts.
     apply(p, c) {
-      p.stress += 12;
-      c.say('爸媽：「寫程式能當飯吃嗎？成績先顧好！」', 'Parents: "Can coding put food on the table? Fix your grades first!"', 'bad');
+      const r = parentNag(p, c.rng);
+      p.stress += r.stress;
+      c.say(r.line.zh, r.line.en, r.bad ? 'bad' : 'info');
     },
   },
   {
@@ -224,4 +228,5 @@ export const RANDOM_EVENTS: RandomEvent[] = [
       );
     },
   },
+  ...BLOG_EVENTS,
 ];
