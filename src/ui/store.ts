@@ -4,6 +4,7 @@ import { slotsFor, isContestEntered, endingShown } from '../core/game.ts';
 import { isAvailable } from '../core/activities.ts';
 import type { ActivityId, GameState, Lang, Message } from '../core/types.ts';
 import { newContestUi, type ContestUi } from './contest/state.ts';
+import type { Act } from './pixel/actor.ts';
 import { loadAnim, loadGame, loadLang, loadPrefs, wantedPlan, type Prefs } from './prefs.ts';
 
 export type DrawerId = 'rating';
@@ -34,6 +35,8 @@ export interface UiState {
   /** Show the timetable on a phone, where it is hidden at first. */
   timetable: boolean;
   contest: ContestUi;
+  /** What the character on the start screen is doing. */
+  act: Act | null;
   /** The week animation: `next` is already saved, but `game` stays on screen until it is over. */
   playing: { next: GameState; cards: Message[]; timer: ReturnType<typeof setTimeout> } | null;
   /** This render shows something new, so entrance animations play. */
@@ -58,6 +61,7 @@ const initial = (preview?: ContestPreview): UiState => ({
   slot: 0,
   timetable: false,
   contest: newContestUi(),
+  act: null,
   playing: null,
   fresh: true,
   epoch: 0,

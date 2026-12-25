@@ -3,6 +3,8 @@ import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { slotsFor } from '../../src/core/game.ts';
 import { TOPICS } from '../../src/data/topics.ts';
+import { poseAt } from '../../src/ui/pixel/actor.ts';
+import { moodOf } from '../../src/ui/pixel/scenes.ts';
 import { $, $$, button, click, closeCards, has, key, load, root, SAVE, saved, sleep, store, text } from './harness.ts';
 import { gameAt } from './play.ts';
 
@@ -250,4 +252,30 @@ test('the week animation: saved at once, the old week stays until it is over', a
   key('Enter');
   assert.equal(shown(), '5');
   assert.ok(!root.querySelector('.anim'));
+});
+
+test('the character moves even with animations off, but not when the system asks for less motion', async (t) => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const actor = () => $('[data-actor]')!.innerHTML;
+  load(gameAt(3));
+  const mood = moodOf(saved().player);
+  let later = 0; // when the face has changed
+  while (JSON.stringify(poseAt(later, mood)) === JSON.stringify(poseAt(0, mood))) later += 200;
+  const [still, room] = [actor(), $('[data-actor]')!.previousElementSibling];
+  now = later;
+  await sleep(250);
+  assert.notEqual(actor(), still);
+  assert.equal($('[data-actor]')!.previousElementSibling, room, 'the room is not drawn again');
+  now = 0;
+  await sleep(250);
+  assert.equal(actor(), still);
+
+  Object.assign(globalThis, { matchMedia: () => ({ matches: true }) });
+  t.after(() => Reflect.deleteProperty(globalThis, 'matchMedia'));
+  load();
+  const calm = actor();
+  now = later;
+  await sleep(250);
+  assert.equal(actor(), calm);
 });

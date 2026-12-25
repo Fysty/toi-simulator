@@ -7,7 +7,7 @@ import { cx } from '../cx.ts';
 import { useI18n } from '../i18n.ts';
 import type { Picture } from '../pixel/canvas.ts';
 import { HEAD_IDS, HEADS, OUTFIT_IDS, OUTFITS } from '../pixel/look.ts';
-import { portrait, titleScene } from '../pixel/scenes.ts';
+import { portrait, swatch, titleScene } from '../pixel/scenes.ts';
 import { NAME_LENGTH } from '../prefs.ts';
 import { ui } from '../store.ts';
 import s from './Start.module.css';
@@ -74,20 +74,20 @@ function LookPicker() {
   return (
     <div class={s.look}>
       <div class={s.preview}>
-        <Pixel picture={{ ...portrait(look, 'happy'), label }} />
+        <Pixel picture={portrait(look, 'happy', label)} act={ui.act} />
         <Button command={{ type: 'randomLook' }}>🎲 {L('隨機', 'Random')}</Button>
       </div>
       <div>
         <h3>{L('長相', 'Head')}</h3>
         <div class={s.choices}>
           {HEAD_IDS.map((id) => (
-            <Choice key={id} command={{ type: 'head', id }} on={id === look.head} name={tr(HEADS[id])} picture={portrait({ ...look, head: id }, 'normal', 'head')} />
+            <Choice key={id} command={{ type: 'head', id }} on={id === look.head} name={tr(HEADS[id])} picture={swatch({ ...look, head: id }, 'head')} />
           ))}
         </div>
         <h3>{L('衣服', 'Outfit')}</h3>
         <div class={s.choices}>
           {OUTFIT_IDS.map((id) => (
-            <Choice key={id} command={{ type: 'outfit', id }} on={id === look.outfit} name={tr(OUTFITS[id])} picture={portrait({ ...look, outfit: id }, 'normal', 'outfit')} />
+            <Choice key={id} command={{ type: 'outfit', id }} on={id === look.outfit} name={tr(OUTFITS[id])} picture={swatch({ ...look, outfit: id }, 'outfit')} />
           ))}
         </div>
       </div>

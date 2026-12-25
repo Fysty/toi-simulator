@@ -13,6 +13,8 @@ import {
 import { shownStats } from '../src/ui/stats.ts';
 import { statsSnapshot } from '../src/core/history.ts';
 import { ICONS, PALETTE, artIcon, iconPicture } from '../src/ui/pixel/icons.ts';
+import { actorPicture, CLIPS, drawActor, MOOD_POSE, ORIGIN, poseAt, type Mood, type Pose } from '../src/ui/pixel/actor.ts';
+import { PixelCanvas } from '../src/ui/pixel/canvas.ts';
 import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.ts';
 import { DEFAULT_LOOK, HEAD_IDS, lookOf, OUTFIT_IDS, randomLook, readLook } from '../src/ui/pixel/look.ts';
 import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.ts';
@@ -114,7 +116,7 @@ test('rating titles and graphs', () => {
   }
 });
 
-const drawn = ({ paths }) => paths.length > 1 && !/undefined|NaN/.test(JSON.stringify(paths));
+const drawn = (pic) => (pic.paths ?? [...pic.back.paths, ...pic.front.paths, ...actorPicture(pic.actor.look, MOOD_POSE[pic.actor.mood]).paths]).length > 1 && !/undefined|NaN/.test(JSON.stringify(pic));
 
 test('pixel art: 12×12 icons with known colours, one per activity; every picture draws', () => {
   for (const [id, rows] of Object.entries(ICONS)) {
@@ -139,12 +141,62 @@ test('every head goes with every outfit, and no two look the same', () => {
   const seen = new Set();
   for (const head of HEAD_IDS) for (const outfit of OUTFIT_IDS) {
     for (const mood of ['normal', 'happy', 'tired', 'worried', 'burnout'] as const) {
-      const pic = portrait({ head, outfit }, mood);
-      assert.ok(drawn(pic), `${head} ${outfit} ${mood}`);
+      const pic = actorPicture({ head, outfit }, MOOD_POSE[mood]);
+      assert.ok(drawn(pic) && drawn(portrait({ head, outfit }, mood)), `${head} ${outfit} ${mood}`);
       seen.add(JSON.stringify(pic.paths));
     }
   }
   assert.equal(seen.size, HEAD_IDS.length * OUTFIT_IDS.length * 5);
+});
+
+const MOODS = Object.keys(MOOD_POSE) as Mood[];
+
+test('every pose stays inside its picture and looks different', () => {
+  const base = MOOD_POSE.normal;
+  const poses: Pose[] = [
+    ...(['open', 'blink', 'left', 'right', 'down', 'wide', 'happy', 'tired', 'dizzy'] as const).map((eyes) => ({ ...base, eyes })),
+    ...(['smile', 'wavy', 'open'] as const).map((mouth) => ({ ...base, mouth })),
+    ...(['typeA', 'typeB', 'cheer', 'headHold', 'chin', 'hold'] as const).map((arms) => ({ ...base, arms })),
+    ...(['sweat', 'zzz', 'sparkle', 'question', 'steam'] as const).map((fx) => ({ ...base, fx })),
+    { ...base, arms: 'hold', prop: 'tea' },
+  ];
+  for (const head of HEAD_IDS) for (const outfit of OUTFIT_IDS) {
+    const look = { head, outfit };
+    assert.equal(new Set(poses.map((p) => JSON.stringify(actorPicture(look, p).paths))).size, poses.length, `${head} ${outfit}`);
+  }
+  // The same on a canvas with 10 pixels to spare on all sides: nothing gets cut off.
+  const M = 10;
+  for (const head of HEAD_IDS) for (const pose of poses) for (const at of [[-1, 0], [1, 4]] as [number, number][]) {
+    const big = new PixelCanvas(46 + 2 * M, 34 + 2 * M);
+    drawActor(big, ORIGIN.x + M, ORIGIN.y + M, { head, outfit: 'hoodie' }, { ...pose, head: at });
+    for (const [, d] of big.picture().paths) for (const [, x, y, n] of d.matchAll(/M(\d+) (\d+)h(\d+)/g)) {
+      assert.ok(+x >= M && +x + +n <= 46 + M && +y >= M && +y < 34 + M, `${head} ${JSON.stringify(pose)}: ${x} ${y}`);
+    }
+  }
+});
+
+test('the character moves by the clock alone: same time, same pose; the face of every mood changes', () => {
+  for (const mood of MOODS) {
+    const at = (t: number) => JSON.stringify(poseAt(t, mood));
+    const seen = new Set<string>();
+    for (let t = 0; t < 120000; t += 200) {
+      assert.equal(at(t), at(t));
+      seen.add(at(t));
+      assert.deepEqual(poseAt(t, mood).head, MOOD_POSE[mood].head, 'only the face changes');
+      assert.ok(mood !== 'burnout' || poseAt(t, mood).eyes === 'dizzy');
+    }
+    assert.ok(seen.size > 1, mood);
+  }
+  const eyes = new Set(Array.from({ length: 600 }, (_, i) => poseAt(i * 200, 'normal').eyes));
+  for (const e of ['open', 'blink', 'left', 'right'] as const) assert.ok(eyes.has(e), e);
+});
+
+test('a clip plays once and then the character is back to itself', () => {
+  const act = { clip: 'dressed', at: 5000 } as const;
+  const length = CLIPS.dressed.reduce((n, [ms]) => n + ms, 0);
+  assert.equal(poseAt(5000, 'happy', act).eyes, 'blink');
+  assert.equal(poseAt(5300, 'happy', act).eyes, 'down');
+  for (const t of [4999, 5000 + length]) assert.deepEqual(poseAt(t, 'happy', act), poseAt(t, 'happy'));
 });
 
 test('the look: only for show, follows the background when it is missing or unknown', () => {

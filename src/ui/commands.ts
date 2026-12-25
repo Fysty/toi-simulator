@@ -7,6 +7,7 @@ import { isAvailable } from '../core/activities.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
 import type { ActivityId, BackgroundId, GameState, HeadId, Look, Message, OutfitId, TopicId } from '../core/types.ts';
 import { isCard } from './cards.ts';
+import { clockNow } from './clock.ts';
 import { canRun, runContestCommand, type ContestCommand } from './contest/state.ts';
 import { randomLook } from './pixel/look.ts';
 import { deleteSave, saveAnim, saveGame, saveLang, savePrefs, wantedPlan } from './prefs.ts';
@@ -147,6 +148,7 @@ export function setName(name: string) {
 
 function setLook(look: Look) {
   ui.prefs.look = look;
+  ui.act = { clip: 'dressed', at: clockNow() };
   savePrefs(ui.prefs);
   update();
 }
