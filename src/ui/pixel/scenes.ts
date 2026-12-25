@@ -1,12 +1,12 @@
-// Pixel scenes: portraits, the contest hall, event pictures and the title (the
+// Pixel scenes: portraits, the contest hall, event pictures (the title is in title.ts, the
 // main screen's rooms are in rooms.ts). Each function returns a Picture (a Stage,
 // with the character in it) built only from what the player may know.
 import type { Look } from '../../core/types.ts';
 import type { Mood } from './actor.ts';
 import { PixelCanvas, type Picture } from './canvas.ts';
 import type { ClipId } from './clips.ts';
-import { FRIENDS, lookOf, type Looks } from './look.ts';
-import { flags, icon, K, kid, monitor, WHITE } from './parts.ts';
+import { FRIENDS, lookOf, NEIGHBOURS, type Looks } from './look.ts';
+import { flags, icon, K, kid, monitor, WHITE, WOOD } from './parts.ts';
 import type { Screen } from './screen.ts';
 import { stage, type Arrival, type Stage } from './stage.ts';
 
@@ -109,6 +109,32 @@ const PICTURES: Record<string, Paint> = {
     icon(f, 48, 24, 'study');
     return [25, 11, 'worried'];
   },
+  qualify(c, f) {
+    // the letter came: a mailbox downstairs, and the way on
+    c.rect(0, 0, 72, 44, '#a9d4e8').rect(0, 32, 72, 12, '#8fb27a').rect(0, 31, 72, 1, K).rect(3, 6, 16, 3, WHITE).rect(6, 4, 8, 2, WHITE).rect(52, 9, 14, 3, WHITE).rect(55, 7, 7, 2, WHITE);
+    c.box(3, 17, 12, 9, '#3f8f68', K).rect(5, 20, 8, 1, K).rect(8, 26, 2, 14, K);
+    icon(f, 48, 22, 'envelope');
+    f.rect(0, 38, 72, 6, '#c9785c').rect(0, 37, 72, 1, K);
+    return [23, 12, 'happy'];
+  },
+  lounge(c, f) {
+    // three friends and a table of mahjong, anime on the big screen
+    c.rect(0, 0, 72, 44, '#5b4a63').rect(0, 34, 72, 10, '#4a3b52').box(21, 1, 30, 11, '#a9d4e8', K).rect(25, 5, 5, 5, '#f4a9b8').rect(38, 4, 6, 6, '#f0be4a').rect(33, 8, 3, 2, WHITE);
+    kid(c, -1, 13, NEIGHBOURS[2], 'happy');
+    kid(c, 51, 13, NEIGHBOURS[3], 'happy');
+    f.rect(2, 36, 68, 8, '#2a6249').rect(2, 35, 68, 1, K);
+    for (let i = 0; i < 9; i++) f.box(10 + i * 6, 33 + (i % 2), 5, 6, WHITE, K).dot(12 + i * 6, 35 + (i % 2), i % 3 ? '#3f8f68' : '#cf4b42');
+    return [25, 13, 'happy'];
+  },
+  comeback(c, f) {
+    // back at the desk, the sun coming up
+    c.rect(0, 0, 72, 44, '#cfe0d4').rect(0, 34, 72, 10, '#b98a5e').box(4, 3, 24, 17, '#f2b880', K).rect(5, 13, 22, 6, '#d98a86').rect(12, 9, 8, 6, '#fbe3a4').rect(5, 15, 22, 4, '#8b6f8a').rect(15, 4, 1, 15, K);
+    c.box(52, 4, 14, 10, WHITE, WOOD).rect(54, 7, 9, 1, '#cf4b42').rect(54, 10, 7, 1, '#aeb9b8');
+    f.rect(0, 38, 72, 6, '#d9a870').rect(0, 37, 72, 1, K);
+    monitor(f, 47, 20, 22, 14, ['#8be0a5', '#f0be4a', WHITE]);
+    icon(f, 3, 26, 'book_back');
+    return [21, 12, 'normal'];
+  },
   rank_up(c, f) {
     c.rect(0, 0, 72, 44, '#27507f').rect(0, 36, 72, 8, '#1d3a5c');
     // the stairs, and a new step on top of them
@@ -138,23 +164,3 @@ export const picture = (id: string, p: Looks, label = ''): Stage => stage(72, 44
   const [x, y, mood, arrival] = (PICTURES[id] ?? PICTURES.award)(back, front);
   return { actor: { x, y, look: lookOf(p), mood }, arrival };
 });
-
-/** Start screen: the school at dusk, with a lit computer room on the top floor. */
-export function titleScene(label = ''): Picture {
-  const c = new PixelCanvas(200, 56);
-  ['#f2b880', '#eda27c', '#d98a86', '#a7809a'].reverse().forEach((s, i) => c.rect(0, i * 11, 200, 12, s));
-  c.rect(150, 22, 9, 9, '#fbe3a4').rect(149, 24, 11, 5, '#fbe3a4');
-  c.rect(0, 34, 200, 12, '#8b6f8a');
-  for (let i = 0; i < 14; i++) c.rect(i * 15, 28 + ((i * 7) % 8), 11, 14, '#6d5b7b').rect(i * 15 + 3, 31 + ((i * 7) % 8), 2, 2, '#fbe3a4');
-  c.rect(0, 46, 200, 10, '#3d4a4f').rect(0, 45, 200, 1, K);
-  c.box(34, 14, 96, 32, '#d8a184', K).box(74, 5, 16, 11, '#d8a184', K).box(78, 7, 8, 7, WHITE, K).rect(82, 9, 1, 2, K).rect(82, 11, 2, 1, K);
-  for (let f = 0; f < 3; f++) for (let i = 0; i < 10; i++) {
-    const lit = f === 0 && i >= 6 && i <= 8;
-    if (!(f === 2 && (i === 4 || i === 5))) c.box(38 + i * 9, 18 + f * 9, 7, 6, lit ? '#9df0c0' : f === 1 && i === 2 ? '#fbe3a4' : '#5e6c84', K);
-  }
-  c.box(74, 35, 16, 11, '#5e4a44', K).rect(81, 36, 1, 10, K);
-  for (const x of [14, 140, 178]) c.rect(x + 1, 16, 2, 30, '#5f3c2a').rect(x - 6, 13, 16, 2, '#2a6249').rect(x - 4, 11, 12, 2, '#3f8f68').rect(x - 8, 15, 4, 3, '#2a6249').rect(x + 8, 15, 4, 3, '#2a6249');
-  // a student on the way home, still thinking about a problem
-  c.rect(108, 40, 4, 4, '#26343b').rect(107, 44, 6, 6, WHITE).rect(107, 50, 6, 4, '#27507f').rect(113, 44, 3, 5, '#cf4b42');
-  return c.picture(label);
-}

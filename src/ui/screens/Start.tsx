@@ -2,12 +2,12 @@ import type { BackgroundId } from '../../core/types.ts';
 import { BACKGROUNDS } from '../../data/backgrounds.ts';
 import { setName, type Command } from '../commands.ts';
 import { Button, Page, PrimaryButton } from '../components/controls.tsx';
-import { Icon, Pixel, Scene } from '../components/Pixel.tsx';
+import { Icon, Pixel, Title } from '../components/Pixel.tsx';
 import { cx } from '../cx.ts';
 import { useI18n } from '../i18n.ts';
 import type { Picture } from '../pixel/canvas.ts';
 import { HEAD_IDS, HEADS, OUTFIT_IDS, OUTFITS } from '../pixel/look.ts';
-import { portrait, swatch, titleScene } from '../pixel/scenes.ts';
+import { portrait, swatch } from '../pixel/scenes.ts';
 import { NAME_LENGTH } from '../prefs.ts';
 import { ui } from '../store.ts';
 import s from './Start.module.css';
@@ -20,7 +20,7 @@ export function Start() {
     <Page title={<h1>{L('TOI 模擬器：資訊選手之路', 'TOI Sim: Road to IOI')}</h1>}>
       <div class={cx('panel', s.start)}>
         <div class={s.intro}>
-          <Scene class={s.title} picture={titleScene(L('黃昏的學校，頂樓的電腦教室還亮著', 'A school at dusk; the computer room upstairs is still lit'))} />
+          <Title class={s.title} label={L('黃昏的學校，頂樓的電腦教室還亮著', 'A school at dusk; the computer room upstairs is still lit')} />
           <div>
             <p>
               {L(

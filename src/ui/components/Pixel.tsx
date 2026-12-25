@@ -8,6 +8,7 @@ import { iconPicture } from '../pixel/icons.ts';
 import { screenPicture, type Screen } from '../pixel/screen.ts';
 import { SKY_FRAME_MS, skyPicture, type Sky } from '../pixel/sky.ts';
 import type { ActorAt, Arrival, Stage } from '../pixel/stage.ts';
+import { TITLE_FRAME_MS, titleClouds, titleLife, titleScene } from '../pixel/title.ts';
 import s from './Pixel.module.css';
 
 export const Paths = ({ of }: { of: Picture }) => <>{of.paths.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}</>;
@@ -72,6 +73,35 @@ function Weather({ sky }: { sky: Sky }) {
 }
 
 export const Scene = ({ picture, class: cls, act }: { picture: Picture | Stage; class?: string; act?: Act | null }) => <Pixel picture={picture} act={act} class={cx('scene', cls)} />;
+
+/** A picture with the character in it, as a photo: nothing moves. */
+export function Still({ picture: { w, h, back, front, actor, arrival } }: { picture: Stage }) {
+  return (
+    <svg class="px" viewBox={`0 0 ${w} ${h}`} shape-rendering="crispEdges" aria-hidden="true">
+      <Paths of={back} />
+      <g transform={`translate(${actor.x - ORIGIN.x} ${actor.y - ORIGIN.y})`}><Paths of={actorPicture(actor.look, MOOD_POSE[actor.mood])} /></g>
+      {arrival && <g transform={`translate(${arrival.x} ${arrival.y})`}><Paths of={arrival.picture} /></g>}
+      <Paths of={front} />
+    </svg>
+  );
+}
+
+/** The school on the start screen. */
+export function Title({ class: cls, label }: { class?: string; label: string }) {
+  const { w, h, far, near } = titleScene();
+  return (
+    <svg class={cx('px scene', cls)} viewBox={`0 0 ${w} ${h}`} shape-rendering="crispEdges" role="img" aria-label={label}>
+      <Paths of={far} />
+      <Moving frames={titleClouds} />
+      <g><Paths of={near} /></g>
+      <Moving frames={titleLife} />
+    </svg>
+  );
+}
+function Moving({ frames }: { frames: (frame: number) => Picture }) {
+  const frame = useClock(() => (wantsStill() ? 0 : Math.floor(clockNow() / TITLE_FRAME_MS)));
+  return <g data-moving><Paths of={frames(frame)} /></g>;
+}
 
 export function Icon({ id }: { id: string }) {
   const picture = iconPicture(id);

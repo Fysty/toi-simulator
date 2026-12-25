@@ -3,10 +3,11 @@
 import {
   advanceWeek, enterPendingContest, leaveChance, newGame, requestLeave, seeEnding, slotsFor,
 } from '../core/game.ts';
-import { isAvailable } from '../core/activities.ts';
+import { ACTIVITIES, isAvailable } from '../core/activities.ts';
 import { FINAL_WINDOW } from '../core/contestSession.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
 import type { ActivityId, BackgroundId, GameState, HeadId, LiveSession, Look, Message, OutfitId, TopicId } from '../core/types.ts';
+import { calendarEvents, placeOf, shownWeek } from './calendarModel.ts';
 import { isCard } from './cards.ts';
 import { clockNow } from './clock.ts';
 import { reactionTo, verdictIn } from './contest/reaction.ts';
@@ -119,6 +120,7 @@ export function dispatch(c: Command) {
       return update();
     case 'pick':
       setSlot(game, c.activity);
+      ui.unlocked = ui.unlocked.filter((id) => id !== c.activity);
       showPicked(game);
       ui.slot = Math.min(currentSlot(game) + 1, slotsFor(game) - 1); // on to the next slot
       return update();
@@ -169,7 +171,7 @@ function startGame() {
   const seed = ui.seed.trim();
   ui.game = newGame({ name: prefs.name, backgroundId: prefs.bg, look: prefs.look, seed: seed ? Number(seed) : undefined });
   saveGame(ui.game);
-  Object.assign(ui, { seed: '', slot: 0, drawer: null, cards: [], history: false });
+  Object.assign(ui, { seed: '', slot: 0, drawer: null, cards: [], history: false, unlocked: [] });
   markJournalRead();
   update({ fresh: true, top: true });
 }
@@ -242,11 +244,19 @@ function playWeek(game: GameState) {
   else finishWeek();
 }
 
+/** The activities there are now and were not before. */
+const opened = (before: GameState, after: GameState) =>
+  (Object.keys(ACTIVITIES) as ActivityId[]).filter((id) => isAvailable(after.player, id) && !isAvailable(before.player, id));
+
 /** Show the week that was just played. */
 export function finishWeek() {
   if (!ui.playing) return;
   const { next, cards, timer } = ui.playing;
   clearTimeout(timer);
+  const old = ui.game!;
+  const place = (g: GameState) => placeOf(g, shownWeek(g), calendarEvents(g));
+  ui.leaving = ui.anim && place(old) !== place(next) ? old : null;
+  ui.unlocked = opened(old, next);
   Object.assign(ui, { playing: null, game: next, cards, slot: 0, act: null, news: ui.anim });
   // An ordinary week keeps the scroll position, so on a phone the button stays
   // under the thumb. A contest or the ending puts its button at the top.

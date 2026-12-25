@@ -13,6 +13,13 @@
 .activities { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .activity { display: flex; align-items: center; gap: 5px; padding: 3px 6px; font-size: 0.82rem; line-height: 1.2; text-align: left; }
 .activity.on { outline: 3px solid var(--mark); outline-offset: -1px; }
+/* Open since this week. */
+.unlocked { position: relative; }
+.badge { margin-left: auto; padding: 0 5px; font-size: 0.72rem; line-height: 1.5; background: var(--bad); color: var(--panel); }
+:global(.fresh) .unlocked { animation: pop 0.5s steps(8) 0.35s; }
+:global(.fresh) .badge { animation: badge 0.35s steps(2) 0.85s 2; }
+@keyframes pop { 0% { transform: scale(0.3); } 55% { transform: scale(1.12); } 80% { transform: scale(0.96); } }
+@keyframes badge { 50% { transform: scale(1.4); } }
 /* Contests stand out from practice. */
 .bold { font-weight: 600; }
 .description { margin: 6px 0 0; min-height: 1.5em; font-size: 0.82rem; color: var(--muted); }

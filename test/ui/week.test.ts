@@ -1,6 +1,7 @@
 // The start and week screens: saves, the remembered plan, keyboard, animation.
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { weekInfo } from '../../src/core/calendar.ts';
 import { slotsFor } from '../../src/core/game.ts';
 import { TOPICS } from '../../src/data/topics.ts';
 import { moodOf, poseAt } from '../../src/ui/pixel/actor.ts';
@@ -343,4 +344,64 @@ test('burned out: the colours go while the card is up', () => {
   }
   assert.ok(seen);
   click('anim');
+});
+
+test('a new place slides in, once, after the cards', () => {
+  store.setItem('toi-sim-anim', 'on');
+  const week = Array.from({ length: 60 }, (_, w) => w).find((w) => w > 10 && !weekInfo(w).vacation && weekInfo(w + 1).vacation)!;
+  load(gameAt(week - 1));
+  const play = () => {
+    key('Enter');
+    key('Enter');
+    while (has('card')) {
+      assert.ok(!$('.sliding'));
+      key('Enter');
+    }
+  };
+  play();
+  assert.ok(!$('.page'), 'still at school');
+  play();
+  assert.ok($('.page.sliding'), 'the holidays begin');
+  key('g');
+  assert.ok(!$('.page'), 'only once');
+  key('Escape');
+  click('anim');
+  play();
+  assert.ok(!$('.page'));
+});
+
+test('a new activity is marked until it is picked', () => {
+  store.setItem('toi-sim-anim', 'on');
+  let seen = false;
+  for (let seed = 1; seed < 40 && !seen; seed++) {
+    const g = gameAt(30, { seed });
+    g.player.motivation = 95;
+    g.player.skills.impl = 40;
+    load(g);
+    assert.ok(!has('pick:training') && !$('.badge'));
+    for (let week = 0; week < 6 && !seen && has('next'); week++) {
+      key('Enter');
+      key('Enter');
+      closeCards();
+      seen = has('pick:training');
+    }
+  }
+  assert.ok(seen);
+  assert.equal(button('pick:training')!.querySelector('.badge')!.textContent, '新');
+  assert.equal($$('.badge').length, 1);
+  click('pick:games');
+  assert.ok($('.badge'));
+  click('pick:training');
+  assert.ok(!$('.badge'));
+});
+
+test('a skill that goes past 20 lights up', () => {
+  load(gameAt(4, { skill: 19 }));
+  for (let i = 0; i < 4; i++) setSlot(i, 'judge');
+  click('focus:dp');
+  click('next');
+  closeCards();
+  const after = saved().player.skills;
+  assert.ok(Math.round(after.dp) >= 20);
+  for (const [id, v] of Object.entries(after)) assert.equal(button(`focus:${id}`)!.classList.contains('reached'), Math.round(v) >= 20, id);
 });

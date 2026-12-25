@@ -1,0 +1,14 @@
+.photos { list-style: none; margin: 0 -10px; padding: 6px 10px; overflow-x: clip; display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 16px 14px; align-items: start; }
+.photo { padding: 8px 8px 10px; background: #fdfbf2; color: #26343b; border: 2px solid #26343b; box-shadow: 3px 3px 0 rgba(15, 22, 28, 0.35); transform: rotate(var(--tilt)); }
+.photo svg { width: 100%; height: auto; }
+.photo time { display: block; margin-top: 6px; font-size: 0.72rem; color: #5d6b70; font-variant-numeric: tabular-nums; }
+.photo p { margin: 2px 0 0; font-size: 0.8rem; line-height: 1.4; }
+.sad svg { filter: saturate(0.55); }
+.waiting { visibility: hidden; }
+.falling { animation: wait var(--late); }
+@keyframes wait { from, to { visibility: hidden; } }
+.falling .photo { animation: fall 0.35s steps(6) var(--late); }
+@keyframes fall { from { transform: translateY(-70px) rotate(calc(var(--tilt) * -4)) scale(1.25); } 75% { transform: translateY(4px) rotate(var(--tilt)); } }
+@media (max-width: 480px) {
+  .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+}

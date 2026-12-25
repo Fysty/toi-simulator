@@ -60,6 +60,10 @@ export interface UiState {
   bell: boolean;
   /** There is a certificate that has not been on the wall yet. */
   award: boolean;
+  /** The game of the week before, when the character was somewhere else: its picture slides away. */
+  leaving: GameState | null;
+  /** Activities that opened just now, until they are picked or another week goes by. */
+  unlocked: ActivityId[];
   /** This render shows something new, so entrance animations play. */
   fresh: boolean;
   /** Counts the fresh renders. The screen is keyed by it: animations start on new elements only. */
@@ -91,6 +95,8 @@ const initial = (preview?: ContestPreview): UiState => ({
   entering: null,
   bell: false,
   award: false,
+  leaving: null,
+  unlocked: [],
   playing: null,
   fresh: true,
   epoch: 0,
@@ -169,7 +175,7 @@ export function update({ fresh = false, top = false } = {}) {
   const byKeyboard = !!action && el!.matches(':focus-visible');
   if (action && !byKeyboard) (el as HTMLElement).blur();
   paint();
-  if (!ui.cards.length && currentScreen() === 'week') ui.news = ui.award = false; // a card covers what is new: it waits
+  if (!ui.cards.length && currentScreen() === 'week') Object.assign(ui, { news: false, award: false, leaving: null }); // a card covers what is new: it waits
   if (byKeyboard && !el!.isConnected) document.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
   if (top) window.scrollTo({ top: 0 });
 }

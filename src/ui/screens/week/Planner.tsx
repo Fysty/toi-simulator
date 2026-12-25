@@ -39,10 +39,10 @@ export function Planner({ game, events, class: cls }: { game: GameState; events:
             const on = id === plan[slot];
             return (
               <Button
-                key={id} command={{ type: 'pick', activity: id }} class={cx(s.activity, colours[GROUP[id]], id === 'virtual' && s.bold, on && s.on)}
+                key={id} command={{ type: 'pick', activity: id }} class={cx(s.activity, colours[GROUP[id]], id === 'virtual' && s.bold, on && s.on, ui.unlocked.includes(id) && s.unlocked)}
                 aria-pressed={on} title={tr(ACTIVITIES[id].desc)} data-activity={id}
               >
-                <Icon id={id} /><span>{tr(ACTIVITIES[id])}</span>
+                <Icon id={id} /><span>{tr(ACTIVITIES[id])}</span>{ui.unlocked.includes(id) && <b class={s.badge}>{L('新', 'New')}</b>}
               </Button>
             );
           })}

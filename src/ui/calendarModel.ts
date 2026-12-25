@@ -82,6 +82,9 @@ export const timedBlocks = (events: CalendarEvent[]): (NamedBlock & { event: Cal
 const campOf = (events: CalendarEvent[]) => events.find((e) => e.kind === 'camp' && e.eligible);
 
 /** Where the character spends a week. events: this week's. A contest waiting to be entered is no longer among them. */
+/** The week on screen: before a contest or the ending it is still the one that just played. */
+export const shownWeek = (game: Pick<GameState, 'pendingContest' | 'ending' | 'week'>) => (game.pendingContest || game.ending ? game.week - 1 : game.week);
+
 export function placeOf(game: Pick<GameState, 'pendingContest'>, week: number, events: CalendarEvent[]): 'class' | 'home' | 'camp' | 'ioi' {
   const id = game.pendingContest?.contestId;
   const camp = CAMPS.has(id) ? id : campOf(events.filter((e) => e.week === week))?.id;

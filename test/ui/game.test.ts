@@ -89,5 +89,6 @@ test('a whole game, from the first week to the ending', () => {
   if (has('card')) click('card');
   click('ending');
   assert.match(text(), /再玩一次|Play again/);
+  assert.ok($$('.photos .photo svg').length > 3 && !$('.photos .waiting'));
   for (const [what, n] of Object.entries(seen)) if (!['dayBreaks', 'gaps'].includes(what)) assert.ok(n > 0, `never seen: ${what}`);
 });

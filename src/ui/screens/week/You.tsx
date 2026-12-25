@@ -3,11 +3,11 @@ import { weekInfo } from '../../../core/calendar.ts';
 import type { GameState, Stats } from '../../../core/types.ts';
 import { SCHEDULE } from '../../../data/schedule.ts';
 import { TOPICS } from '../../../data/topics.ts';
-import { placeOf, type CalendarEvent } from '../../calendarModel.ts';
+import { calendarEvents, placeOf, shownWeek, type CalendarEvent } from '../../calendarModel.ts';
 import { Button, Kbd } from '../../components/controls.tsx';
 import { Count } from '../../components/Count.tsx';
 import { StatRow } from '../../components/Meter.tsx';
-import { Scene } from '../../components/Pixel.tsx';
+import { Scene, Still } from '../../components/Pixel.tsx';
 import { Sparkline } from '../../components/RatingGraph.tsx';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
@@ -28,6 +28,20 @@ const MOOD: Record<Mood, [zh: string, en: string]> = {
   burnout: ['燃燒殆盡', 'Burned out'],
 };
 
+function roomOf(game: GameState, week: number, events: CalendarEvent[], label = '') {
+  const last = game.log.at(-1);
+  return roomScene(game.player, {
+    place: placeOf(game, week, events),
+    week,
+    month: weekInfo(week).month,
+    typhoon: last?.messages.some((m) => m.art === 'typhoon'),
+    newYear: weekInfo(week).weekOfYear === NEW_YEAR,
+    plan: last?.plan,
+    label,
+    newAward: game === ui.game && ui.award && !ui.cards.length,
+  });
+}
+
 /** week: the one on the header. */
 export function You({ game, week, events }: { game: GameState; week: number; events: CalendarEvent[] }) {
   const { L } = useI18n();
@@ -40,19 +54,8 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
   return (
     <section class={cx('panel', s.you, ui.news && !ui.cards.length && 'news')}>
       <div class={s.room}>
-        <Scene
-          picture={roomScene(p, {
-            place: placeOf(game, week, events),
-            week,
-            month: weekInfo(week).month,
-            typhoon: last?.messages.some((m) => m.art === 'typhoon'),
-            newYear: weekInfo(week).weekOfYear === NEW_YEAR,
-            plan: last?.plan,
-            label: mood,
-            newAward: ui.award && !ui.cards.length,
-          })}
-          act={ui.act}
-        />
+        <Scene picture={roomOf(game, week, events, mood)} act={ui.act} class={ui.leaving && !ui.cards.length ? s.incoming : undefined} />
+        {ui.leaving && <div class={cx(s.page, !ui.cards.length && s.sliding)} aria-hidden="true"><Still picture={roomOf(ui.leaving, shownWeek(ui.leaving), calendarEvents(ui.leaving))} /></div>}
         <span class={s.mood}>{mood}</span>
       </div>
       <StatRow label={L('體力', 'Energy')} value={now.energy} warn={p.energy < 25} delta={delta.energy} />
@@ -78,6 +81,9 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
   );
 }
 
+/** Whether the last change went past 20, 40, 60 or 80. */
+const reached = (value: number, delta = 0) => delta > 0 && [20, 40, 60, 80].some((m) => Math.round(value) >= m && Math.round(value) - delta < m);
+
 /** Always visible: the topics (click to focus) and the general skills 實作, speed and debugging. */
 function Skills({ now, delta }: { now: Stats; delta: StatDelta }) {
   const { L, tr } = useI18n();
@@ -87,15 +93,15 @@ function Skills({ now, delta }: { now: Stats; delta: StatDelta }) {
       {TOPICS.map((t) => {
         const on = t.id === ui.prefs.focus;
         return (
-          <Button key={t.id} command={{ type: 'focus', topic: t.id }} class={cx(s.skill, on && s.on)} title={tr(t)} aria-pressed={on}>
+          <Button key={t.id} command={{ type: 'focus', topic: t.id }} class={cx(s.skill, on && s.on, reached(now.skills[t.id], delta.skills?.[t.id]) && s.reached)} title={tr(t)} aria-pressed={on}>
             <StatRow label={tr(t)} value={now.skills[t.id]} delta={delta.skills?.[t.id]} />
           </Button>
         );
       })}
       <hr />
-      <div class={s.skill}><StatRow label={L('實作', 'Implementation')} value={now.impl} delta={delta.impl} /></div>
-      <div class={s.skill}><StatRow label={L('手速', 'Speed')} value={now.speed} delta={delta.speed} /></div>
-      <div class={s.skill}><StatRow label={L('除錯', 'Debugging')} value={now.debug} delta={delta.debug} /></div>
+      <div class={cx(s.skill, reached(now.impl, delta.impl) && s.reached)}><StatRow label={L('實作', 'Implementation')} value={now.impl} delta={delta.impl} /></div>
+      <div class={cx(s.skill, reached(now.speed, delta.speed) && s.reached)}><StatRow label={L('手速', 'Speed')} value={now.speed} delta={delta.speed} /></div>
+      <div class={cx(s.skill, reached(now.debug, delta.debug) && s.reached)}><StatRow label={L('除錯', 'Debugging')} value={now.debug} delta={delta.debug} /></div>
     </div>
   );
 }

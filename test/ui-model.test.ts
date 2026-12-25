@@ -22,6 +22,7 @@ import { screenPicture } from '../src/ui/pixel/screen.ts';
 import { reactionTo } from '../src/ui/contest/reaction.ts';
 import { rankContest } from '../src/core/contest/ranking.ts';
 import { placeAt, scoreBar } from '../src/ui/contest/standing.ts';
+import { isLit, titleClouds, titleLife, titleScene } from '../src/ui/pixel/title.ts';
 import { queueScene, WALK } from '../src/ui/pixel/queue.ts';
 import type { ContestId, FinalizedResult, TopicId } from '../src/core/types.ts';
 import { skyPicture, weatherOf } from '../src/ui/pixel/sky.ts';
@@ -141,7 +142,7 @@ test('pixel art: 12×12 icons with known colours, one per activity; every pictur
       const q = { ...p, ...flags };
       assert.ok(PLACES.every((place) => [1, 8].every((month) => drawn(roomScene(q, { place, month, week: 3, newYear: month === 1 })))) && drawn(portrait(lookOf(q), moodOf(q))));
     }
-    for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation']) assert.ok(drawn(picture(art, p)), art);
+    for (const art of ['burnout', 'cut', 'national_team', 'training_invite', 'gsat', 'rank_up', 'award', 'graduation', 'qualify', 'lounge', 'comeback']) assert.ok(drawn(picture(art, p)), art);
   }
   for (const bg of BACKGROUNDS) assert.ok(iconPicture(`bg_${bg.id}`), bg.id);
   for (const id of Object.keys(CONTESTS)) assert.ok(drawn(contestScene(id, { look: DEFAULT_LOOK, left: 0.5 })), id);
@@ -412,4 +413,16 @@ test('a new certificate comes to the wall by itself, and stays where it was put'
   }
   assert.equal(room('camp', true).arrival, undefined);
   assert.equal(picture('rank_up', p).arrival!.how, 'rise');
+});
+
+test('the start screen: things move, the computer room stays lit, and lights go on and off', () => {
+  const { far, near } = titleScene();
+  assert.ok(far.paths.length && near.paths.length);
+  assert.notDeepEqual(titleClouds(0), titleClouds(200));
+  let lit = 0;
+  for (let frame = 0; frame < 3000; frame += 7) {
+    assert.ok(titleLife(frame).paths.some(([fill]) => fill === '#9df0c0'));
+    lit += Number(isLit(1, 3, frame));
+  }
+  assert.ok(lit > 10 && lit < 300, String(lit));
 });
