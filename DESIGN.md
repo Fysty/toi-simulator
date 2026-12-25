@@ -91,6 +91,13 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 * Each problem has a difficulty, one or more weighted topics
   (`topics: [{id, w}]`), and subtasks whose requirements step up toward the
   full difficulty. The first subtask is "brute force" and leans on the 實作 stat.
+* Each new 初選 paper has at least three distinct primary topics. NHSPC and
+  each TOI selection camp stage require four. Each primary can appear at
+  most three times. The two mocks in a stage share one limit, so one round
+  can fill gaps left by the other. The generator reserves room for unseen
+  topics as it draws each slot and keeps the original difficulty roll.
+  Explicit papers and saved rounds keep their original questions. 區賽,
+  IOICamp, APIO, IOI and APCS retain their existing draws.
 * Subtask counts (user's notes, 2026-12: 「題目不該有只有 100 分一個子題」,
   「TOI 的題目子題應該要相對多」): every problem has **at least 2** subtasks
   (no single all-or-nothing 100-point problem, APCS included). 區賽 2–3,
@@ -137,6 +144,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     problem.
   * A correct idea can still be WA (`bugChance`, driven by debug, impl and stress) or
     TLE/MLE; the broken set stays pending for 除錯 / 壓常.
+  * On a supplied paper with custom test cases, a combined draft tests each
+    independent solution. A quick check shares three samples across them.
+    A thorough check runs all distinct batches until the first discrepancy.
+    Each batch can reuse a compatible implemented reference. The script and
+    a general reference are built at most once per problem.
 * NPCs and 自動打完 use a greedy policy under the same rules (they read
   before attempting), choosing singles or the full-solution set by
   `P(solve) × gain / minutes`. NPCs judge with the true topics and difficulty

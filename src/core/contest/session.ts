@@ -9,7 +9,7 @@ import { normal, chance, weightedPick, randInt } from '../rng.ts';
 import { clamp } from '../util.ts';
 import { makeNpc, playerEntity } from './model.ts';
 import { describeImplementation } from './implementation.ts';
-import { generateProblems, compactProblem } from './problems.ts';
+import { generateProblems, compactProblem, planPapers } from './problems.ts';
 import { rankContest, cutoffGap } from './ranking.ts';
 import { DAY_EVENT_CHANCE } from './rules.ts';
 import { newRun, actRun, runSummary } from './run.ts';
@@ -60,10 +60,12 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   // Titles are unique across all days/rounds of one contest (a camp's 一模 and
   // 二模 included: every round's problems are generated here, up front).
   const used = new Set(meta.usedNames ?? []);
+  // Other contests retain their original day-by-day RNG order.
+  const planned = planPapers(def, rng, used, papers);
   for (let d = 0; d < nDays; d++) {
     // Optional supplied papers are shared by the field and the player.
     const paper = papers?.[d];
-    const problems = paper ?? generateProblems(def, rng, d, { used });
+    const problems = planned?.days[d] ?? paper ?? generateProblems(def, rng, d, { used });
     if (paper) for (const p of paper) used.add(p.name.zh);
     // As with generated problems, the player's debug modifiers only apply
     // after the NPC simulation. Both use the same question and base times.
@@ -95,6 +97,7 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
     day: 0,
     durations,
     problemsByDay,
+    ...(planned?.fallback && { paperFallback: planned.fallback }),
     noise,
     usedNames: [...used], // zh titles taken in this contest (plain JSON)
     npcTotals,

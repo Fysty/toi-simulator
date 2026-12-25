@@ -276,8 +276,15 @@ export interface Award extends Text {
   count?: number;
 }
 
+/** Limits on primary topics across a contest, including all of its rounds. */
+export interface TopicRule {
+  minDistinct: number;
+  maxPerTopic: number;
+}
+
 /** What it takes to generate a day's problems. */
 export interface ProblemSetDef {
+  topicRule?: TopicRule;
   problemsPerDay: number | [min: number, max: number];
   difficulty: [easiest: number, hardest: number];
   subtasks?: [min: number, max: number];
@@ -510,6 +517,8 @@ export interface Session extends SessionMeta {
   day: number;
   durations: number[];
   problemsByDay: Problem[][];
+  /** Only present if the available primary topics could not meet the limits. */
+  paperFallback?: { excess: number; missing: number };
   noise: number[][];
   npcTotals: number[];
   dayEvent: DayEvent | null;

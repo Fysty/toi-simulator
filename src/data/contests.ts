@@ -6,6 +6,8 @@
 // skipIf:     qualification that makes this contest unnecessary (e.g. 免初選)
 // missSchool: multi-week camps cost class time
 // problemsPerDay: number, or inclusive [min, max] rolled per round
+// topicRule: minimum distinct primary topics and maximum uses of one topic
+//            across all rounds. Only applied to newly generated papers.
 // days:       number of rounds; the result is ranked on the SUM over rounds
 // dayGap:     weeks between consecutive rounds (default 0 = all rounds in the
 //             contest's scheduled week). Round k is held in week (scheduled week
@@ -65,6 +67,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     qualifies: { id: 'nhspc', topK: 7 },
   },
   nhspc: {
+    topicRule: { minDistinct: 4, maxPerTopic: 3 },
     zh: '全國資訊學科能力競賽（NHSPC）',
     en: 'National HS Programming Contest (NHSPC)',
     entry: 'nhspc',
@@ -108,6 +111,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     awards: [],
   },
   toiPrelim: {
+    topicRule: { minDistinct: 3, maxPerTopic: 3 },
     zh: 'TOI 初選',
     en: 'TOI Preliminary Round',
     // APCS 實作 ≥ 3 級, or competed in the NHSPC final
@@ -124,6 +128,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     qualifies: { id: 'toi1', topK: 24 },
   },
   toi1: {
+    topicRule: { minDistinct: 4, maxPerTopic: 3 },
     zh: 'TOI 一階選訓營',
     en: 'TOI Stage-1 Selection Camp',
     entry: 'toi1',
@@ -145,6 +150,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     qualifies: { id: 'toi2', topK: 12 },
   },
   toi2: {
+    topicRule: { minDistinct: 4, maxPerTopic: 3 },
     zh: 'TOI 二階選訓營',
     en: 'TOI Stage-2 Selection Camp',
     entry: 'toi2',
