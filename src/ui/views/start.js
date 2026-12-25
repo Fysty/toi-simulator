@@ -2,7 +2,7 @@
 import { BACKGROUNDS } from '../../data/backgrounds.ts';
 import { CONTESTS } from '../../data/contests.ts';
 import { titleScene, portrait, picture } from '../pixel/scenes.js';
-import { weekRange } from '../calendarModel.js';
+import { weekRange } from '../calendarModel.ts';
 import { ratingChart } from '../rating.js';
 import { message } from './main.js';
 import { resultsTable } from './drawers.js';

@@ -9,8 +9,8 @@ import { BACKGROUNDS } from '../src/data/backgrounds.ts';
 import { CONTESTS } from '../src/data/contests.ts';
 import {
   dateOf, weekRange, slotTimes, calendarEvents, routineBlocks, decorBlocks, schoolBreaks, timedBlocks,
-} from '../src/ui/calendarModel.js';
-import { shownStats } from '../src/ui/stats.js';
+} from '../src/ui/calendarModel.ts';
+import { shownStats } from '../src/ui/stats.ts';
 import { statsSnapshot } from '../src/core/history.ts';
 import { ICONS, PALETTE, artIcon, icon } from '../src/ui/pixel/icons.js';
 import { roomScene, contestScene, picture, portrait, moodOf } from '../src/ui/pixel/scenes.js';

@@ -8,7 +8,7 @@ import { weekInfo } from '../../core/calendar.ts';
 import { TOPICS } from '../../data/topics.ts';
 import {
   calendarEvents, schoolBreaks, timedBlocks, routineBlocks, decorBlocks, slotTimes, dateOf, weekRange, DAY_START, DAY_END, DAY_NAMES,
-} from '../calendarModel.js';
+} from '../calendarModel.ts';
 import { icon, artIcon } from '../pixel/icons.js';
 import { roomScene, contestScene, picture, moodOf } from '../pixel/scenes.js';
 import { sparkline, titleOf } from '../rating.js';

@@ -1,5 +1,5 @@
 // Rating titles and graphs in the style of Codeforces: strings only, no DOM.
-import { weekRange } from './calendarModel.js';
+import { weekRange } from './calendarModel.ts';
 
 // Codeforces' own names, the same in both languages.
 export const TITLES = [

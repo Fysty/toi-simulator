@@ -6,21 +6,58 @@ import { roundGap } from '../core/contestSession.ts';
 import { hasQual } from '../core/player.ts';
 import { SCHEDULE } from '../data/schedule.ts';
 import { CONTESTS } from '../data/contests.ts';
+import type { ContestDef, ContestId, GameState, Lang, ScheduleEvent, Text } from '../core/types.ts';
+
+/** A stretch of a day; hours are fractional (13.5 = 13:30), day 0 = Monday. */
+export interface TimeSlot {
+  day: number;
+  from: number;
+  to: number;
+}
+export interface NamedBlock extends TimeSlot {
+  name: Text;
+}
+export type EventKind = 'exam' | 'apcs' | 'gsat' | 'flavor' | 'selection' | 'contest' | 'camp';
+/** Something on the calendar, placed on days of its week. */
+export interface CalendarEvent {
+  week: number;
+  id: string;
+  kind: EventKind;
+  name: Text;
+  /** The name without the round (「TOI 一階」 for 「TOI 一階 一模」). */
+  campName: Text;
+  /** First and last day. */
+  from: number;
+  to: number;
+  /** The day that counts in the coming-up list. */
+  on: number;
+  /** The mock exam of a TOI camp week. */
+  mock: NamedBlock | null;
+  /** 9:00 to 22:00. */
+  allDay: boolean;
+  /** Fixed hours on its first day. */
+  hours: [from: number, to: number] | null;
+  eligible: boolean;
+  /** 免考: already qualified for what it leads to. */
+  skipped?: boolean;
+  round?: number;
+}
+type SeededWeek = Pick<GameState, 'week' | 'seed'>;
 
 const DAY_MS = 864e5;
 const WEEK0 = Date.UTC(2026, 7, 3); // Monday of game week 0
 
 export const DAY_START = 7; // first hour on the timetable
 export const DAY_END = 24;
-export const DAY_NAMES = { zh: ['一', '二', '三', '四', '五', '六', '日'], en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] };
+export const DAY_NAMES: Record<Lang, string[]> = { zh: ['一', '二', '三', '四', '五', '六', '日'], en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] };
 
 /** Calendar date of a day (0 = Monday) in a game week. month is 1–12. */
-export function dateOf(week, day = 0) {
+export function dateOf(week: number, day = 0) {
   const d = new Date(WEEK0 + (week * 7 + day) * DAY_MS);
   return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
 }
 
-export function weekRange(week) {
+export function weekRange(week: number) {
   const a = dateOf(week);
   const b = dateOf(week, 6);
   return `${a.y}/${a.m}/${a.d} – ${b.m}/${b.d}`;
@@ -34,24 +71,24 @@ export function weekRange(week) {
 const MORNING = [9, 12];
 const EVENING = [19, 22];
 const AFTERNOON = [14, 17];
-const overlaps = (a, b) => a.day === b.day && a.from < b.to && b.from < a.to;
+const overlaps = (a: TimeSlot, b: TimeSlot) => a.day === b.day && a.from < b.to && b.from < a.to;
 /** Exams and contests at a fixed hour, mock exams of the TOI camps included: [{ day, from, to, event, name }]. */
-export const timedBlocks = (events) => events.flatMap((event) => {
+export const timedBlocks = (events: CalendarEvent[]): (NamedBlock & { event: CalendarEvent })[] => events.flatMap((event) => {
   if (event.hours) return [{ day: event.from, from: event.hours[0], to: event.hours[1], event, name: event.name }];
   return event.mock && event.eligible ? [{ ...event.mock, event }] : [];
 });
-const campOf = (events) => events.find((e) => e.kind === 'camp' && e.eligible);
-const inCamp = (camp, day) => !!camp && day >= camp.from && day <= camp.to;
+const campOf = (events: CalendarEvent[]) => events.find((e) => e.kind === 'camp' && e.eligible);
+const inCamp = (camp: CalendarEvent | undefined, day: number) => !!camp && day >= camp.from && day <= camp.to;
 
 /** The week's slots [{ day, from, to }]. events: this week's calendarEvents(). */
-export function slotTimes(state, events = []) {
+export function slotTimes(state: SeededWeek, events: CalendarEvent[] = []): TimeSlot[] {
   const { week, seed } = state;
   const n = slotsFor({ week });
   const { vacation } = weekInfo(week);
   const busy = timedBlocks(events);
   const camp = campOf(events);
   if (camp?.allDay) return [0, 1].flatMap((day) => [MORNING, AFTERNOON, EVENING].map(([from, to]) => ({ day, from, to }))).slice(0, n);
-  const all = [];
+  const all: TimeSlot[] = [];
   for (let day = 0; day < 7; day++) {
     for (const [from, to] of vacation || (day > 4 && !inCamp(camp, day)) ? [AFTERNOON, EVENING] : [EVENING]) {
       if (!busy.some((b) => overlaps(b, { day, from, to }))) all.push({ day, from, to });
@@ -67,17 +104,18 @@ export function slotTimes(state, events = []) {
 
 // ---------- events ----------
 // Which days of the week an event covers: [first day, last day].
-const DAYS_BY_TYPE = { exam: [2, 4], apcs: [5, 5], gsat: [4, 6], flavor: [0, 6], selection: [6, 6] };
-const DAYS_BY_ID = {
+type Days = [first: number, last: number];
+const DAYS_BY_TYPE: Record<string, Days> = { exam: [2, 4], apcs: [5, 5], gsat: [4, 6], flavor: [0, 6], selection: [6, 6] };
+const DAYS_BY_ID: Record<string, Days> = {
   ioicamp: [2, 6], ioi: [0, 5],
   national_training: [0, 5], science_qual_exam: [3, 4],
 };
 // TOI camps run from the Monday of the first week to the Saturday of the second,
 // with 一模 on the first Sunday and 二模 on the last Saturday.
-const TOI_CAMPS = new Set(['toi1', 'toi2']);
+const TOI_CAMPS = new Set<string | undefined>(['toi1', 'toi2']);
 const MOCK_DAYS = [6, 5];
-const CAMPS = new Set(['toi1', 'toi2', 'ioicamp', 'ioi', 'national_training']);
-const SHORT = {
+const CAMPS = new Set<string | undefined>(['toi1', 'toi2', 'ioicamp', 'ioi', 'national_training']);
+const SHORT: Partial<Record<ContestId, Text>> = {
   regional: { zh: '區賽', en: 'Regional' },
   nhspc: { zh: '全國賽', en: 'NHSPC' },
   ioicamp: { zh: 'IOICamp', en: 'IOICamp' },
@@ -87,39 +125,39 @@ const SHORT = {
   apio: { zh: 'APIO', en: 'APIO' },
   ioi: { zh: 'IOI', en: 'IOI' },
 };
-export const shortName = (id) => SHORT[id] ?? CONTESTS[id];
+export const shortName = (id: ContestId): Text => SHORT[id] ?? CONTESTS[id];
 
-function makeEvent(ev, week, extra = {}) {
-  const contest = ev.type === 'contest';
-  const def = contest ? CONTESTS[ev.id] : null;
-  const base = contest ? shortName(ev.id) : { zh: ev.zh, en: ev.en };
-  const round = contest && roundGap(def) > 0 ? roundName(extra.round ?? 0) : null;
+function makeEvent(ev: ScheduleEvent, week: number, extra: Partial<Pick<CalendarEvent, 'round' | 'eligible' | 'skipped'>> = {}): CalendarEvent {
+  const def: ContestDef | null = ev.type === 'contest' ? CONTESTS[ev.id] : null;
+  const base: Text = ev.type === 'contest' ? shortName(ev.id) : { zh: ev.zh, en: ev.en };
+  const hours = def && ([9, 9 + def.duration / 60] as [number, number]);
+  const round = def && roundGap(def) > 0 ? roundName(extra.round ?? 0) : null;
   const camp = CAMPS.has(ev.id);
   const mockDay = TOI_CAMPS.has(ev.id) ? MOCK_DAYS[extra.round ?? 0] : null;
-  const [from, to] = mockDay !== null ? [0, mockDay] : DAYS_BY_ID[ev.id] ?? DAYS_BY_TYPE[ev.type] ?? [5, 5];
+  const [from, to]: Days = mockDay !== null ? [0, mockDay] : DAYS_BY_ID[ev.id ?? ''] ?? DAYS_BY_TYPE[ev.type] ?? [5, 5];
   return {
     week,
     id: ev.id ?? ev.type,
-    kind: camp ? 'camp' : contest ? 'contest' : ev.type === 'custom' ? 'exam' : ev.type,
+    kind: camp ? 'camp' : ev.type === 'custom' ? 'exam' : ev.type,
     name: round ? { zh: `${base.zh} ${round.zh}`, en: `${base.en} ${round.en}` } : base,
     campName: base,
     from,
     to,
-    on: mockDay ?? from, // the day that counts in the coming-up list
-    mock: mockDay === null ? null : { day: mockDay, from: 9, to: 9 + def.duration / 60, name: round },
-    allDay: ev.id === 'ioicamp', // 9:00 to 22:00
-    hours: contest && !camp ? [9, 9 + def.duration / 60] : ev.type === 'apcs' ? [13, 17] : null,
+    on: mockDay ?? from,
+    mock: mockDay === null || !hours ? null : { day: mockDay, from: hours[0], to: hours[1], name: round ?? base },
+    allDay: ev.id === 'ioicamp',
+    hours: hours && !camp ? hours : ev.type === 'apcs' ? [13, 17] : null,
     eligible: true,
     ...extra,
   };
 }
 
-const byDay = (a, b) => a.week - b.week || a.on - b.on;
+const byDay = (a: CalendarEvent, b: CalendarEvent) => a.week - b.week || a.on - b.on;
 
 /** Everything from this week on, sorted. */
-export function calendarEvents(state) {
+export function calendarEvents(state: GameState): CalendarEvent[] {
   const p = state.player;
-  const out = [];
+  const out: CalendarEvent[] = [];
   if (state.week < TOTAL_WEEKS) {
     for (const u of upcomingEvents(state, TOTAL_WEEKS - state.week)) {
       const week = state.week + u.inWeeks;
@@ -136,18 +174,23 @@ export function calendarEvents(state) {
 }
 
 // ---------- everyday life on the timetable ----------
-const T = (zh, en) => ({ zh, en });
+const T = (zh: string, en: string): Text => ({ zh, en });
+
+export type RoutineKind = 'sleep' | 'commute' | 'class' | 'meal' | 'exam' | 'camp' | 'decor';
+export interface RoutineBlock extends NamedBlock {
+  kind: RoutineKind;
+}
 
 /** Fixed blocks of a week: sleep, commute, class, meals; camps and exams replace class. */
-export function routineBlocks(week, events = []) {
+export function routineBlocks(week: number, events: CalendarEvent[] = []): RoutineBlock[] {
   const vac = weekInfo(week).vacation;
   const camp = campOf(events);
   const exam = events.find((e) => e.kind === 'exam');
-  const out = [];
-  const add = (day, from, to, kind, name) => out.push({ day, from, to, kind, name });
+  const out: RoutineBlock[] = [];
+  const add = (day: number, from: number, to: number, kind: RoutineKind, name: Text) => out.push({ day, from, to, kind, name });
   for (let d = 0; d < 7; d++) {
     const weekend = d >= 5;
-    if (inCamp(camp, d)) {
+    if (camp && inCamp(camp, d)) {
       add(d, 7, 8, 'meal', T('早餐', 'Breakfast'));
       if (camp.allDay) add(d, 9, 22, 'camp', camp.campName);
       else if (camp.mock?.day === d) add(d, camp.mock.to + 1, 17, 'camp', camp.campName);
@@ -190,7 +233,7 @@ const CLASS = [
 ];
 
 /** A tiny hash-seeded generator, separate from state.rng so decoration never shifts the game. */
-function uiRng(seed, week) {
+function uiRng(seed: number, week: number) {
   let a = (Math.imul(seed >>> 0, 0x9e3779b1) ^ Math.imul(week + 1, 0x85ebca6b)) >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -201,21 +244,21 @@ function uiRng(seed, week) {
 }
 
 /** One or two little things of the week (plus one in class; at a camp, what people do there at night); same seed, same week, same answer. */
-export function decorBlocks(state, events = []) {
+export function decorBlocks(state: SeededWeek, events: CalendarEvent[] = []): RoutineBlock[] {
   const { week } = state;
   const { vacation, month } = weekInfo(week);
   const rnd = uiRng(state.seed, week);
-  const pick = (list) => list[Math.floor(rnd() * list.length)];
+  const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
   const pool = [...FREE, ...(month >= 6 && month <= 9 ? SUMMER : month === 12 || month <= 2 ? WINTER : [])];
   const camp = campOf(events);
   const taken = [...slotTimes(state, events), ...timedBlocks(events)];
   const places = [0, 1, 2, 3, 4, 5, 6].map((d) => [d, 19.5, 20.5]).concat(camp ? [] : [[5, 10, 11], [6, 10, 11]])
-    .map(([d, from, to]) => (camp?.allDay && inCamp(camp, d) ? [d, 22, 23] : [d, from, to]))
-    .filter(([day, from, to]) => !taken.some((t) => overlaps(t, { day, from, to })));
-  const out = [];
+    .map(([day, from, to]): TimeSlot => (camp?.allDay && inCamp(camp, day) ? { day, from: 22, to: 23 } : { day, from, to }))
+    .filter(({ day, from, to }) => !taken.some((t) => overlaps(t, { day, from, to })));
+  const out: RoutineBlock[] = [];
   const n = 1 + Math.floor(rnd() * 2);
   while (out.length < n && places.length) {
-    const [day, from, to] = places.splice(Math.floor(rnd() * places.length), 1)[0];
+    const { day, from, to } = places.splice(Math.floor(rnd() * places.length), 1)[0];
     const names = inCamp(camp, day) ? CAMP : pool;
     let name = pick(names);
     while (out.some((b) => b.name === name)) name = pick(names);
@@ -230,10 +273,16 @@ export function decorBlocks(state, events = []) {
 }
 
 // ---------- school breaks ----------
-/** { now, next }: the break this week is in and the one after it, as { zh, en, from, to } in game weeks, or null. */
-export function schoolBreaks(week) {
-  const off = (w) => w < TOTAL_WEEKS && weekInfo(w).vacation;
-  const at = (from) => {
+/** Winter or summer, from its first to its last game week. */
+export interface SchoolBreak extends Text {
+  from: number;
+  to: number;
+}
+
+/** The break this week is in and the one after it. */
+export function schoolBreaks(week: number): { now: SchoolBreak | null; next: SchoolBreak | null } {
+  const off = (w: number) => w < TOTAL_WEEKS && weekInfo(w).vacation;
+  const at = (from: number): SchoolBreak => {
     let to = from;
     while (off(to + 1)) to++; // the summer runs on into the next school year
     return { ...(dateOf(from).m < 6 ? T('寒假', 'Winter break') : T('暑假', 'Summer break')), from, to };

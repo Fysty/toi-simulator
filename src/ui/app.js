@@ -13,7 +13,7 @@ import { renderMain } from './views/main.js';
 import { renderDrawer, renderCard, isDrawer, isCard } from './views/drawers.js';
 import { renderStart, renderEnding } from './views/start.js';
 import { renderHistory } from './views/history.js';
-import { shownStats } from './stats.js';
+import { shownStats } from './stats.ts';
 import { bestTitle, titleIndex, TITLES } from './rating.js';
 
 const SAVE_KEY = 'toi-sim-save';
