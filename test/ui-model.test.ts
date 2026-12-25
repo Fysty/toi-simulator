@@ -20,8 +20,10 @@ import { roomScene } from '../src/ui/pixel/rooms.ts';
 import { contestScene, picture, portrait } from '../src/ui/pixel/scenes.ts';
 import { screenPicture } from '../src/ui/pixel/screen.ts';
 import { reactionTo } from '../src/ui/contest/reaction.ts';
-import { climb } from '../src/ui/contest/climb.ts';
-import type { FinalizedResult, TopicId } from '../src/core/types.ts';
+import { rankContest } from '../src/core/contest/ranking.ts';
+import { placeAt, scoreBar } from '../src/ui/contest/standing.ts';
+import { queueScene, WALK } from '../src/ui/pixel/queue.ts';
+import type { ContestId, FinalizedResult, TopicId } from '../src/core/types.ts';
 import { skyPicture, weatherOf } from '../src/ui/pixel/sky.ts';
 import { DEFAULT_LOOK, HEAD_IDS, lookOf, OUTFIT_IDS, randomLook, readLook } from '../src/ui/pixel/look.ts';
 import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.ts';
@@ -355,26 +357,47 @@ test('the rating line changes colour exactly where it crosses a threshold', () =
   assert.equal(titleRuns([1500, 1500]).length, 1);
 });
 
-test('the way up the ranking: above the line exactly when you got through', () => {
-  const seen = { through: 0, not: 0, none: 0 };
+test('the bars of the results: at or above a line exactly when you got what it is for', () => {
+  const seen: Record<string, number> = {};
+  const check = (id: ContestId, r: Pick<FinalizedResult, 'score' | 'maxScore' | 'cutoff' | 'selection' | 'award' | 'qualified'>, totals: number[]) => {
+    const def = CONTESTS[id];
+    const bar = scoreBar(def, r, totals);
+    for (const { kind, score } of bar.lines) {
+      assert.ok(score >= 0 && score <= bar.max);
+      const tiers = def.awards.map((a) => a.tier);
+      const got = kind === 'cutoff' ? !!r.qualified : !!r.award && tiers.indexOf(r.award.tier) <= tiers.indexOf(kind);
+      if (bar.score > 0 && bar.score !== score) assert.equal(bar.score > score, got, `${id} ${kind}`);
+      else if (bar.score > 0 && !bar.weighted) assert.ok(got);
+      seen[`${id} ${kind} ${got}`] = 1;
+    }
+    return bar.lines.map((x) => x.kind).join();
+  };
+  for (let score = 0; score <= 300; score += 7) {
+    const totals = Array.from({ length: 299 }, (_, i) => (i * 37) % 280);
+    for (const id of ['apio', 'ioi'] as const) assert.equal(check(id, rankContest(CONTESTS[id], score, totals, 300), totals), 'gold,silver,bronze');
+    for (const id of ['regional', 'nhspc'] as const) assert.equal(check(id, rankContest(CONTESTS[id], score, totals, 300), totals), 'cutoff');
+    assert.equal(check('ioicamp', rankContest(CONTESTS.ioicamp, score, totals, 300), totals), '');
+  }
+  for (const id of ['apio gold', 'ioi bronze', 'regional cutoff', 'nhspc cutoff']) assert.ok(seen[`${id} true`] && seen[`${id} false`], id);
+  // the 複選 goes by its own score
   for (let seed = 1; seed <= 12; seed++) {
     const g = newGame({ seed });
     for (const k of Object.keys(g.player.skills) as TopicId[]) g.player.skills[k] = 20 + seed * 5;
     while (!g.ending) advanceWeek(g, autoPlan(g));
-    for (const r of g.results as unknown as FinalizedResult[]) {
-      const { at, line } = climb(CONTESTS[r.contestId], r);
-      assert.ok(at >= 0 && at <= 100);
-      if (line === null) seen.none++;
-      else if (r.qualified) {
-        assert.ok(at > line, `${r.contestId} ${r.rank}/${r.fieldSize}`);
-        seen.through++;
-      } else if (r.gap !== null && r.gap > 0) {
-        assert.ok(at < line, `${r.contestId} ${r.rank}/${r.fieldSize}`);
-        seen.not++;
-      }
-    }
+    for (const r of g.results as unknown as FinalizedResult[]) if (r.selection?.stage === 'prelim') check('toi1', r, []);
   }
-  assert.ok(seen.through > 5 && seen.not > 5 && seen.none > 0, JSON.stringify(seen));
+  assert.ok(seen['toi1 cutoff true'] && seen['toi1 cutoff false']);
+  assert.deepEqual([[1, 101], [101, 101], [51, 101], [1, 1]].map(([rank, fieldSize]) => placeAt({ rank, fieldSize })), [100, 0, 50, 0]);
+});
+
+test('the queue: everyone else has another head, and you end up inside', () => {
+  for (const head of HEAD_IDS) {
+    const q = queueScene('regional', { head, outfit: 'coat' });
+    assert.equal(q.people.filter((p) => p.you).length, 1);
+    const you = q.people.find((p) => p.you)!;
+    assert.ok(you.x + ORIGIN.x > 0 && you.x + ORIGIN.x + WALK >= 122);
+    assert.ok(q.people.at(-1)!.x + ORIGIN.x + WALK <= 0, 'it does not end while you see it');
+  }
 });
 
 test('a new certificate comes to the wall by itself, and stays where it was put', () => {

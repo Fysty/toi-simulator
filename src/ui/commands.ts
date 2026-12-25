@@ -101,7 +101,7 @@ export function dispatch(c: Command) {
     case 'enter':
       if (!game.pendingContest) return;
       enterPendingContest(game);
-      openDoors();
+      queueUp();
       return leaveWeek(game);
     case 'ending':
       if (!game.ending) return;
@@ -185,15 +185,15 @@ export function setSlot(game: GameState, id: ActivityId) {
   savePrefs(ui.prefs);
 }
 
-const OPEN_MS = 1200; // see Doors.module.css
+const ENTER_MS = 3600; // see Queue.module.css
 /** Into the hall; drawn by the caller's update(). */
-function openDoors() {
+function queueUp() {
   if (!ui.anim) return;
-  ui.opening = setTimeout(doorsOpen, OPEN_MS);
+  ui.entering = setTimeout(goIn, ENTER_MS);
 }
-function doorsOpen() {
-  if (ui.opening) clearTimeout(ui.opening);
-  ui.opening = null;
+function goIn() {
+  if (ui.entering) clearTimeout(ui.entering);
+  ui.entering = null;
   update();
 }
 
@@ -257,7 +257,7 @@ export function finishWeek() {
 export function skipAnimation(): boolean {
   if (ui.playing) finishWeek();
   else if (ui.judging) ui.judging.done();
-  else if (ui.opening) doorsOpen();
+  else if (ui.entering) goIn();
   else return false;
   return true;
 }
@@ -287,7 +287,7 @@ function playContest(game: GameState, c: ContestCommand) {
   const awards = game.player.awards.length;
   runContestCommand(ui.contest, game, c);
   if (!ui.preview && c.act !== 'test' && c.act !== 'cancelTest') saveGame(game);
-  if (c.act === 'nextDay') openDoors();
+  if (c.act === 'nextDay') queueUp();
   ui.award = ui.anim && game.player.awards.length > awards;
   if (!game.pendingContest) ui.cards.push(...cardsIn(messages().slice(seen))); // the contest is over
   update({ fresh: NEWS.has(c.act) });

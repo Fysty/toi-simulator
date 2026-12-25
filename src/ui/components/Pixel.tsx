@@ -10,7 +10,7 @@ import { SKY_FRAME_MS, skyPicture, type Sky } from '../pixel/sky.ts';
 import type { ActorAt, Arrival, Stage } from '../pixel/stage.ts';
 import s from './Pixel.module.css';
 
-const Paths = ({ of }: { of: Picture }) => <>{of.paths.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}</>;
+export const Paths = ({ of }: { of: Picture }) => <>{of.paths.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}</>;
 
 /** A pixel picture as SVG; one with the character in it moves. act: what the character is doing. */
 export function Pixel({ picture, class: cls, act }: { picture: Picture | Stage; class?: string; act?: Act | null }) {

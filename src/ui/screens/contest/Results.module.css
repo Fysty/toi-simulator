@@ -10,16 +10,28 @@
 :global(.fresh) .reveal .step3 { animation: hold 1.8s; }
 @keyframes hold { from, to { visibility: hidden; } }
 
-/* The way up the ranking: last place on the left, first on the right. Room above for the word. */
-.climb { position: relative; height: 14px; margin: 30px 8px 14px; background: var(--bar); border: 2px solid var(--edge); }
-.climb > i { display: block; height: 100%; background: var(--contest); }
-.climb > b { position: absolute; top: -5px; width: 12px; height: 20px; margin-left: -6px; background: var(--mark); border: 2px solid var(--edge); }
-.climb > span { position: absolute; top: -8px; bottom: -8px; border-left: 3px dashed var(--bad); }
-.climb small { position: absolute; bottom: 100%; right: 0; transform: translateX(50%); white-space: nowrap; font-size: 0.74rem; line-height: 1.2; color: var(--bad); }
-:global(.fresh) .climb > i { animation: grow-up 1.6s; }
-:global(.fresh) .climb > b { animation: go-up 1.6s; }
-@keyframes grow-up { 0%, 56% { width: 0; animation-timing-function: steps(14); } }
-@keyframes go-up { 0%, 56% { left: 0; animation-timing-function: steps(14); } }
+/* Two bars: the score fills up, then a marker goes from the last place to yours, and only
+   then the score gets its lines. */
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; font-size: 0.88rem; }
+.row > span { min-width: 2.2em; color: var(--muted); }
+.track { position: relative; height: 16px; background: var(--bar); border: 2px solid var(--edge); }
+.track small { position: absolute; font-size: 0.74rem; line-height: 1.2; white-space: nowrap; }
+.scoreRow { margin: 24px 14px 24px 0; }
+.track > i { display: block; height: 100%; background: var(--contest); }
+.line { position: absolute; top: -6px; bottom: -6px; margin-left: -2px; border-left: 3px solid var(--bad); }
+.line small { bottom: calc(100% + 1px); left: 0; transform: translateX(-50%); font-weight: 700; color: var(--bad); }
+.line.gold { border-color: #d99a1c; } .line.silver { border-color: #8d9a9c; } .line.bronze { border-color: #b5673a; }
+.line.gold small, .line.silver small, .line.bronze small { color: var(--ink); }
+.line.silver small { bottom: auto; top: calc(100% + 1px); } /* the medals are close together */
+.placeRow { margin: 8px 14px 26px 0; }
+.placeRow .track { height: 8px; }
+.me { position: absolute; top: -8px; width: 12px; height: 20px; margin-left: -6px; background: var(--mark); border: 2px solid var(--edge); }
+.placeRow small { top: calc(100% + 8px); left: 0; color: var(--muted); }
+.placeRow small:last-child { left: auto; right: 0; }
+:global(.fresh) .track > i { animation: fill-up 0.9s; }
+:global(.fresh) .me { animation: go-up 1.7s; }
+@keyframes fill-up { 0%, 33% { width: 0; animation-timing-function: steps(12); } }
+@keyframes go-up { 0%, 58% { left: 0; animation-timing-function: steps(14); } }
 
 .reveal { position: relative; }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }

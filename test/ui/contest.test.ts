@@ -458,25 +458,25 @@ test('points: the solved boxes fill, and the score runs up to the right number',
   assert.ok(!$('.gain') && !$('.filling'));
 });
 
-test('the doors open once on the way in, and any input only skips them', () => {
+test('the queue on the way in: once, and any input only skips it', () => {
   store.setItem('toi-sim-anim', 'off');
   load(gameAt(weekOf('regional')));
   toContest(1);
   click('anim');
   click('enter');
-  assert.ok($('.doors'));
+  assert.ok($('.queue'));
   const before = store.getItem(SAVE);
   key('R', { shiftKey: true });
-  assert.ok(!$('.doors') && isLive());
+  assert.ok(!$('.queue') && isLive());
   assert.equal(store.getItem(SAVE), before);
   load();
-  assert.ok(!$('.doors'), 'not after a reload');
+  assert.ok(!$('.queue'), 'not after a reload');
 
   store.setItem('toi-sim-anim', 'off');
   load(gameAt(weekOf('regional')));
   toContest(1);
   click('enter');
-  assert.ok(!$('.doors'), 'not with animations off');
+  assert.ok(!$('.queue'), 'not with animations off');
   const g = saved();
   const run = g.pendingContest!.run!;
   // Into the last 15 minutes with a break
@@ -491,7 +491,7 @@ test('the doors open once on the way in, and any input only skips them', () => {
   click('anim');
 });
 
-test('the results: the climb, the confetti, and the certificate on the wall', async () => {
+test('the results: the bars, the confetti, and the certificate on the wall', async () => {
   store.setItem('toi-sim-anim', 'off');
   /** The results of a 全國賽 whose text has `what`. */
   const results = (skill: number, what: string, not = '-') => {
@@ -502,7 +502,7 @@ test('the results: the climb, the confetti, and the certificate on the wall', as
       toContest(1);
       click('enter');
       click('contest:auto');
-      assert.ok($('.climb > b') && !$('.confetti'));
+      assert.ok($('.placeRow .me') && $('.scoreRow [data-line="cutoff"]') && !$('.confetti'));
       if (text('.podium').includes(what) && !text('.podium').includes(not)) return saved();
     }
     throw new Error(`no result with ${what}`);

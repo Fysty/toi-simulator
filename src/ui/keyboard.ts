@@ -100,7 +100,7 @@ export function onKeyDown(ev: KeyboardEvent) {
     }
     return;
   }
-  if (ui.playing || ui.judging || ui.opening) {
+  if (ui.playing || ui.judging || ui.entering) {
     ev.preventDefault();
     if (!ev.repeat) skipAnimation();
     return;

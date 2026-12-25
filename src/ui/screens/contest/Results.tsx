@@ -4,15 +4,15 @@ import { roundStanding } from '../../../core/contestSession.ts';
 import { pendingResult } from '../../../core/game.ts';
 import { topicNames } from '../../../core/history.ts';
 import { finalPending } from '../../../core/selection.ts';
-import type { CompactProblem, GameState, Progress, RunSummary, Session } from '../../../core/types.ts';
+import type { CompactProblem, FinalizedResult, GameState, Progress, RunSummary, Session } from '../../../core/types.ts';
 import { CONTESTS } from '../../../data/contests.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
 import { Count } from '../../components/Count.tsx';
 import { Page, PrimaryButton } from '../../components/controls.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { GapLine, SelectionBlock } from '../../components/Selection.tsx';
-import { climb } from '../../contest/climb.ts';
 import { roundLabel } from '../../contest/labels.ts';
+import { placeAt, scoreBar, type ScoreBar } from '../../contest/standing.ts';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
 import { ui } from '../../store.ts';
@@ -60,14 +60,33 @@ function ProblemTable({ day, detail }: { day: { problems: CompactProblem[]; run:
   );
 }
 
-/** From the last place up to yours, and then the line you had to pass. */
-function Climb({ at, line }: { at: number; line: number | null }) {
+const at = (percent: number) => `${Math.max(0, Math.min(100, percent)).toFixed(1)}%`;
+
+/** The score first; the lines only come in when the place is out. */
+function ScoreRow({ bar }: { bar: ScoreBar }) {
+  const { L } = useI18n();
+  const name = { cutoff: L('晉級線', 'cutoff'), gold: L('金牌', 'gold'), silver: L('銀牌', 'silver'), bronze: L('銅牌', 'bronze') };
+  return (
+    <div class={cx(s.row, s.scoreRow, s.step1)}>
+      <span>{bar.weighted ? L('複選成績', 'Stage-1 score') : L('得分', 'Score')}</span>
+      <div class={s.track}>
+        <i style={{ width: at((bar.score / bar.max) * 100) }} />
+        {bar.lines.map(({ kind, score }) => <b key={kind} data-line={kind} class={cx(s.line, kind !== 'cutoff' && s[kind], s.step3)} style={{ left: at((score / bar.max) * 100) }}><small>{name[kind]} {score}</small></b>)}
+      </div>
+    </div>
+  );
+}
+
+/** The place: from the last one to yours. */
+function PlaceRow({ result: r }: { result: FinalizedResult }) {
   const { L } = useI18n();
   return (
-    <div class={cx(s.climb, s.step2)} aria-hidden="true">
-      <i style={{ width: `${at.toFixed(1)}%` }} />
-      {line !== null && <span class={s.step3} style={{ left: `${line.toFixed(1)}%` }}><small>{L('晉級線', 'cutoff')}</small></span>}
-      <b style={{ left: `${at.toFixed(1)}%` }} />
+    <div class={cx(s.row, s.placeRow, s.step2)}>
+      <span>{L('排名', 'Place')}</span>
+      <div class={s.track}>
+        <b class={s.me} style={{ left: at(placeAt(r)) }} />
+        <small>{L(`第 ${r.fieldSize} 名`, `#${r.fieldSize}`)}</small><small>{L('第 1 名', '#1')}</small>
+      </div>
     </div>
   );
 }
@@ -100,8 +119,9 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
           <Scene picture={scene} class={s.step3} />
           <div>
             <div class={cx(s.score, s.step1)}>{L('總分', 'Score')} <strong>{r.score}</strong> / {r.maxScore}</div>
+            <ScoreRow bar={scoreBar(def, r, session.npcTotals)} />
             <div class={cx(s.score, s.step2)}>{rankLabel}<strong><Count value={r.rank} from={ui.anim && ui.fresh ? r.fieldSize : undefined} ms={700} delay={900} /></strong>{L(` 名（共 ${r.fieldSize} 人）`, ` of ${r.fieldSize}`)}</div>
-            <Climb {...climb(def, r)} />
+            <PlaceRow result={r} />
             <div class={s.step3}>
               {r.award && <div class="gap good">{tr(r.award)}</div>}
               <GapLine result={r} />

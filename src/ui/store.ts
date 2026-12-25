@@ -54,8 +54,8 @@ export interface UiState {
   picked: { slot: number; n: number } | null;
   /** What the last submission brought, while animations are on. */
   gain: { problem: number; solved: number[]; points: number } | null;
-  /** The doors of the contest hall are opening. */
-  opening: ReturnType<typeof setTimeout> | null;
+  /** On the way into the contest hall (Queue.tsx). */
+  entering: ReturnType<typeof setTimeout> | null;
   /** The last action went into the last 15 minutes. */
   bell: boolean;
   /** There is a certificate that has not been on the wall yet. */
@@ -88,7 +88,7 @@ const initial = (preview?: ContestPreview): UiState => ({
   news: false,
   picked: null,
   gain: null,
-  opening: null,
+  entering: null,
   bell: false,
   award: false,
   playing: null,
@@ -105,7 +105,7 @@ export function stopTimers() {
   if (ui.playing) clearTimeout(ui.playing.timer);
   if (ui.judging) clearTimeout(ui.judging.timer);
   if (ui.reacting) clearTimeout(ui.reacting);
-  if (ui.opening) clearTimeout(ui.opening);
+  if (ui.entering) clearTimeout(ui.entering);
 }
 
 /** Start over from what localStorage holds, like a page load. */

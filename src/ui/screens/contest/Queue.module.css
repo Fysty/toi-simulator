@@ -1,0 +1,19 @@
+/* 3.6 s in all (ENTER_MS in commands.ts); then the contest is wiped in, and at rest nothing covers it. */
+.queue { position: fixed; inset: 0; z-index: 30; overflow: hidden; display: grid; place-items: center; background: linear-gradient(#b9b3a4 50%, #6f7e80 50%); clip-path: inset(0 0 0 100%); animation: go-in 3.6s; }
+@keyframes go-in { 0%, 90% { clip-path: inset(0); animation-timing-function: steps(8); } }
+.queue svg { display: block; width: 100%; height: 100%; }
+.queue text { font: 700 5.4px system-ui, 'Noto Sans TC', sans-serif; fill: #fdfbf2; }
+/* Lengths are picture pixels. */
+.walk { transform: translateX(var(--walk)); animation: walk 3.2s steps(84); }
+@keyframes walk { from { transform: none; } }
+.step { animation: step 0.5s steps(1) calc(var(--i) * -0.17s) infinite; }
+@keyframes step { 50% { transform: translateY(-1px); } }
+.you { fill: #f0be4a; stroke: #26343b; stroke-width: 0.6; }
+.name { position: absolute; top: 5%; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; max-width: calc(100vw - 24px); padding: 6px 22px; text-align: center; background: #fdfbf2; color: #26343b; border: 4px solid #26343b; }
+.name strong { font-size: 1.3rem; }
+
+/* Upright: the whole width of the picture, or half the queue would be cut off. */
+@media (orientation: portrait) {
+  .queue svg { height: auto; }
+  .name { top: 22%; }
+}
