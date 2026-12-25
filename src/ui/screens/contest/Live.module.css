@@ -103,6 +103,25 @@
 .keys { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 8px 0 0; }
 .keys kbd { margin: 0; }
 
+/* However far down a long problem list is scrolled, the header, the time bar, the verdict and the side stay.
+   The header has a fixed height, so that the others know where to stick. */
+@media (min-width: 801px) {
+  .judge { --top: 62px; --bars: calc(var(--top) + 14px); }
+  .judge .top { position: sticky; top: 0; z-index: 4; height: var(--top); flex-wrap: nowrap; }
+  .top > :first-child { min-width: 0; white-space: nowrap; }
+  .top > :first-child > * { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .top :global(.row) { flex: none; flex-wrap: nowrap; }
+  .timeBar { position: sticky; top: var(--top); z-index: 4; }
+  .main > .verdict { position: sticky; top: var(--bars); z-index: 2; }
+  .main [data-current] { scroll-margin: calc(var(--bars) + 54px) 0 8px; } /* below the verdict too */
+}
+/* In a very low window the side would not fit, so there it scrolls with the page. */
+@media (min-width: 801px) and (min-height: 560px) {
+  .side { position: sticky; top: var(--bars); z-index: 3; align-self: start; height: calc(100vh - var(--bars)); }
+  .side > * { flex: none; }
+  .side > .tasks { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .task:focus-visible { outline-offset: -3px; }
+}
 @media (max-width: 1100px) {
   .main > .submissions { grid-column: 1 / -1; min-height: 0; }
   .hall { display: none; }
