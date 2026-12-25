@@ -30,7 +30,7 @@ What to look for:
 - **Left out on purpose:** the CS club can give tips for the regional. The tutorial only hints that
   the club is worth a visit; do not mention the tips there.
 
-`test/roadmap.test.ts` checks that the roadmap's conditions agree with who the rules let in. No test
+`test/ui/roadmap.test.ts` checks that the roadmap's conditions agree with who the rules let in. No test
 checks the wording, so passing tests do not mean that the tutorial is still right.
 
 ## Before you finish

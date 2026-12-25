@@ -71,8 +71,13 @@ src/core/save.ts  save version and migrations: old saves are upgraded on load
 src/data/   content: topics, contests, schedule, events, backgrounds, names
 src/ui/     the page, see below
 scripts/    balance simulator
-test/       node:test suites; test/ui/ plays the real UI; test/fixtures/saves/
-            holds real saves from older versions, replayed by the golden test
+test/       node:test suites, by what they test:
+            contest/   playing a contest, its rounds, the TOI selection
+            problems/  generated problems and the written problem banks
+            game/      the week loop, stats, events, saves; the golden replay
+            ui/        the page's models, and the real UI played on jsdom
+            support/   helpers shared by the tests
+            fixtures/saves/  real saves from older versions of the game
 ```
 
 The UI goes in one direction: a button or key sends a command, the command changes
