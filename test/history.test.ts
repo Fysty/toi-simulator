@@ -126,7 +126,7 @@ test('interactive and headless play record the same history', () => {
 test('stat deltas', () => {
   const a = statsSnapshot({
     skills: Object.fromEntries(TOPIC_IDS.map((id) => [id, 10])),
-    speed: 10, debug: 10, energy: 80, stress: 30, motivation: 60, grades: 70, rating: null, apcs: null, gsat: null,
+    speed: 10, debug: 10, impl: 10, energy: 80, stress: 30, motivation: 60, grades: 70, rating: null, apcs: null, gsat: null,
   });
   const b = structuredClone(a);
   b.skills.dp = 12;

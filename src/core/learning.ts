@@ -5,8 +5,9 @@ import type { Player, TopicId } from './types.ts';
 // A softer cap keeps skill closer to linear in talent × practice, so the wide
 // talent spread (player.ts) and the amount of practice both show in results.
 // Target (DESIGN.md §3.3): a median grinder ends 高三 around 50, short of the
-// ~60+ needed for 二階; balanced players a few points lower.
-export const LEARN_RATE = 0.43;
+// ~60+ needed for 二階; balanced players a few points lower. (0.43 with 9
+// topics; 0.39 since 實作 left the topics and 8 share the practice.)
+export const LEARN_RATE = 0.39;
 export const SKILL_SOFTCAP = 40; // larger = slower diminishing returns
 
 // How much a study session on `topicId` raises the skill.
@@ -33,8 +34,10 @@ export function learn(p: Player, topicId: TopicId, base: number) {
   return gain;
 }
 
-// Same diminishing curve for meta stats (speed, debug).
-export function grow(p: Player, stat: 'speed' | 'debug', base: number) {
+// Same diminishing curve for the general skills (speed, debug, impl).
+export const GENERAL_STATS = ['speed', 'debug', 'impl'] as const;
+export type GeneralStat = (typeof GENERAL_STATS)[number];
+export function grow(p: Player, stat: GeneralStat, base: number) {
   p[stat] += (base * p.talent) / (1 + p[stat] / 40);
 }
 
@@ -47,7 +50,7 @@ export function weakestTopic(p: Player): TopicId {
     if (!ready && prereq.length) continue;
     if (best === null || p.skills[id] < p.skills[best]) best = id;
   }
-  return best ?? 'impl';
+  return best ?? TOPIC_IDS[0];
 }
 
 export const averageSkill = (p: Player) =>

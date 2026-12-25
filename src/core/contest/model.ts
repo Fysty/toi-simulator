@@ -13,9 +13,28 @@ export const problemTopics = (pr: TopicMix): TopicWeight[] =>
       ? [{ id: pr.primary!, w: 0.7 }, { id: pr.secondary, w: 0.3 }]
       : [{ id: pr.primary!, w: 1 }];
 
+// ---------- 實作 (the impl stat) ----------
+// 實作 is a general skill like speed and debug: it applies to every problem.
+// The knobs, all centred on IMPL_MID so a typical contestant is unchanged and
+// topic skill still decides what you can solve at all:
+//   time:  × (1 + IMPL_TIME × (IMPL_MID − impl) / 100): impl 0 → ×1.15, 100 → ×0.85
+//   WA:    × (1 + IMPL_BUG  × (IMPL_MID − impl) / 100): impl 0 → ×1.2,  100 → ×0.8
+//   brute-force subtasks: effective skill max(s, (1 − IMPL_BRUTE) s + IMPL_BRUTE × impl)
+export const IMPL_MID = 50;
+export const IMPL_TIME = 0.3;
+export const IMPL_BUG = 0.4;
+export const IMPL_BRUTE = 0.5;
+const implOf = (e: Entity) => clamp(e.impl ?? 0, 0, 120);
+export const implTimeFactor = (e: Entity) => clamp(1 + (IMPL_TIME * (IMPL_MID - implOf(e))) / 100, 0.75, 1.25);
+export const implBugFactor = (e: Entity) => clamp(1 + (IMPL_BUG * (IMPL_MID - implOf(e))) / 100, 0.7, 1.3);
+
+// A topic's skill; 'impl' from a session saved before 實作 left the topics
+// (save.ts keeps such problems as they were) reads the impl stat.
+const topicSkill = (e: Entity, id: string) => (id === 'impl' ? implOf(e) : (e.skills[id as keyof Skills] ?? 0));
+
 export function effectiveSkill(e: Entity, problem: TopicMix, subtask: Pick<Subtask, 'brute'>) {
-  let s = problemTopics(problem).reduce((a, t) => a + t.w * (e.skills[t.id] ?? 0), 0);
-  if (subtask.brute) s = Math.max(s, 0.5 * s + 0.5 * e.skills.impl);
+  let s = problemTopics(problem).reduce((a, t) => a + t.w * topicSkill(e, t.id), 0);
+  if (subtask.brute) s = Math.max(s, (1 - IMPL_BRUTE) * s + IMPL_BRUTE * implOf(e));
   s += e.form;
   s -= Math.max(0, e.stress - 60) / 6; // nerves
   return s;
@@ -32,10 +51,10 @@ export const pointsFactor = (points = 25) => clamp(Math.sqrt(points / 25), 0.5, 
 export function solveMinutes(e: Entity, subtask: Pick<Subtask, 'req' | 'points'>, eff: number) {
   const base = (12 + subtask.req * 0.4) * pointsFactor(subtask.points);
   const speedFactor = clamp(1.6 - e.speed / 100, 0.6, 1.6);
-  return base * speedFactor * (1 + Math.max(0, subtask.req - eff) / 25);
+  return base * speedFactor * implTimeFactor(e) * (1 + Math.max(0, subtask.req - eff) / 25);
 }
 
-export const bugChance = (e: Entity) => clamp(0.25 * (1 - e.debug / 130) + e.stress / 400, 0.02, 0.6);
+export const bugChance = (e: Entity) => clamp(0.25 * (1 - e.debug / 130) * implBugFactor(e) + e.stress / 400, 0.02, 0.6);
 
 export function makeNpc(rng: Rng, { mean, sd }: { mean: number; sd: number }): Entity {
   const base = normal(rng, mean, sd);
@@ -45,6 +64,7 @@ export function makeNpc(rng: Rng, { mean, sd }: { mean: number; sd: number }): E
     skills,
     speed: clamp(base * 0.9 + normal(rng, 0, 8), 0, 100),
     debug: clamp(base * 0.9 + normal(rng, 0, 8), 0, 100),
+    impl: clamp(base * 0.9 + normal(rng, 0, 8), 0, 100),
     stress: clamp(normal(rng, 40, 15), 0, 100),
     form: 0,
   };
@@ -54,6 +74,7 @@ export const playerEntity = (p: Player): Entity => ({
   skills: { ...p.skills },
   speed: p.speed,
   debug: p.debug,
+  impl: p.impl,
   stress: p.stress,
   form: 0,
 });

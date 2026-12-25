@@ -7,7 +7,7 @@ import {
 } from '../../core/history.ts';
 import type { ContestId, GameState, HistoryDay, ResultEntry } from '../../core/types.ts';
 import { CONTESTS, contestName } from '../../data/contests.ts';
-import { TOPICS } from '../../data/topics.ts';
+import { TOPIC_BY_ID } from '../../data/topics.ts';
 import { Button, Page, Toggles } from '../components/controls.tsx';
 import { SelectionBlock } from '../components/Selection.tsx';
 import { roundLabel } from '../contest/labels.ts';
@@ -84,7 +84,7 @@ function Summary({ game }: { game: GameState }) {
 // ---------- weeks ----------
 function Week({ week: { entry: e, deltas, contests }, game }: { week: HistoryWeek; game: GameState }) {
   const { L, tr, lang } = useI18n();
-  const focus = TOPICS.find((t) => t.id === e.focus);
+  const focus = e.focus && TOPIC_BY_ID[e.focus]; // also 'impl' in weeks from when 實作 was a topic
   const changes = formatDelta(deltas, lang);
   return (
     <details class={cx(s.week, contests.length > 0 && s.withContest)}>

@@ -2,6 +2,7 @@
 // (rounds weeks apart), the pending interactive contest API, and applying a
 // result (awards, qualifications, messages, hooks).
 import { CONTESTS } from '../../data/contests.ts';
+import { TOPIC_IDS } from '../../data/topics.ts';
 import { HOOKS } from '../../data/hooks.ts';
 import { TOTAL_WEEKS, weekInfo } from '../calendar.ts';
 import {
@@ -184,7 +185,7 @@ export function finishPendingContest(state: GameState): FinalizedResult | Interi
   const entry = state.log.find((w) => w.week === s.week);
   const messages = entry ? entry.messages : [];
   const say = sayInto(messages);
-  const ctx: Ctx = { rng: state.rng, focus: s.focus ?? 'impl', say, state };
+  const ctx: Ctx = { rng: state.rng, focus: s.focus ?? TOPIC_IDS[0], say, state };
   state.pendingContest = null;
   if (s.awaitingRound) {
     // Between rounds of a staged contest: an interim standing, no result yet.

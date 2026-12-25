@@ -10,13 +10,14 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   judge: {
     zh: '刷題',
     en: 'Grind problems',
-    desc: { zh: '在 ZeroJudge、TIOJ 上寫專題題目。專注主題↑↑', en: 'Solve problems on online judges. Focus topic ↑↑' },
+    desc: { zh: '在 ZeroJudge、TIOJ 上寫專題題目。專注主題↑↑、實作↑', en: 'Solve problems on online judges. Focus topic ↑↑, implementation ↑' },
     energy: -12,
     stress: 3,
     apply(p, c) {
       learn(p, c.focus, 4);
       grow(p, 'speed', 0.5);
       grow(p, 'debug', 0.4);
+      grow(p, 'impl', 0.3);
     },
   },
   book: {
@@ -32,12 +33,13 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   virtual: {
     zh: '打線上比賽',
     en: 'Online contest',
-    desc: { zh: 'Codeforces / AtCoder。速度、除錯↑，更新 rating。', en: 'Codeforces / AtCoder. Speed and debugging ↑, updates rating.' },
+    desc: { zh: 'Codeforces / AtCoder。速度、除錯、實作↑，更新 rating。', en: 'Codeforces / AtCoder. Speed, debugging and implementation ↑, updates rating.' },
     energy: -15,
     stress: 5,
     apply(p, c) {
       grow(p, 'speed', 1.2);
       grow(p, 'debug', 0.8);
+      grow(p, 'impl', 0.2);
       learn(p, pick(c.rng, TOPIC_IDS), 1.5);
       const perf = Math.round(500 + averageSkill(p) * 26 + p.speed * 4 + normal(c.rng, 0, 120));
       const old = p.rating;
@@ -67,14 +69,14 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
     zh: '練對拍',
     en: 'Stress-test practice',
     desc: {
-      zh: '寫暴力解、隨機產生測資、跟正解對拍。除錯↑↑，但學不太到新東西。',
-      en: 'Write a brute force and a random generator, then diff against your solution. Debugging ↑↑, little new theory.',
+      zh: '寫暴力解、隨機產生測資、跟正解對拍。除錯↑↑、實作↑，但學不太到新東西。',
+      en: 'Write a brute force and a random generator, then diff against your solution. Debugging ↑↑, implementation ↑, little new theory.',
     },
     energy: -10,
     stress: 2,
     apply(p) {
       grow(p, 'debug', 2.2);
-      learn(p, 'impl', 1.5);
+      grow(p, 'impl', 0.5);
     },
   },
   project: {
@@ -91,6 +93,7 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
       p.flags.projectIdle = 0;
       p.flags.projectProgress = (p.flags.projectProgress ?? 0) + 1;
       learn(p, 'math', 1.5);
+      grow(p, 'impl', 0.2);
     },
   },
   club: {

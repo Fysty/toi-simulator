@@ -34,7 +34,7 @@ const player = (seed = 1, level = 50) => {
 };
 const entity = (level) => {
   const p = player(1, level);
-  return { skills: { ...p.skills }, speed: p.speed, debug: p.debug, stress: 0, form: 0 };
+  return { skills: { ...p.skills }, speed: p.speed, debug: p.debug, impl: p.impl, stress: 0, form: 0 };
 };
 
 test('unread problems expose nothing but label and title', () => {

@@ -112,7 +112,7 @@ test('autoFinish plays the player policy', () => {
 test('NPCs keep the true-value greedy policy', () => {
   const problems = generateProblems(CONTESTS.toi1, createRng(9), 0);
   const e = { ...player(2, 50), form: 0 };
-  const ent = { skills: { ...e.skills }, speed: e.speed, debug: e.debug, stress: 30, form: 0 };
+  const ent = { skills: { ...e.skills }, speed: e.speed, debug: e.debug, impl: e.impl, stress: 30, form: 0 };
   // simulateRun is autoAction on the true view, step by step.
   const r1 = createRng(4);
   const sum = simulateRun(ent, problems, 300, r1);

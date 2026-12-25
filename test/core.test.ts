@@ -17,10 +17,10 @@ test('rng is deterministic per seed', () => {
 
 test('learning has diminishing returns', () => {
   const p = createPlayer({ rng: createRng(1) });
-  p.skills.impl = 10;
-  const low = learnGain(p, 'impl', 4);
-  p.skills.impl = 70;
-  assert.ok(learnGain(p, 'impl', 4) < low / 2);
+  p.skills.math = 10;
+  const low = learnGain(p, 'math', 4);
+  p.skills.math = 70;
+  assert.ok(learnGain(p, 'math', 4) < low / 2);
 });
 
 test('learning far past prerequisites is slow', () => {

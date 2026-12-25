@@ -5,7 +5,7 @@ import { loadSave } from '../core/save.ts';
 import type { ActivityId, BackgroundId, GameState, Lang, TopicId } from '../core/types.ts';
 import { messageOf } from '../core/util.ts';
 import { BACKGROUNDS } from '../data/backgrounds.ts';
-import { TOPICS } from '../data/topics.ts';
+import { TOPIC_IDS, TOPICS } from '../data/topics.ts';
 
 const SAVE_KEY = 'toi-sim-save';
 // An unreadable save is copied here before a new game can overwrite it.
@@ -15,7 +15,8 @@ const PLAN_KEY = 'toi-sim-plan-v1';
 const ANIM_KEY = 'toi-sim-anim'; // 'on' | 'off'; unset follows the system's reduced-motion setting
 
 const DEFAULT_PLAN: ActivityId[] = ['judge', 'judge', 'virtual', 'rest', 'book', 'rest'];
-const DEFAULT_FOCUS: TopicId = 'impl';
+// 實作 used to be a topic (and the default); a remembered 'impl' now falls back to this.
+const DEFAULT_FOCUS: TopicId = TOPIC_IDS[0];
 export const NAME_LENGTH = 16;
 
 // ---------- the save ----------

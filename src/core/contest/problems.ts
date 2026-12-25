@@ -23,9 +23,8 @@ const PAIR_BASE = 0.25;
 const TOPIC_PAIRS: Record<string, number> = {
   'dp|graph': 3, 'ds|graph': 3, 'adhoc|math': 3, 'ds|string': 3, 'geometry|math': 3.5,
   'ds|greedy': 3, 'dp|math': 2.5, 'dp|ds': 2.5, 'graph|greedy': 2, 'dp|string': 2,
-  'adhoc|greedy': 2.5, 'ds|geometry': 2.5, 'impl|ds': 1.5, 'impl|adhoc': 1.5, 'impl|greedy': 1.5,
-  'graph|math': 1.5, 'dp|greedy': 1.5, 'adhoc|graph': 1.2, 'impl|math': 1.2, 'impl|string': 1.2,
-  'impl|geometry': 1.2, 'math|string': 1,
+  'adhoc|greedy': 2.5, 'ds|geometry': 2.5,
+  'graph|math': 1.5, 'dp|greedy': 1.5, 'adhoc|graph': 1.2, 'math|string': 1,
 };
 export const topicAffinity = (a: TopicId, b: TopicId) => (a === b ? 0 : TOPIC_PAIRS[a < b ? `${a}|${b}` : `${b}|${a}`] ?? PAIR_BASE);
 

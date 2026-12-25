@@ -7,11 +7,12 @@
 // Add a fixture saved by the old version to test/fixtures/saves/ and a golden
 // case that plays it (test/golden.test.ts).
 import { normalizeSession, normalizeRun, type OldProgress } from './contest/migrate.ts';
+import { isTopicId } from '../data/topics.ts';
 import { regionFromSeed } from './region.ts';
 import { messageOf } from './util.ts';
-import type { GameState, Session } from './types.ts';
+import type { Entity, GameState, Session, Stats } from './types.ts';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 const MIGRATIONS: Record<number, (state: GameState) => void> = {
   // 1 → 2: everything saved before migrations existed. A contest in progress
@@ -39,7 +40,41 @@ const MIGRATIONS: Record<number, (state: GameState) => void> = {
     if (!state.region) state.region = regionFromSeed(state.seed);
     for (const s of [state.pendingContest, state.roundContest]) if (s?.contestId === 'regional' && s.topK == null) s.topK = 12;
   },
+  // 3 → 4: 實作 is a general skill (player.impl, like speed and debug), no
+  // longer a topic. skills.impl moves to impl on the player, the history
+  // snapshots (startStats, log[].stats), the entities of a contest in progress
+  // (session.entity, run.me) and the camp cohort's NPCs. A focus of 'impl'
+  // (session or the week loop) is dropped. Problems of a saved session keep
+  // their 'impl' topic: effectiveSkill reads it from the impl stat, and
+  // TOPIC_BY_ID still names it. No rng.
+  3(state) {
+    if (state.player) moveImpl(state.player);
+    for (const st of [state.startStats, ...(state.log ?? []).map((e) => e.stats)]) if (st) moveImpl(st);
+    for (const s of [state.pendingContest, state.roundContest]) {
+      if (!s) continue;
+      if (s.entity) moveImpl(s.entity);
+      if (s.run?.me) moveImpl(s.run.me);
+      if (s.focus != null && !isTopicId(s.focus)) s.focus = null;
+    }
+    for (const n of state.selection?.npcs ?? []) if (n.e) moveImpl(n.e);
+  },
 };
+
+/**
+ * skills.impl → impl (save version 3 → 4), in place. Without an old value
+ * (shouldn't happen) impl is the average topic skill.
+ */
+function moveImpl(o: Pick<Entity | Stats, 'skills' | 'impl'>) {
+  const skills = (o.skills ?? {}) as Record<string, number>;
+  const old = skills.impl;
+  delete skills.impl;
+  if (typeof o.impl === 'number') return;
+  if (typeof old === 'number') o.impl = old;
+  else {
+    const v = Object.values(skills).filter((x) => typeof x === 'number');
+    o.impl = v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : 0;
+  }
+}
 
 /** Bring a contest session of any saved shape up to the current one (in place). */
 export function migrateSession(s: Session) {

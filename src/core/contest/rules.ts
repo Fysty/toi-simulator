@@ -3,7 +3,7 @@
 // Everything is exported for the other contest/ modules; the public API is
 // only what ../contestSession.ts re-exports (SUBMIT_GAP, FINAL_WINDOW,
 // INSIGHT_*, FRESH_*, readMinutes, freshEyes, retryBonus).
-import { clamp } from '../util.ts';
+import { clamp, round2 } from '../util.ts';
 import type { Entity, Problem, Progress, Run } from '../types.ts';
 
 // ---------- tuning ----------
@@ -87,7 +87,7 @@ export const isOpen = (st: Progress, j: number) => !st.solved[j] && !st.failed[j
 export function freshEyes(st: Progress | undefined, j: number, t: number) {
   const at = st?.failedAt?.[j];
   if (at === null || at === undefined || !st?.failed?.[j]) return 0;
-  return clamp((t - at) / FRESH_RATE, 0, FRESH_CAP);
+  return clamp((round2(t) - at) / FRESH_RATE, 0, FRESH_CAP); // failedAt is rounded the same way
 }
 
 /** Total skill bonus on subtask j right now: insight + fresh eyes. */

@@ -25,7 +25,8 @@ export interface Rng {
   state: number;
 }
 
-export type TopicId = 'impl' | 'math' | 'greedy' | 'adhoc' | 'ds' | 'dp' | 'graph' | 'string' | 'geometry';
+/** Algorithm topics. 實作 is not one: it is a general skill (Player.impl), like speed and debug. */
+export type TopicId = 'math' | 'greedy' | 'adhoc' | 'ds' | 'dp' | 'graph' | 'string' | 'geometry';
 export interface Topic extends Text {
   id: TopicId;
   prereq: TopicId[];
@@ -103,6 +104,8 @@ export interface Player {
   skills: Skills;
   speed: number;
   debug: number;
+  /** 實作: writing correct code fast on any problem (user's notes: 「實作應該是 general skill，像是除錯、手速」). */
+  impl: number;
   energy: number;
   stress: number;
   motivation: number;
@@ -126,6 +129,7 @@ export interface Background extends Text {
   mods: {
     skills?: Partial<Skills>;
     speed?: number;
+    impl?: number;
     grades?: number;
     stress?: number;
     energy?: number;
@@ -140,6 +144,8 @@ export interface Stats {
   skills: Skills;
   speed: number;
   debug: number;
+  /** 實作: writing correct code fast on any problem (user's notes: 「實作應該是 general skill，像是除錯、手速」). */
+  impl: number;
   energy: number;
   stress: number;
   motivation: number;
@@ -290,6 +296,8 @@ export interface Entity {
   skills: Skills;
   speed: number;
   debug: number;
+  /** 實作: writing correct code fast on any problem (user's notes: 「實作應該是 general skill，像是除錯、手速」). */
+  impl: number;
   stress: number;
   form: number;
 }

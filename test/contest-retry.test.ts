@@ -31,7 +31,7 @@ import { CONTESTS } from '../src/data/contests.ts';
 const entity = (level) => {
   const p = createPlayer({ rng: createRng(1) });
   for (const k of Object.keys(p.skills)) p.skills[k] = level;
-  return { skills: { ...p.skills }, speed: level, debug: level, stress: 0, form: 0 };
+  return { skills: { ...p.skills }, speed: level, debug: level, impl: level, stress: 0, form: 0 };
 };
 
 // A read run where problem 0's brute force fails for sure (hopeless entity).

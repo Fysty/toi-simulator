@@ -71,12 +71,12 @@ test('topics: 1–3 distinct ids, weights sum to 1, sorted, primary is the top o
 
 test('effectiveSkill is the weighted blend of the problem topics', () => {
   const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 0]));
-  Object.assign(skills, { dp: 60, graph: 20, ds: 40, impl: 0 });
-  const e = { skills, form: 0, stress: 0 };
+  Object.assign(skills, { dp: 60, graph: 20, ds: 40 });
+  const e = { skills, impl: 0, form: 0, stress: 0 };
   const pr = { primary: 'dp', topics: [{ id: 'dp', w: 0.5 }, { id: 'graph', w: 0.3 }, { id: 'ds', w: 0.2 }] };
   assert.ok(Math.abs(effectiveSkill(e, pr, { brute: false }) - (30 + 6 + 8)) < 1e-9);
-  // Brute force still leans on implementation.
-  const e2 = { ...e, skills: { ...skills, impl: 80 } };
+  // Brute force still leans on the 實作 stat.
+  const e2 = { ...e, impl: 80 };
   assert.ok(Math.abs(effectiveSkill(e2, pr, { brute: true }) - (0.5 * 44 + 40)) < 1e-9);
   // Old saves (no topics) still work.
   assert.ok(Math.abs(effectiveSkill(e, { primary: 'dp', secondary: 'graph' }, {}) - (42 + 6)) < 1e-9);

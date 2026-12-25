@@ -1,4 +1,5 @@
 // APCS 實作 as a headless contest.
+import { TOPIC_IDS } from '../../data/topics.ts';
 import { normal } from '../rng.ts';
 import { playerEntity } from './model.ts';
 import { generateProblems } from './problems.ts';
@@ -7,6 +8,10 @@ import { playerAutoAction } from './policy.ts';
 import type { Apcs, Player, ProblemSetDef, Rng, SeenSession } from '../types.ts';
 
 // APCS: 4 implementation problems (0–400 → level 1–5) plus a concept test.
+// The 實作 exam leans on the impl stat: on it every topic counts as
+// APCS_IMPL_W × impl + (1 − APCS_IMPL_W) × the topic skill (basic algorithms,
+// mostly about writing the code). The concept test reads topic skills only.
+export const APCS_IMPL_W = 0.5;
 export const APCS_IMPL: ProblemSetDef & { duration: number } = { problemsPerDay: 4, difficulty: [6, 60], subtasks: [2, 3], duration: 150 };
 
 /**
@@ -17,6 +22,7 @@ export const APCS_IMPL: ProblemSetDef & { duration: number } = { problemsPerDay:
  */
 export function startApcs(player: Player, rng: Rng) {
   const me = playerEntity(player);
+  for (const id of TOPIC_IDS) me.skills[id] = APCS_IMPL_W * player.impl + (1 - APCS_IMPL_W) * player.skills[id];
   me.form = normal(rng, 0, 4);
   const problems = generateProblems(APCS_IMPL, rng);
   const noise = [problems.map(() => normal(rng, 0, 1))];
@@ -29,7 +35,7 @@ export function runApcs(player: Player, rng: Rng): Apcs {
   const s = runSummary(sess.run).score;
   const implLevel = s >= 350 ? 5 : s >= 250 ? 4 : s >= 150 ? 3 : s >= 50 ? 2 : 1;
   const k = player.skills;
-  const c = (k.impl + k.math + k.ds + k.greedy) / 4 + normal(rng, 0, 5);
+  const c = (k.math + k.ds + k.greedy) / 3 + normal(rng, 0, 5);
   const conceptLevel = c >= 55 ? 5 : c >= 40 ? 4 : c >= 26 ? 3 : c >= 14 ? 2 : 1;
   return { implScore: s, implLevel, conceptLevel };
 }

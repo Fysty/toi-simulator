@@ -45,7 +45,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 | System | File | Notes |
 |---|---|---|
 | Calendar | `src/core/calendar.ts`, `src/data/schedule.ts` | Week 0 = August; vacations; yearly schedule |
-| Player | `src/core/player.ts` | 9 topic skills + speed, debug, energy, stress, motivation, grades, hidden talent |
+| Player | `src/core/player.ts` | 8 topic skills + speed, debug, impl (實作), energy, stress, motivation, grades, hidden talent |
 | Learning | `src/core/learning.ts` | Diminishing returns, prerequisite gating, motivation/fatigue multipliers |
 | Activities | `src/core/activities.ts` | 刷題, 讀書, 線上賽, 補題, 社課, 培訓班, 讀書, 補習, 休息, 電動, 打球 |
 | Contest sim | `src/core/contest.ts` | Procedural problems with subtasks, NPC field, greedy contestant AI |
@@ -55,17 +55,41 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 ### 3.1 Skill model
 
-* Topics: 實作, 數學, 貪心, 思維構造, 資料結構, 動態規劃, 圖論, 字串, 計算幾何.
+* Topics: 數學, 貪心, 思維構造, 資料結構, 動態規劃, 圖論, 字串, 計算幾何.
 * Scale: ~20 APCS level 3 · ~45 NHSPC regular · ~65 TOI 2nd stage · ~80+ IOI medal.
-* `gain = base × LEARN_RATE × talent × 1/(1+skill/20) × mood × fatigue × prereq`
+* `gain = base × LEARN_RATE × talent × 1/(1+skill/SKILL_SOFTCAP) × mood × fatigue × prereq`
 * If a skill is >10 above its weakest prerequisite, learning it is at 40% speed
-  (you can't really learn 圖論 without 資料結構).
+  (you can't really learn 圖論 without 資料結構). 貪心 and 資料結構 have no
+  prerequisite now, 動態規劃 needs 數學 (they used to need 實作).
+* **General skills** (user's notes: 「實作應該是 general skill，像是除錯、手速」):
+  speed (手速), debug (除錯) and **impl (實作)**, 0–100+, grown by
+  `grow()` (`base × talent / (1 + stat/40)`, no motivation or fatigue). 實作
+  is not a topic and no problem has it as one. It grows from writing code:
+  刷題 (+0.3 base), 線上比賽 (+0.2), 練對拍 (+0.5), 科學班專題 (+0.2),
+  IOICamp (+0.3), 國手培訓 (+0.5), the teacher's 區賽 push (+0.5). A grinder
+  ends 高三 around 70, a balanced player around 50 (speed and debug end
+  higher: they grow faster). NPCs get impl like speed and debug
+  (`base × 0.9 + N(0, 8)`).
+* **What impl does** (knobs in `contest/model.ts`, centred on `IMPL_MID` = 50,
+  so a typical contestant is unchanged and topic skill still decides what you
+  can solve):
+  * every subtask's writing time × `1 + 0.3 × (50 − impl)/100` (impl 0 → ×1.15,
+    100 → ×0.85, `IMPL_TIME`);
+  * the WA chance's debug term × `1 + 0.4 × (50 − impl)/100` (×1.2 … ×0.8,
+    `IMPL_BUG`);
+  * brute-force subtasks: `effSkill = max(s, 0.5 s + 0.5 impl)` (`IMPL_BRUTE`);
+  * APCS: on the 實作 exam each topic counts as `0.5 impl + 0.5 skill`
+    (`APCS_IMPL_W`); the concept test is `(數學 + 資料結構 + 貪心)/3`.
+* Old saves (version ≤ 3) move `skills.impl` to `impl` (player, history
+  snapshots, a contest in progress, the camp cohort). Problems of a saved
+  session keep an 'impl' topic, which reads the impl stat; `TOPIC_BY_ID`
+  still names it for the history.
 
 ### 3.2 Contest simulation
 
 * Each problem has a difficulty, one or more weighted topics
   (`topics: [{id, w}]`), and subtasks whose requirements step up toward the
-  full difficulty. The first subtask is "brute force" and leans on 實作.
+  full difficulty. The first subtask is "brute force" and leans on the 實作 stat.
 * Subtask counts (user's notes, 2026-12: 「題目不該有只有 100 分一個子題」,
   「TOI 的題目子題應該要相對多」): every problem has **at least 2** subtasks
   (no single all-or-nothing 100-point problem, APCS included). 區賽 2–3,
@@ -110,7 +134,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     have read and not finished, with no need to fail or get stuck first
     (user's notes: 「應該要能直接唬爛」). It still ends real work on that
     problem.
-  * A correct idea can still be WA (`bugChance`, driven by debug and stress) or
+  * A correct idea can still be WA (`bugChance`, driven by debug, impl and stress) or
     TLE/MLE; the broken set stays pending for 除錯 / 壓常.
 * NPCs and 自動打完 use a greedy policy under the same rules (they read
   before attempting), choosing singles or the full-solution set by
@@ -140,11 +164,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 22/36/49 | 98% | 93% | 36% | 7.4% | ~1% | 0 |
-| balanced | 19/32/44 | 80% | 49% | 5% | 0.2% | <0.5% | 0 |
-| casual | 16/26/33 | 9% | 0.2% | 0 | 0 | 0 | 0 |
-| gradesFirst | 13/21/27 | 3% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 16/24/32 | 47% | 18% | 0 | 0 | 0 | 13.3 |
+| grinder | 20/35/49 | 99% | 93% | 36% | 7.2% | ~1% | 0 |
+| balanced | 18/32/44 | 79% | 48% | 3% | 0 | 0 | 0 |
+| casual | 16/25/32 | 10% | 0 | 0 | 0 | 0 | 0 |
+| gradesFirst | 12/20/27 | 5% | 0.2% | 0 | 0 | 0 | 0 |
+| reckless | 15/23/32 | 55% | 23% | 0.2% | 0 | 0 | 13.3 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -171,7 +195,14 @@ top 16% of 100 sent 16). Before retuning (NHSPC mean 48) on 40 games: grinder
 weak players (casual 22% → 9%) and about as hard in every region, since each
 region's field scales with its quota (balanced 77–86% per region, grinder
 97–99%, `npm run simulate -- --region=east`).
-Field means after retuning: 區賽 31 · NHSPC 51 · 初選 40 · 一階 62 (29 NPCs) ·
+Re-measured after 實作 became a general skill (§3.1): 8 topics instead of 9
+share the training, so before retuning topic skills ran higher and grinders
+also gained from a high impl stat (40 games: grinder 69% 二階 / 27.5% 國手,
+balanced 66.5% 一階). Retuned: `LEARN_RATE` 0.43 → 0.39, the impl growth
+halved (a grinder ended 高三 near 106), 初選 field 40 → 38 and 一階 field
+62 → 63. Skill y1/y2/y3 is now the average of the 8 topics (impl not
+included).
+Field means after retuning: 區賽 31 · NHSPC 51 · 初選 38 · 一階 63 (29 NPCs) ·
 二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62.
 Field means are strengths on the game's scoring curve; they sit somewhat above
 the literal skill scale in §3.1 because more partial credit is now available.

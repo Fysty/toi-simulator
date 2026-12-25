@@ -5,7 +5,7 @@ import { newRun, actRun, problemView, perceivedAttempt, attemptInfo } from '../s
 import { migrateSave } from '../src/core/save.ts';
 
 function example() {
-  const me = { skills: { dp: 65 }, speed: 80, debug: 100, stress: 0, form: 0 };
+  const me = { skills: { dp: 65 }, speed: 80, debug: 100, impl: 80, stress: 0, form: 0 };
   const covers = [[], [0], [], [0, 1], [0, 1, 2, 3]];
   const subtasks = [10, 20, 20, 20, 30].map((points, j) => ({
     points, req: [20, 30, 35, 65, 75][j], covers: covers[j],

@@ -91,12 +91,12 @@ test('school breaks: the current one with its end, and the next', () => {
 
 test('rating history: recorded per online contest; old saves without it still work', () => {
   const s = newGame({ seed: 1 });
-  advanceWeek(s, { plan: ['virtual', 'virtual', 'rest', 'rest', 'rest', 'rest'], focus: 'impl' });
+  advanceWeek(s, { plan: ['virtual', 'virtual', 'rest', 'rest', 'rest', 'rest'], focus: 'dp' });
   assert.equal(s.player.ratingHistory.length, 2);
   assert.equal(s.player.ratingHistory[1].rating, s.player.rating);
   delete s.player.ratingHistory;
   calendarEvents(s);
-  advanceWeek(s, { plan: ['virtual'], focus: 'impl' });
+  advanceWeek(s, { plan: ['virtual'], focus: 'dp' });
   assert.deepEqual(s.player.ratingHistory, [{ week: 1, rating: s.player.rating }]);
 });
 

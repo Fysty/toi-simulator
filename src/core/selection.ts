@@ -167,11 +167,12 @@ const compactEntity = (e: Entity): Entity => ({
   skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, r2(v)])) as Skills,
   speed: r2(e.speed),
   debug: r2(e.debug),
+  impl: r2(e.impl),
   stress: r2(e.stress),
   form: 0,
 });
 
-/** An NPC entity after `growth` points of training (all skills, speed, debug). */
+/** An NPC entity after `growth` points of training (all skills, speed, debug, impl). */
 export function grown(e: Entity, growth = 0): Entity {
   const g = Number(growth) || 0;
   return {
@@ -179,6 +180,7 @@ export function grown(e: Entity, growth = 0): Entity {
     skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, v + g])) as Skills,
     speed: clamp(e.speed + g * 0.5, 0, 100),
     debug: clamp(e.debug + g * 0.5, 0, 100),
+    impl: clamp(e.impl + g * 0.5, 0, 100),
     form: 0,
   };
 }

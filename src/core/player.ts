@@ -20,7 +20,6 @@ export function rollTalent(rng: Rng) {
 export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }: { name?: string; backgroundId?: BackgroundId; rng: Rng }) {
   const bg = BACKGROUND_BY_ID[backgroundId] ?? BACKGROUND_BY_ID.ordinary;
   const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 0])) as Skills;
-  skills.impl = 8;
   skills.math = 8;
   const p: Player = {
     name,
@@ -29,6 +28,7 @@ export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }
     skills,
     speed: 10, // contest-time coding speed
     debug: 10, // fewer wrong answers, faster fixes
+    impl: 8, // 實作: writing correct code on any problem (contest/model.ts)
     energy: 100,
     stress: 10,
     motivation: 65,
@@ -45,7 +45,7 @@ export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }
   };
   const m = bg.mods;
   for (const [k, v] of Object.entries(m.skills ?? {})) p.skills[k as TopicId] += v;
-  for (const k of ['speed', 'grades', 'stress', 'energy', 'motivation', 'talent'] as const) {
+  for (const k of ['speed', 'impl', 'grades', 'stress', 'energy', 'motivation', 'talent'] as const) {
     p[k] += m[k] ?? 0;
   }
   p.talent = clamp(p.talent, TALENT_MIN, TALENT_MAX);
@@ -60,6 +60,7 @@ export function clampPlayer(p: Player) {
   p.grades = clamp(p.grades, 0, 100);
   p.speed = clamp(p.speed, 0, 120);
   p.debug = clamp(p.debug, 0, 120);
+  p.impl = clamp(p.impl, 0, 120);
   for (const id of TOPIC_IDS) p.skills[id] = clamp(p.skills[id], 0, 120);
   return p;
 }

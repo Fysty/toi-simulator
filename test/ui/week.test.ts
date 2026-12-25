@@ -101,6 +101,23 @@ test('planning with the mouse and the keyboard', () => {
   assert.equal(plan()[0], 'games');
 });
 
+test('實作 is a general skill next to speed and debugging, not a focus topic', () => {
+  store.setItem(PLAN, JSON.stringify({ plans: {}, focus: 'impl' })); // remembered from when 實作 was a topic
+  const game = gameAt(0);
+  game.player.impl = 37;
+  load(game);
+  const select = $('select') as HTMLSelectElement;
+  assert.equal(select.value, TOPICS[0].id, 'an old focus falls back to the default');
+  assert.ok(![...select.options].some((o) => o.value === 'impl' || o.textContent === '實作'));
+  assert.equal(button('focus:impl'), null);
+  assert.deepEqual($$('[data-action^="focus:"]').map((b) => b.dataset.action), TOPICS.map((t) => `focus:${t.id}`));
+  const general = $$('.skills > div').map((d) => d.textContent);
+  assert.equal(general.length, 3);
+  assert.match(general[0], /實作.*37/);
+  assert.match(general[1], /手速/);
+  assert.match(general[2], /除錯/);
+});
+
 test('up and down move by a row of the activity grid', (t) => {
   load(gameAt(0));
   // jsdom has no layout: five in a row.
@@ -136,7 +153,7 @@ test('plans are remembered by slot count; what is not open shows as rest', () =>
     store.setItem(PLAN, junk);
     load(school);
     assert.deepEqual(plan(), DEFAULT_PLAN.slice(0, 4), junk);
-    assert.equal(($('select') as HTMLSelectElement).value, 'impl');
+    assert.equal(($('select') as HTMLSelectElement).value, TOPICS[0].id);
   }
 });
 

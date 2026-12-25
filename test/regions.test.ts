@@ -92,14 +92,14 @@ test('NHSPC: 46–48 contestants, 一等 3 / 二等 7 / 三等 10, no 佳作', (
 });
 
 test('save migration 2 → 3 gives a region from the seed, without touching rng', () => {
-  assert.equal(SAVE_VERSION, 3);
+  assert.ok(SAVE_VERSION >= 3);
   const s = newGame({ seed: 77 });
   for (let i = 0; i < 3; i++) advanceWeek(s, { plan: ['judge', 'judge', 'judge', 'judge'], focus: 'dp' });
   const old = JSON.parse(JSON.stringify(s));
   delete old.region;
   old.version = 2;
   const m = migrateSave(old);
-  assert.equal(m.version, 3);
+  assert.equal(m.version, SAVE_VERSION);
   assert.equal(m.region, regionFromSeed(77));
   assert.deepEqual(m.rng, s.rng);
   assert.equal(migrateSave(old).region, m.region, 'the same save gets the same region');

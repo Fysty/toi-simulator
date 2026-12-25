@@ -17,7 +17,7 @@ import { BACKGROUNDS } from '../src/data/backgrounds.ts';
 const bilingual = (x) => typeof x?.zh === 'string' && x.zh.length > 0 && typeof x?.en === 'string' && x.en.length > 0;
 
 // Collects say() output, like game.ts does.
-function makeCtx(state, focus = 'impl') {
+function makeCtx(state, focus = 'dp') {
   const messages = [];
   return { rng: state.rng, focus, state, messages, say: (zh, en, tone) => messages.push({ zh, en, tone }) };
 }
@@ -61,7 +61,7 @@ test('對拍 practice raises debugging more than any other activity', () => {
     p.flags.scienceClass = true;
     const before = p.debug;
     const s = { rng: createRng(3) };
-    performActivity(p, id, { rng: s.rng, focus: 'impl', say() {} });
+    performActivity(p, id, { rng: s.rng, focus: 'dp', say() {} });
     return p.debug - before;
   };
   const st = gainOf('stresstest');

@@ -30,6 +30,7 @@ export function statsSnapshot(p: Player): Stats {
     skills,
     speed: r1(p.speed),
     debug: r1(p.debug),
+    impl: r1(p.impl ?? 0),
     energy: Math.round(p.energy),
     stress: Math.round(p.stress),
     motivation: Math.round(p.motivation),
@@ -167,10 +168,11 @@ const STAT_LABELS: Record<string, Text> = {
   grades: { zh: '成績', en: 'Grades' },
   speed: { zh: '手速', en: 'Speed' },
   debug: { zh: '除錯', en: 'Debugging' },
+  impl: { zh: '實作', en: 'Impl' },
   rating: { zh: 'Rating', en: 'Rating' },
 };
 const SKILL_SHORT: Record<string, Text> = {
-  impl: { zh: '實作', en: 'Impl' },
+  impl: { zh: '實作', en: 'Impl' }, // 'skills.impl': snapshots from before 實作 became a general skill
   math: { zh: '數學', en: 'Math' },
   greedy: { zh: '貪心', en: 'Greedy' },
   adhoc: { zh: '構造', en: 'Ad hoc' },
@@ -181,7 +183,7 @@ const SKILL_SHORT: Record<string, Text> = {
   geometry: { zh: '幾何', en: 'Geometry' },
 };
 
-/** {zh, en} name of a stat key ('stress', 'skills.dp', …). */
+/** {zh, en} name of a stat key ('stress', 'impl', 'skills.dp', …). */
 export function statLabel(key: string): Text {
   if (key.startsWith('skills.')) {
     const id = key.slice(7);
@@ -192,7 +194,7 @@ export function statLabel(key: string): Text {
 
 // Smallest change worth listing: skills move in small steps.
 const MIN_CHANGE = 0.5;
-const DELTA_ORDER = ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug', 'rating'] as const;
+const DELTA_ORDER = ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug', 'impl', 'rating'] as const;
 
 /** A change of one stat; `from: null` when a rating first appears. */
 export type StatChange = { key: string; d: number; from?: undefined } | { key: string; from: null; to: number };

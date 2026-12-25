@@ -92,7 +92,7 @@ export const RANDOM_EVENTS: RandomEvent[] = [
   {
     id: 'training_invite',
     weight: 3,
-    when: (s) => !s.player.flags.trainingClass && s.player.motivation >= 70 && s.player.skills.impl >= 25,
+    when: (s) => !s.player.flags.trainingClass && s.player.motivation >= 70 && s.player.impl >= 25,
     apply(p, c) {
       p.flags.trainingClass = true;
       c.say('你錄取了大學資工系辦的演算法培訓班！（解鎖新活動）', 'You got into a university algorithms program! (new activity unlocked)', 'good');
@@ -109,7 +109,7 @@ export const RANDOM_EVENTS: RandomEvent[] = [
       p.flags.teacherPush = true;
       p.motivation += 10;
       p.stress += 3;
-      learn(p, 'impl', 2);
+      grow(p, 'impl', 0.5);
       c.say(
         '資訊老師把你叫到辦公室：「我幫你報名區賽了，去試試看。」你根本還沒準備好。',
         'Your CS teacher calls you into the office: "I signed you up for the regional contest. Give it a try." You are nowhere near ready.',

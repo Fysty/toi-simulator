@@ -10,7 +10,7 @@ export const BACKGROUNDS: Background[] = [
       zh: '實作基礎不錯、手速快，但課業有點落後。',
       en: 'Good implementation basics and fast hands, but grades lag a bit.',
     },
-    mods: { skills: { impl: 20, greedy: 8, ds: 6 }, speed: 8, grades: -5 },
+    mods: { skills: { greedy: 8, ds: 6 }, impl: 20, speed: 8, grades: -5 },
   },
   {
     id: 'gifted_math',
@@ -52,7 +52,8 @@ export const BACKGROUNDS: Background[] = [
     },
     // flags are copied into player.flags by createPlayer (see hooks.ts for 專題).
     mods: {
-      skills: { math: 14, impl: 6, adhoc: 4 },
+      skills: { math: 14, adhoc: 4 },
+      impl: 6,
       grades: 5,
       stress: 10,
       flags: { scienceClass: true, projectIdle: 0, projectProgress: 0 },

@@ -58,7 +58,7 @@ export function You({ game }: { game: GameState }) {
   );
 }
 
-/** Always visible: 9 topics (click to focus) and the two contest skills. */
+/** Always visible: the topics (click to focus) and the general skills 實作, speed and debugging. */
 function Skills({ now, delta }: { now: Stats; delta: StatDelta }) {
   const { L, tr } = useI18n();
   return (
@@ -73,6 +73,7 @@ function Skills({ now, delta }: { now: Stats; delta: StatDelta }) {
         );
       })}
       <hr />
+      <div class={s.skill}><StatRow label={L('實作', 'Implementation')} value={now.impl} delta={delta.impl} /></div>
       <div class={s.skill}><StatRow label={L('手速', 'Speed')} value={now.speed} delta={delta.speed} /></div>
       <div class={s.skill}><StatRow label={L('除錯', 'Debugging')} value={now.debug} delta={delta.debug} /></div>
     </div>

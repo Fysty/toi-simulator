@@ -3,6 +3,7 @@
 import { RANDOM_EVENTS } from '../../data/events.ts';
 import { HOOKS } from '../../data/hooks.ts';
 import { SCHEDULE } from '../../data/schedule.ts';
+import { TOPIC_IDS, isTopicId } from '../../data/topics.ts';
 import { performActivity } from '../activities.ts';
 import { TOTAL_WEEKS, weekInfo } from '../calendar.ts';
 import { runApcs } from '../contest.ts';
@@ -59,7 +60,7 @@ export function newGame(
  */
 export function advanceWeek(
   state: GameState,
-  { plan, focus }: WeekPlan,
+  { plan, focus: asked }: WeekPlan,
   opts: { interactiveContests?: boolean } = {},
 ): Message[] {
   if (state.ending) throw new Error('The game is over');
@@ -67,6 +68,8 @@ export function advanceWeek(
   const interactive = !!opts.interactiveContests;
   const info = weekInfo(state.week);
   const p = state.player;
+  // A retired topic (a plan remembered from before 實作 became a general skill) studies the first topic.
+  const focus = asked != null && !isTopicId(asked) ? TOPIC_IDS[0] : asked;
   p.grade = info.grade;
   const messages: Message[] = [];
   const say = sayInto(messages);
