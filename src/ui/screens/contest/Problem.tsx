@@ -1,7 +1,7 @@
 // One problem on the contest screen: as a row of the overview, or as its own page.
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { readMinutes } from '../../../core/contestSession.ts';
+import { readMinutes, stressChoices } from '../../../core/contestSession.ts';
 import type { Belief, LiveSession, Localize, ProblemView, ReadProblem } from '../../../core/types.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
 import { Button } from '../../components/controls.tsx';
@@ -16,6 +16,8 @@ import s from './Problem.module.css';
 
 const STATUS: Record<ProblemStatusId, [zh: string, en: string, cls: string]> = {
   unread: ['未讀', 'Unread', 'muted'],
+  draft: ['待提交', 'Ready', ''],
+  counterexample: ['找到反例', 'Failing case', 'bad'],
   full: ['滿分', 'Full', 'good'],
   hacked: ['唬爛', 'Hacked', 'muted'],
   stuck: ['卡住', 'Stuck', 'muted'],
@@ -93,12 +95,14 @@ function ReuseHint({ chip }: { chip: SubtaskChip }) {
 }
 
 /** What the main button would do goes above it, so the button keeps its size; then what a click on the subtask under the mouse makes of it. */
-function PlanLine({ model: { main }, preview }: { model: ProblemModel; preview: PickPreview | null }) {
+function PlanLine({ model: { main, view }, preview }: { model: ProblemModel; preview: PickPreview | null }) {
   const { L } = useI18n();
   return (
     <div class={cx(s.planLine, 'small')}>
       {main?.kind === 'pick' && <span class="muted">{L('先選要寫的子題', 'Pick subtasks to write')}</span>}
       {main?.info && attemptText(main.info, L)}
+      {main?.kind === 'repair' && view.debug && L(`約 ${Math.round(view.debug.minutes)} 分鐘`, `~${Math.round(view.debug.minutes)} min`)}
+      {view.draft?.counterexample && <strong class="good"> · {L('有反例可除錯', 'Failing case available')}</strong>}
       {preview && <span class={s.planNext} data-preview> → {preview.info ? attemptText(preview.info, L) : L('不寫', 'nothing')}</span>}
     </div>
   );
@@ -114,6 +118,8 @@ function Actions({ model: { index: problem, main, focused, view }, session }: { 
     pick: L('寫這些子題', 'Write these'),
     write: L('寫這些子題', 'Write these'),
     rethink: L('換個角度再想', 'Rethink'),
+    submit: L('直接提交', 'Submit now'),
+    repair: L('除錯', 'Debug'),
     debug: L('除錯重交', 'Debug & resubmit'),
     optimize: L('壓常', 'Optimize'),
   };
@@ -122,11 +128,17 @@ function Actions({ model: { index: problem, main, focused, view }, session }: { 
     : undefined;
   return (
     <div class={s.actions}>
-      {main && <Button command={main.command} class="primary" title={title} hint={hint('W')}>{labels[main.kind]}</Button>}
+      {main && <Button command={main.command} class="primary" title={title} hint={hint('W')}>{labels[main.kind]}{view.debug && ` ${Math.round(view.debug.p * 100)}%`}</Button>}
       {view.read && (
         <>
-          <Button command={{ type: 'contest', act: 'test', problem }} hint={hint('T')}>{L('對拍', 'Stress-test')}</Button>
-          <Button command={{ type: 'contest', act: 'hack', problem }} hint={hint('⇧H')}>{L('唬爛', 'Hack it')}</Button>
+          {stressChoices(session.run, problem).length > 0 && (
+            <Button command={{ type: 'contest', act: 'test', problem }} hint={hint('T')}>
+              {view.status === 'wa' ? L('對拍找反例', 'Find a failing case') : L('對拍後提交', 'Test & submit')}
+            </Button>
+          )}
+          {(!view.draft || view.status === 'wa') && (
+            <Button command={{ type: 'contest', act: 'hack', problem }} hint={hint('⇧H')}>{L('唬爛', 'Hack it')}</Button>
+          )}
         </>
       )}
     </div>
@@ -218,21 +230,23 @@ export function ProblemPage({ session, index }: ProblemProps) {
     <div class={s.page} {...pointer}>
       <Button command={{ type: 'contest', act: 'overview' }} class={s.back}>‹ {L('返回總覽', 'Back to overview')}</Button>
       <div class={s.head} data-current="page"><h2>{v.label}. {tr(v.name)}</h2><span class={status.cls}>{status.text}</span><strong class={s.score}>{v.score}</strong></div>
-      <div class={cx(s.paper, !v.read && s.sealed)} aria-hidden="true">{[92, 78, 85, 40].map((w) => <i key={w} style={{ width: `${w}%` }} />)}</div>
+      {v.read && v.limits
+        ? <p><strong>{L('整題範圍', 'Overall limits')}</strong>　{tr(v.limits)}</p>
+        : <div class={cx(s.paper, !v.read && s.sealed)} aria-hidden="true">{[92, 78, 85, 40].map((w) => <i key={w} style={{ width: `${w}%` }} />)}</div>}
       {body}
       <Actions model={model!} session={session} />
     </div>
   );
   if (!v.read) return page(<p class="muted">{L('還沒讀題：子題、難度、類型都不知道。', 'Not read yet: subtasks, difficulty and type unknown.')}</p>);
   const notes = {
-    solved: L('已通過', 'solved'), pending: L('待修正', 'needs a fix'), picked: L('準備寫', 'picked'), covered: L('會一起通過', 'covered'),
+    solved: L('已通過', 'solved'), pending: L('待修正', 'needs a fix'), picked: v.draft ? L('已寫完', 'written') : L('準備寫', 'picked'), covered: L('會一起通過', 'covered'),
   };
   return page(
     <>
       <p>{L('估計難度', 'Estimated difficulty')} <strong>{difficulty(v)}</strong> <Tested view={v} /></p>
       <Beliefs view={v} />
       <table class={s.subtasks}>
-        <thead><tr><th>{L('子題', 'Subtask')}</th><th>{L('分數（點選要寫的）', 'Points (click to pick)')}</th><th>{L('涵蓋與沿用', 'Coverage & reuse')}</th><th>{L('單寫預估', 'Solo estimate')}</th></tr></thead>
+        <thead><tr><th>{L('子題', 'Subtask')}</th><th>{L('分數（點選要寫的）', 'Points (click to pick)')}</th><th>{v.limits ? L('限制與沿用', 'Limits & reuse') : L('涵蓋與沿用', 'Coverage & reuse')}</th><th>{L('單寫預估', 'Solo estimate')}</th></tr></thead>
         <tbody>
           {model!.chips.map((c, j) => {
             const list = c.includes.map((k) => k + 1);
@@ -241,6 +255,7 @@ export function ProblemPage({ session, index }: ProblemProps) {
                 <td>{subtaskName(j, L)}</td>
                 <td>{chips[j]}</td>
                 <td class="muted">
+                  {v.subtasks[j].rule && <div>{tr(v.subtasks[j].rule)}</div>}
                   {list.length > 0 && L(`包含子題 ${list.join('、')}`, `includes ${list.join(', ')}`)}
                   {c.reuse.length > 0 && <div class="small" data-reuse={j}><ReuseHint chip={c} /></div>}
                 </td>

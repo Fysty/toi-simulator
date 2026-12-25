@@ -3,6 +3,7 @@
 // Everything is exported for the other contest/ modules; the public API is
 // only what ../contestSession.ts re-exports (SUBMIT_GAP, FINAL_WINDOW,
 // INSIGHT_*, FRESH_*, readMinutes, freshEyes, retryBonus).
+import { IMPLEMENTATION } from './implementation.ts';
 import { clamp, round2 } from '../util.ts';
 import type { Entity, Problem, Progress, Run } from '../types.ts';
 
@@ -42,11 +43,30 @@ export const BELIEF_MAX = 4;
 export const OBS = { attempt: 1, stuck: 1.2, ac: 0.6, debug: 0.5, optimize: 0.4, test: 0.6, hack: 0.4 };
 
 // ---------- small helpers ----------
+export const hardestOf = (pr: Problem, S: number[]) =>
+  S.reduce((h, j) => (pr.subtasks[j].req > pr.subtasks[h].req || (pr.subtasks[j].req === pr.subtasks[h].req && j > h) ? j : h), S[0]);
+
 export const fixMinutes = (me: Entity) => 8 + 30 * (1 - clamp(me.debug, 0, 100) / 100);
 export const fixChance = (me: Entity, tested: boolean) => clamp(0.45 + me.debug / 200 + (tested ? 0.4 : 0), 0, 0.95);
+export const repairMinutes = (me: Entity) => Math.ceil(fixMinutes(me) / 2);
+// A clean batch gives no bonus. A mismatch helps trace this version only.
+export function debugInfo(me: Entity, st: Progress, pr: Problem) {
+  const set = st.draft?.set ?? st.pending;
+  const level = set?.length ? pr.subtasks[hardestOf(pr, set)].complexity : undefined;
+  const profile = level && IMPLEMENTATION[level];
+  const normal = fixMinutes(me) * (profile?.time ?? 1);
+  const repair = Math.min(repairMinutes(me), Math.ceil(normal / 2));
+  const withExample = fixChance(me, true) + (profile?.traced ?? 0);
+  const ordinary = clamp(fixChance(me, st.tested) + (profile?.debug ?? 0), 0.1, withExample);
+  return {
+    minutes: st.draft?.evidence ? repair : normal,
+    p: st.draft?.evidence ? withExample : ordinary,
+    withExample,
+    repairMinutes: repair,
+  };
+}
 export const optimizeMinutes = (me: Entity) => 10 + 18 * (1 - clamp(me.speed, 0, 100) / 100);
 export const optimizeChance = (me: Entity) => clamp(0.45 + me.speed / 200, 0, 0.95);
-export const testMinutes = (me: Entity) => 10 + 12 * (1 - clamp(me.speed, 0, 100) / 100);
 export const addStress = (me: Entity, d: number) => (me.stress = clamp(me.stress + d, 0, 100));
 
 /** Minutes to read problem i, or (i undefined) to read every unread problem at once. */

@@ -8,6 +8,7 @@ import { CONTESTS } from '../../data/contests.ts';
 import { normal, chance, weightedPick, randInt } from '../rng.ts';
 import { clamp } from '../util.ts';
 import { makeNpc, playerEntity } from './model.ts';
+import { describeImplementation } from './implementation.ts';
 import { generateProblems, compactProblem } from './problems.ts';
 import { rankContest, cutoffGap } from './ranking.ts';
 import { DAY_EVENT_CHANCE } from './rules.ts';
@@ -71,6 +72,9 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
       day.push(sum.score);
       perfect.push(sum.perProblem.filter((x) => x >= 100).length);
     });
+    // Keep the NPC field and its random stream unchanged. Derive the player's
+    // implementation costs and legal stress inputs from this same paper.
+    for (const problem of problems) describeImplementation(problem);
     npcByDay.push(day);
     npcPerfect.push(perfect);
   }

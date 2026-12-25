@@ -3,18 +3,23 @@
 import {
   autoPlayPendingContest, contestAction, finishPendingContest, nextContestDay,
 } from '../../core/game.ts';
-import { canAct, perceivedAttempt, problemView } from '../../core/contestSession.ts';
-import type { ActionType, GameState, LiveSession, ProblemView, Session, SubtaskView } from '../../core/types.ts';
+import { canAct, perceivedAttempt, problemView, stressChoices } from '../../core/contestSession.ts';
+import type { Effort } from '../../core/contest/stressTypes.ts';
+import type { Action, GameState, LiveSession, ProblemView, Session, SubtaskView } from '../../core/types.ts';
 
 /** A command on the contest screen. */
 export type ContestCommand =
   | { type: 'contest'; act: 'attempt' | 'optimize' | 'test' | 'hack' | 'open'; problem: number }
+  | { type: 'contest'; act: 'verify'; problem: number; scope: Effort }
+  | { type: 'contest'; act: 'cancelTest' }
   | { type: 'contest'; act: 'toggle'; problem: number; subtask: number }
   /** Without a problem: read all that are left. */
   | { type: 'contest'; act: 'read'; problem?: number }
   | { type: 'contest'; act: 'rest' | 'end' | 'auto' | 'overview' | 'results' | 'nextDay' | 'finish' };
 
 export interface ContestUi {
+  /** Problem whose test choices are open. */
+  testing: number | null;
   /** Ticked subtasks per contest day and problem. */
   picked: Map<string, number[]>;
   /** The problem the keyboard acts on, on day `day`. */
@@ -28,7 +33,7 @@ export interface ContestUi {
    */
   over: { session: Session; view: LiveSession } | null;
 }
-export const newContestUi = (): ContestUi => ({ picked: new Map(), focus: null, page: null, over: null });
+export const newContestUi = (): ContestUi => ({ testing: null, picked: new Map(), focus: null, page: null, over: null });
 
 const dayKey = (s: Session) => `${s.contestId}|${s.startWeek ?? s.week}|${s.day}`;
 const isLive = (s: Session): s is LiveSession => !!s.run;
@@ -54,7 +59,7 @@ const focusProblem = (cu: ContestUi, s: LiveSession, problem: number) => (cu.foc
 export const canRethink = (s: LiveSession, i: number, j: number) => canAct(s.run, { type: 'attempt', problem: i, subtasks: [j] });
 const isOpen = (s: LiveSession, i: number, x: SubtaskView, j: number) => !x.solved && (!x.failed || canRethink(s, i, j));
 /** Whether real work on the problem is still possible (nothing broken to fix first). */
-export const isEditable = (s: LiveSession, v: ProblemView) => v.status === 'idle' && !v.hacked && !s.run.over;
+export const isEditable = (s: LiveSession, v: ProblemView) => v.status === 'idle' && !v.draft && !v.hacked && !s.run.over;
 export const canPick = (s: LiveSession, i: number, v: ProblemView, j: number) =>
   isEditable(s, v) && !!v.subtasks?.[j] && isOpen(s, i, v.subtasks[j], j);
 
@@ -70,9 +75,24 @@ export function toggled(subtasks: SubtaskView[], picked: number[], j: number): n
 }
 
 // ---------- commands ----------
+// The same action drives the main button, its availability and the W shortcut.
+function attempt(cu: ContestUi, s: LiveSession, problem: number): Action {
+  const v = problemView(s, problem);
+  if (v?.draft?.counterexample && v.status === 'idle') return { type: 'repair', problem };
+  if (!v || v.status !== 'idle' || v.draft) return { type: 'attempt', problem };
+  return { type: 'write', problem, subtasks: pickedSubtasks(cu, s, problem, v) };
+}
+
+function verify(s: LiveSession, problem: number, scope: Effort): Action {
+  return { type: 'test', problem, scope, submitIfClean: s.run.progress[problem]?.status === 'idle' };
+}
+
 /** Whether a command makes sense right now: for the buttons and the keyboard alike. */
 export function canRun(cu: ContestUi, session: Session | null, c: ContestCommand): boolean {
   if (!session) return false;
+  if (c.act === 'cancelTest') return cu.testing !== null;
+  if (c.act === 'verify') return cu.testing === c.problem && isLive(session) && canAct(session.run, verify(session, c.problem, c.scope));
+  if (cu.testing !== null) return false;
   if (c.act === 'results') return isTimeOver(cu, session);
   if (c.act === 'nextDay') return !!session.dayOver;
   if (c.act === 'finish') return !!session.finished || !!session.awaitingRound;
@@ -90,13 +110,13 @@ export function canRun(cu: ContestUi, session: Session | null, c: ContestCommand
       const v = problemView(s, c.problem);
       return !!v && canPick(s, c.problem, v, c.subtask);
     }
-    case 'attempt': {
-      const v = problemView(s, c.problem);
-      if (!v) return false;
-      if (v.status !== 'idle') return canAct(s.run, { type: 'attempt', problem: c.problem });
-      const subtasks = pickedSubtasks(cu, s, c.problem, v);
-      return !!subtasks.length && canAct(s.run, { type: 'attempt', problem: c.problem, subtasks });
-    }
+    case 'attempt':
+      return canAct(s.run, attempt(cu, s, c.problem));
+    case 'test':
+      return stressChoices(s.run, c.problem).length > 0;
+    case 'hack':
+      return (!s.run.progress[c.problem]?.draft || s.run.progress[c.problem].status === 'wa')
+        && canAct(s.run, { type: 'hack', problem: c.problem });
     default:
       return canAct(s.run, { type: c.act, problem: 'problem' in c ? c.problem : undefined });
   }
@@ -109,8 +129,8 @@ export function runContestCommand(cu: ContestUi, game: GameState, c: ContestComm
   const s = shownSession(cu, session);
   // The day as it is now, in case this action ends it.
   const before = isLive(session) ? { ...session, days: [...session.days] } : null;
-  const act = (type: ActionType, problem?: number, subtasks?: number[]) => {
-    contestAction(game, { type, problem, subtasks });
+  const act = (action: Action) => {
+    contestAction(game, action);
     if (before && session.days.length > before.days.length) cu.over = { session, view: before };
   };
   switch (c.act) {
@@ -143,15 +163,24 @@ export function runContestCommand(cu: ContestUi, game: GameState, c: ContestComm
       break;
     }
     case 'attempt': {
-      const v = s && problemView(s, c.problem);
-      if (!v) break;
-      const key = `${dayKey(s)}|${c.problem}`; // before acting: the day may roll over
-      act('attempt', c.problem, v.status === 'idle' ? pickedSubtasks(cu, s, c.problem, v) : undefined);
-      cu.picked.delete(key);
+      if (!s) break;
+      const action = attempt(cu, s, c.problem);
+      cu.picked.delete(`${dayKey(s)}|${c.problem}`);
+      act(action);
       break;
     }
+    case 'test':
+      cu.testing = c.problem;
+      break;
+    case 'cancelTest':
+      cu.testing = null;
+      break;
+    case 'verify':
+      cu.testing = null;
+      if (s) act(verify(s, c.problem, c.scope));
+      break;
     default:
-      act(c.act, 'problem' in c ? c.problem : undefined);
+      act({ type: c.act, problem: 'problem' in c ? c.problem : undefined });
   }
 }
 

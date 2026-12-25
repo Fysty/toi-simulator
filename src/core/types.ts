@@ -1,6 +1,8 @@
 // The shapes of the game: the saved state, the contest engine and the content
 // tables. Types only, so this file disappears at run time.
 
+import type { Complexity, Draft, DraftView, Shape, TestKind, TestKit } from './contest/stressTypes.ts';
+
 // ---------- basics ----------
 export type Lang = 'zh' | 'en';
 /** Every text shown to the player exists in both languages. */
@@ -303,6 +305,10 @@ export interface Entity {
 }
 
 export interface Subtask {
+  rule?: Text;
+  /** The small inputs this solution supports and how hard it is to implement. */
+  shape?: Shape;
+  complexity?: Complexity;
   points: number;
   /** Skill needed. */
   req: number;
@@ -321,6 +327,9 @@ export interface TopicMix {
   secondary?: TopicId;
 }
 export interface Problem extends TopicMix {
+  limits?: Text;
+  testKind?: TestKind;
+  referenceSubtask?: number;
   label: string;
   day: number;
   name: Text;
@@ -344,6 +353,8 @@ export interface Belief {
 
 export type ProblemStatus = 'idle' | 'wa' | 'tle';
 export interface Progress {
+  draft?: Draft;
+  kit?: TestKit;
   read: boolean;
   solved: boolean[];
   /** A solution for the subtask itself was accepted, not one that only covers it; missing in older saves. */
@@ -369,10 +380,16 @@ export interface Progress {
 }
 
 export type RunEventKind =
+  | 'draft' | 'repair'
   | 'ac' | 'wa' | 'tle' | 'stuck' | 'gaveup' | 'debugfail' | 'optfail' | 'test' | 'hack' | 'read' | 'rest'
   | 'wait' | 'blocked' | 'timeout' | 'end' | 'event';
 /** One line of the verdict log. Which optional fields are there depends on `kind`. */
 export interface RunEvent {
+  version?: number;
+  count?: number;
+  mismatch?: boolean;
+  scope?: string;
+  repaired?: Draft['repaired'];
   t: number;
   kind: RunEventKind;
   problem?: number;
@@ -409,8 +426,10 @@ export interface Run {
   over: boolean;
 }
 
-export type ActionType = 'read' | 'attempt' | 'optimize' | 'test' | 'hack' | 'rest' | 'end';
+export type ActionType = 'read' | 'write' | 'repair' | 'attempt' | 'optimize' | 'test' | 'hack' | 'rest' | 'end';
 export interface Action {
+  scope?: string;
+  submitIfClean?: boolean;
   type: ActionType;
   problem?: number;
   subtasks?: number[];
@@ -511,6 +530,8 @@ export interface PerceivedProblem {
 
 /** Everything the player may know about a problem (see problemView). */
 interface ProblemViewBase {
+  draft: DraftView | null;
+  debug?: { minutes: number; p: number; withExample: number; repairMinutes: number };
   label: string;
   name: Text;
   belief: Belief[];
@@ -523,6 +544,7 @@ interface ProblemViewBase {
   stuck: boolean;
 }
 export interface SubtaskView {
+  rule?: Text;
   points: number;
   covers: number[];
   solved: boolean;
@@ -535,6 +557,7 @@ export interface SubtaskView {
   insight: number;
 }
 export interface ReadProblem extends ProblemViewBase {
+  limits?: Text;
   read: true;
   subtasks: SubtaskView[];
   difficultyEst: number;

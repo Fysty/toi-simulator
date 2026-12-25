@@ -114,8 +114,7 @@ test('belief accuracy improves with work on the problem', () => {
     };
     snap(0);
     for (let step = 1; step <= N; step++) {
-      actRun(run, { type: 'test', problem: 0 }, rng);
-      run.progress[0].tested = false;
+      assert.ok(actRun(run, { type: 'test', problem: 0, subtasks: [0] }, rng));
       snap(step);
     }
     count++;

@@ -39,7 +39,6 @@ function scriptedAction(s) {
   for (let i = 0; i < run.problems.length; i++) {
     if (canAct(run, { type: 'optimize', problem: i })) return { type: 'optimize', problem: i };
     if (canAct(run, { type: 'hack', problem: i })) return { type: 'hack', problem: i };
-    if (canAct(run, { type: 'test', problem: i }) && run.progress[i].solved.some(Boolean)) return { type: 'test', problem: i };
   }
   return autoAction(run) ?? { type: 'end' };
 }
@@ -128,7 +127,7 @@ test('reading all problems reveals difficulty estimates and costs time', () => {
   assert.equal(canAct(s.run, { type: 'read' }), false);
 });
 
-test('stress-testing lowers the WA rate; TLE is fixed by optimizing', () => {
+test('repairing counterexamples reduces WA on matched drafts and leaves TLE to optimization', () => {
   const def = CONTESTS.toi1;
   const p = createPlayer({ rng: createRng(1) });
   for (const k of Object.keys(p.skills)) p.skills[k] = 120;
@@ -139,23 +138,33 @@ test('stress-testing lowers the WA rate; TLE is fixed by optimizing', () => {
   let tle = 0;
   let fixed = 0;
   for (let i = 0; i < 300; i++) {
+    const start = newRun({ ...p, form: 0 }, generateProblems(def, rng), 1000);
+    actRun(start, { type: 'read' }, rng);
+    const subtasks = [start.problems[0].subtasks.length - 1];
+    let plainStatus;
     for (const mode of ['plain', 'tested']) {
-      const run = newRun({ ...p, form: 0 }, generateProblems(def, rng), 1000);
-      actRun(run, { type: 'read' }, rng);
-      const last = run.problems[0].subtasks.length - 1; // the full solution: not brute force
-      if (mode === 'tested') actRun(run, { type: 'test', problem: 0 }, rng);
-      actRun(run, { type: 'attempt', problem: 0, subtasks: [last] }, rng);
+      const run = structuredClone(start);
+      const trial = createRng(i + 1);
       const st = run.progress[0];
+      if (mode === 'tested') {
+        actRun(run, { type: 'test', problem: 0, subtasks }, trial);
+        if (canAct(run, { type: 'repair', problem: 0 })) actRun(run, { type: 'repair', problem: 0 }, trial);
+        if (st.draft) actRun(run, { type: 'attempt', problem: 0 }, trial);
+        assert.equal(st.status === 'tle', plainStatus === 'tle');
+      } else {
+        actRun(run, { type: 'attempt', problem: 0, subtasks }, trial);
+        plainStatus = st.status;
+      }
       if (st.status === 'wa') wa[mode]++;
       if (st.status === 'tle') {
         tle++;
         assert.equal(canAct(run, { type: 'attempt', problem: 0 }), false);
-        for (let k = 0; k < 5 && st.status === 'tle'; k++) actRun(run, { type: 'optimize', problem: 0 }, rng);
+        for (let k = 0; k < 5 && st.status === 'tle'; k++) actRun(run, { type: 'optimize', problem: 0 }, trial);
         if (st.status === 'idle' && st.solved.every(Boolean)) fixed++;
       }
     }
   }
-  assert.ok(wa.tested < wa.plain * 0.5, JSON.stringify(wa));
+  assert.ok(wa.tested > 0 && wa.tested < wa.plain, JSON.stringify(wa));
   assert.ok(tle > 0 && fixed > tle * 0.8, `tle=${tle} fixed=${fixed}`);
 });
 
@@ -194,7 +203,7 @@ test('running out of time on a break is not unfinished work', () => {
   };
   assert.equal(last(true, { type: 'rest' }), '01:40 🎉 時間到，全部寫完了！');
   assert.equal(last(false, { type: 'rest' }), '01:40 ⌛ 時間到了');
-  assert.match(last(false, { type: 'test', problem: 0 }), /⌛ A 時間到了，沒寫完/);
+  assert.match(last(false, { type: 'test', problem: 0, subtasks: [0] }), /⌛ A 子任務 1 時間到了，沒寫完/);
 });
 
 test('hacking a stuck problem gives a few partial points at most', () => {

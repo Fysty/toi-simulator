@@ -1,4 +1,5 @@
 // A contest day being played, laid out like a judge.
+import { StressDialog } from './StressDialog.tsx';
 import { currentScore, FINAL_WINDOW, problemView, readMinutes, roundGap } from '../../../core/contestSession.ts';
 import { fmtClock, formatEvent } from '../../../core/history.ts';
 import type { GameState, LiveSession, Run, RunEvent } from '../../../core/types.ts';
@@ -17,7 +18,7 @@ import s from './Live.module.css';
 import { Overview, ProblemPage } from './Problem.tsx';
 
 const SUBMITTED = new Set<RunEvent['kind']>(['ac', 'wa', 'tle', 'hack']);
-const VERDICTS = new Set<RunEvent['kind']>([...SUBMITTED, 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
+const VERDICTS = new Set<RunEvent['kind']>([...SUBMITTED, 'draft', 'repair', 'test', 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
 const lastVerdict = (run: Run) => run.events.findLast((e) => VERDICTS.has(e.kind));
 const isJudged = (run: Run) => SUBMITTED.has(lastVerdict(run)?.kind ?? 'end');
 
@@ -39,6 +40,7 @@ export function Live({ game, session, ended }: { game: GameState; session: LiveS
   const open = openProblem(ui.contest, session);
   return (
     <div class={cx(s.judge, left <= FINAL_WINDOW && s.finalMinutes, isJudged(run) && s.judged)}>
+      {ui.contest.testing !== null && <StressDialog session={session} problem={ui.contest.testing} />}
       <Header game={game} session={session} />
       <TimeBar run={run} />
       <Side session={session} />
@@ -195,8 +197,8 @@ function Rules() {
       <summary>{L('怎麼玩', 'How it works')}</summary>
       <p>
         {L(
-          '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；「有機會」這類感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；讀過的題目隨時可以唬爛拿一點部分分，但唬爛之後這題就不能再認真寫了。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
-          'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling (likely, maybe…) is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; any problem you have read can be hacked for a few partial points at any time, but after a hack you can no longer really work on it. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
+          '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；「有機會」這類感覺只是直覺。寫完可直接提交或先對拍，遇到 WA 也能對拍。找到反例會讓除錯更快、更容易。TLE 要靠壓常。讀過的題目可以唬爛拿一點部分分，但唬爛之後這題就不能再認真寫了。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
+          'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling (likely, maybe…) is just your gut. Submit directly or test first. You can also test after a WA. Finding a failing case makes debugging faster and more likely to succeed. TLE needs optimizing. You can hack a problem for a few partial points, but after a hack you can no longer really work on it. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
         )}
       </p>
     </details>

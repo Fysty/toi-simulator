@@ -15,7 +15,7 @@ function step(n: number) {
   if (single && (n === 0 || (seen.byHand % 3 === 0 && n < 6))) return click(single), seen.singleReads++;
   if (enabled().includes('contest:read')) return click('contest:read'), seen.bulkReads++;
   const stuck = $$('.chip.failed').find((b) => !(b as HTMLButtonElement).disabled);
-  if (stuck && n % 3 === 1) {
+  if (stuck && (!seen.rethinks || n % 3 === 1)) {
     const { action } = stuck.dataset;
     const i = action!.split(':')[2];
     for (const id of enabled(`contest:toggle:${i}:`)) if (button(id)!.dataset.state === 'picked' && id !== action) click(id);
@@ -24,7 +24,12 @@ function step(n: number) {
     return click(`contest:attempt:${i}`), seen.rethinks++;
   }
   if (n % 7 === 3) return click('contest:rest');
-  if (n % 5 === 2 && enabled('contest:test')[0]) return click(enabled('contest:test')[0]);
+  if (n % 5 === 2 && enabled('contest:test')[0]) {
+    click(enabled('contest:test')[0]);
+    const choice = enabled('contest:verify:')[0];
+    if (choice) return click(choice);
+    click('contest:cancelTest');
+  }
   if (!enabled('contest:optimize')[0] && !enabled('contest:attempt')[0]) tickOne();
   const act = enabled('contest:optimize')[0] ?? enabled('contest:attempt')[0] ?? enabled('contest:hack')[0] ?? 'contest:end';
   const chips = enabled(`contest:toggle:${act.split(':')[2]}:`);

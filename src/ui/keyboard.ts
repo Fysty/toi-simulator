@@ -91,6 +91,13 @@ function keyAction(ev: KeyboardEvent, inSelect: boolean): KeyAction {
 export function onKeyDown(ev: KeyboardEvent) {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
   const { key, target } = ev;
+  if (ui.contest.testing !== null) {
+    if (key === 'Escape') {
+      ev.preventDefault();
+      dispatch({ type: 'contest', act: 'cancelTest' });
+    }
+    return;
+  }
   if (ui.playing) {
     ev.preventDefault();
     if (!ev.repeat) finishWeek();

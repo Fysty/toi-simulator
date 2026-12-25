@@ -1,8 +1,8 @@
 // A single contest day for one contestant: the clock, submissions, timed
 // day events, the legal actions and what each one does.
-import { BUG_REASONS } from '../../data/bugs.ts';
-import { nextFloat, chance, pick } from '../rng.ts';
+import { nextFloat, chance } from '../rng.ts';
 import { round2 } from '../util.ts';
+import { IMPLEMENTATION } from './implementation.ts';
 import { bugChance } from './model.ts';
 import {
   SUBMIT_GAP,
@@ -18,7 +18,8 @@ import {
   INSIGHT_NEAR,
   INSIGHT_CAP,
   OBS,
-  testMinutes,
+  debugInfo,
+  hardestOf,
   addStress,
   readMinutes,
   newProgress,
@@ -26,7 +27,9 @@ import {
   freshEyes,
   refreshStuck,
 } from './rules.ts';
-import { coverClosure, validSet, isRetry, hardestOf, attemptInfo } from './sets.ts';
+import { coverClosure, validSet, isRetry, attemptInfo } from './sets.ts';
+import { compareDraft, selectedPlan, submissionReason, submittedDraft } from './stress.ts';
+import type { TestStep, Verdict } from './stressTypes.ts';
 import { initBelief, observe } from './beliefs.ts';
 import type { Action, AttemptInfo, DayEvent, Entity, Problem, Rng, Run, RunEvent, RunEventKind, RunSummary } from '../types.ts';
 
@@ -117,6 +120,9 @@ export function canAct(run: Run | null | undefined, action: Action | null | unde
   const i = action.problem ?? null;
   const st = i === null ? undefined : run.progress[i];
   switch (action.type) {
+    case 'write':
+      return !!st?.read && !st.hacked && !st.draft && st.status === 'idle'
+        && !!validSet(run.problems[i!], st, action.subtasks);
     case 'attempt':
       if (!st || !st.read || isDone(st) || st.status === 'tle') return false;
       if (st.status === 'wa') return true;
@@ -126,7 +132,10 @@ export function canAct(run: Run | null | undefined, action: Action | null | unde
     case 'optimize':
       return !!st && st.status === 'tle' && !isDone(st);
     case 'test':
-      return !!st && st.read && !st.hacked && !isDone(st) && st.status !== 'tle' && !st.tested;
+      if (action.submitIfClean && (!st?.draft || st.status !== 'idle' || st.draft.evidence)) return false;
+      return !!selectedPlan(run, action);
+    case 'repair':
+      return !!st?.draft?.evidence && !st.hacked && !isDone(st);
     case 'hack':
       // Any read, unfinished problem: no need to be stuck first (user's notes: 「應該要能直接唬爛」).
       return !!st && st.read && !st.hacked && !isDone(st);
@@ -143,8 +152,9 @@ export function canAct(run: Run | null | undefined, action: Action | null | unde
 // ---------- the actions ----------
 /**
  * Perform one action on a day run.
- * action: {type:'read', problem?} | {type:'attempt', problem, subtasks?} |
- *   {type:'optimize'|'test'|'hack', problem} | {type:'rest'|'end'}
+ * action: {type:'read', problem?} | {type:'write'|'attempt', problem, subtasks?} |
+ *   {type:'test', problem, subtasks?, scope?, submitIfClean?} | {type:'repair'|'optimize'|'hack', problem} |
+ *   {type:'rest'|'end'}
  * Returns false if the action was not legal.
  */
 export function actRun(run: Run, action: Action | null, rng: Rng) {
@@ -154,12 +164,29 @@ export function actRun(run: Run, action: Action | null, rng: Rng) {
   const st = run.progress[i];
   const me = run.me;
   switch (action.type) {
+    case 'repair':
+      repairDraft(run, i, false, rng);
+      break;
+    case 'write':
+    case 'test':
     case 'attempt': {
-      if (st.status === 'wa') {
-        fix(run, i, 'debug', rng);
+      const plan = action.type === 'test' ? selectedPlan(run, action) : null;
+      if (plan && (st.draft || st.status === 'wa')) {
+        st.draft ??= submittedDraft(run, i);
+        const clean = testDraft(run, i, plan, rng);
+        if (clean && action.submitIfClean) submitDraft(run, i, rng);
         break;
       }
-      const info = attemptInfo(run, i, action.subtasks)!;
+      if (st.status === 'wa') {
+        if (st.draft?.evidence) repairDraft(run, i, true, rng);
+        else fix(run, i, 'debug', rng);
+        break;
+      }
+      if (st.draft) {
+        submitDraft(run, i, rng);
+        break;
+      }
+      const info = attemptInfo(run, i, plan?.set ?? action.subtasks)!;
       const what = { problem: i, subtask: info.hardest, subtasks: info.set };
       // Going straight back to a subtask you just failed, with no fresh eyes yet.
       if (info.retry && info.set.some((j) => st.failed[j] && freshEyes(st, j, run.t) < 1)) addStress(me, TUNNEL_STRESS);
@@ -175,25 +202,24 @@ export function actRun(run: Run, action: Action | null, rng: Rng) {
       }
       if (!spend(run, info.minutes, what)) break;
       observe(run, i, OBS.attempt, rng);
-      submit(run, what);
-      judge(run, i, info, rng);
+      if (plan || action.type === 'write') {
+        st.draft = { set: info.set, version: 1, verdict: rollVerdict(run, i, info, rng) };
+        log(run, 'draft', what);
+        if (plan) testDraft(run, i, plan, rng);
+      } else {
+        submit(run, what);
+        finishSubmission(run, i, what, rollVerdict(run, i, info, rng), rng);
+      }
       break;
     }
     case 'optimize':
       fix(run, i, 'optimize', rng);
       break;
-    case 'test': {
-      const what = { problem: i };
-      if (!spend(run, testMinutes(me), what)) break;
-      st.tested = true;
-      observe(run, i, OBS.test, rng);
-      log(run, 'test', what);
-      break;
-    }
     case 'hack': {
       const what = { problem: i };
       // A hack ends real work on the problem.
       st.hacked = true;
+      delete st.draft;
       st.failed = st.solved.map((x) => !x);
       st.status = 'idle';
       st.pending = null;
@@ -231,7 +257,9 @@ export function actRun(run: Run, action: Action | null, rng: Rng) {
       run.t = run.duration;
       break;
   }
-  if (run.t >= run.duration) run.over = true;
+  // A program completed exactly at the bell can still be sent at no time cost.
+  const ready = (action.type === 'write' || action.type === 'repair') && st.draft && !st.draft.evidence && st.status === 'idle';
+  if (run.t >= run.duration && !ready) run.over = true;
   return true;
 }
 
@@ -292,34 +320,96 @@ function fix(run: Run, i: number, kind: 'debug' | 'optimize', rng: Rng) {
   accept(run, i, P, rng);
 }
 
-// A correct idea, submitted: AC, WA (a real CP sin) or TLE/MLE (too slow).
-function judge(run: Run, i: number, info: AttemptInfo, rng: Rng) {
+// Trace a discrepancy against this version. Fixing a test tool leaves the
+// candidate and any outstanding WA alone.
+function repairDraft(run: Run, i: number, resubmit: boolean, rng: Rng) {
   const st = run.progress[i];
+  const draft = st.draft!;
+  const evidence = draft.evidence!;
+  const what = { problem: i, subtasks: draft.set, version: draft.version };
+  const info = debugInfo(run.me, st, run.problems[i]);
+  if (resubmit) st.debugTries++;
+  if (!spend(run, info.minutes, what)) return;
+  if (!chance(rng, info.p)) {
+    log(run, 'debugfail', what);
+    return;
+  }
+  if (evidence.badChecker) {
+    st.kit!.badChecker = false;
+    draft.repaired = 'checker';
+  } else if (evidence.faultyRef) {
+    st.kit!.references![evidence.faultyRef]!.faulty = false;
+    draft.repaired = 'reference';
+  } else {
+    draft.verdict = { kind: 'ac' };
+    draft.version++;
+    draft.repaired = 'candidate';
+    st.status = 'idle';
+    st.pending = null;
+  }
+  delete draft.report;
+  delete draft.evidence;
+  observe(run, i, OBS.debug, rng);
+  log(run, 'repair', { ...what, version: draft.version, repaired: draft.repaired });
+  if (resubmit && draft.repaired === 'candidate') submitDraft(run, i, rng);
+}
+
+// Direct and post-test submission send the exact same version.
+function submitDraft(run: Run, i: number, rng: Rng) {
+  const { set, verdict } = run.progress[i].draft!;
+  const what = { problem: i, subtask: hardestOf(run.problems[i], set), subtasks: set };
+  submit(run, what);
+  finishSubmission(run, i, what, verdict, rng);
+}
+
+// Preparing tools and running cases are charged only after the idea succeeds.
+function testDraft(run: Run, i: number, plan: TestStep, rng: Rng) {
+  const st = run.progress[i];
+  const draft = st.draft!;
+  const what = { problem: i, subtasks: plan.set, version: draft.version };
+  if (!spend(run, plan.minutes, what)) return;
+  const result = compareDraft(st, plan, rng);
+  observe(run, i, OBS.test, rng);
+  log(run, 'test', { ...what, minutes: plan.minutes, scope: plan.scope, count: result.count, mismatch: result.mismatch });
+  return !result.mismatch && !draft.evidence;
+}
+
+// Decide once, at implementation time. Direct submissions keep the old RNG order.
+// Only saves from before versioned drafts can still carry the one-shot tested flag.
+function rollVerdict(run: Run, i: number, info: AttemptInfo, rng: Rng): Verdict {
   const sub = run.problems[i].subtasks[info.hardest!];
-  const what = { problem: i, subtask: info.hardest, subtasks: info.set };
-  if (chance(rng, bugChance(run.me))) {
-    if (!sub.brute && chance(rng, TLE_SHARE)) {
-      st.status = 'tle';
-      st.pending = info.set;
-      addStress(run.me, 2);
-      log(run, 'tle', { ...what, mle: chance(rng, 0.3) });
-      return;
-    }
-    if (!st.tested || chance(rng, TESTED_BUG_FACTOR)) {
-      st.status = 'wa';
-      st.pending = info.set;
-      st.tested = false;
-      addStress(run.me, 3);
-      log(run, 'wa', { ...what, reason: pick(rng, BUG_REASONS) });
-      return;
+  const risk = sub.complexity ? IMPLEMENTATION[sub.complexity].risk : 1;
+  if (chance(rng, Math.min(0.75, bugChance(run.me) * risk))) {
+    if (!sub.brute && chance(rng, TLE_SHARE)) return { kind: 'tle', mle: chance(rng, 0.3) };
+    if (!run.progress[i].tested || chance(rng, TESTED_BUG_FACTOR)) {
+      return { kind: 'wa', reason: submissionReason(run.problems[i], info.hardest!, rng) };
     }
   }
-  accept(run, i, info.set, rng);
+  return { kind: 'ac' };
+}
+
+function finishSubmission(
+  run: Run, i: number, what: { problem: number; subtask?: number; subtasks: number[] }, verdict: Verdict, rng: Rng,
+) {
+  const st = run.progress[i];
+  if (verdict.kind === 'ac') return accept(run, i, what.subtasks, rng);
+  st.status = verdict.kind;
+  st.pending = what.subtasks;
+  if (verdict.kind === 'tle') {
+    delete st.draft;
+    addStress(run.me, 2);
+    log(run, 'tle', { ...what, mle: verdict.mle });
+  } else {
+    st.tested = false;
+    addStress(run.me, 3);
+    log(run, 'wa', { ...what, reason: verdict.reason });
+  }
 }
 
 function accept(run: Run, i: number, S: number[], rng: Rng) {
   const st = run.progress[i];
   const pr = run.problems[i];
+  delete st.draft;
   // Older saves have no record of which solutions were actually written.
   st.implemented ??= st.solved.map(() => false);
   for (const j of S) {

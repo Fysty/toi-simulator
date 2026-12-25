@@ -11,6 +11,9 @@ const dom = new JSDOM('<!doctype html><div id="app"></div>', { url: 'http://loca
 const { window } = dom;
 /** What the page asked of the browser. */
 export const browser = { scrolledToTop: 0, confirms: [] as string[], confirmAnswer: true };
+// jsdom has HTMLDialogElement but does not implement the native modal methods.
+window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+window.HTMLDialogElement.prototype.close = function () { this.open = false; };
 window.scrollTo = () => void browser.scrolledToTop++;
 Object.assign(globalThis, {
   window, document: window.document, localStorage: window.localStorage,
@@ -48,12 +51,12 @@ export function checkPage(where = '') {
 }
 
 /** Load the page again, with another save if given (null: none). Animations are off unless a test turns them on. */
-export function load(game?: GameState | null) {
+export function load(game?: GameState | null, preview?: Parameters<typeof mount>[1]) {
   unmount?.();
   if (game) store.setItem(SAVE, JSON.stringify(game));
   if (game === null) store.removeItem(SAVE);
   if (!store.getItem('toi-sim-anim')) store.setItem('toi-sim-anim', 'off');
-  unmount = mount(root);
+  unmount = mount(root, preview);
   checkPage('after loading');
 }
 
