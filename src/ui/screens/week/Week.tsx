@@ -2,7 +2,7 @@
 // journal (right).
 import { weekInfo } from '../../../core/calendar.ts';
 import type { GameState } from '../../../core/types.ts';
-import { calendarEvents, weekRange } from '../../calendarModel.ts';
+import { calendarEvents, shownWeek, weekRange } from '../../calendarModel.ts';
 import { Button, HistoryButton, Toggles } from '../../components/controls.tsx';
 import { EventCard, RatingDrawer } from '../../components/Overlays.tsx';
 import { cx } from '../../cx.ts';
@@ -17,14 +17,13 @@ import { You } from './You.tsx';
 
 export function Week({ game }: { game: GameState }) {
   const { L } = useI18n();
-  // Before a contest or the ending, the date is still the week that just played.
   const waiting = !!(game.pendingContest || game.ending);
-  const week = waiting ? game.week - 1 : game.week;
+  const week = shownWeek(game);
   const info = weekInfo(week);
   const events = calendarEvents(game);
   return (
     <>
-      <div class={s.screen}>
+      <div class={cx(s.screen, ui.anim && ui.cards[0]?.art === 'burnout' && s.drained)}>
         <header class="top">
           <div class={s.who}>
             <h1>{game.player.name}</h1>
@@ -35,7 +34,7 @@ export function Week({ game }: { game: GameState }) {
           <nav class="row"><HistoryButton /><Toggles /><Button command={{ type: 'reset' }}>{L('重新開始', 'New game')}</Button></nav>
         </header>
         <main class={s.desk}>
-          <You game={game} />
+          <You game={game} week={week} events={events} />
           {waiting ? <Banner game={game} class={cx('panel', s.plan)} /> : <Planner game={game} events={events} class={cx('panel', s.plan)} />}
           <div class={s.side}><ComingUp game={game} events={events} week={week} /><Journal game={game} /></div>
         </main>

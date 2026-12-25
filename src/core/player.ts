@@ -3,7 +3,7 @@ import { BACKGROUND_BY_ID } from '../data/backgrounds.ts';
 import { normal } from './rng.ts';
 import { clamp } from './util.ts';
 import { initialFavour } from './parents.ts';
-import type { BackgroundId, ParentType, Player, Rng, Skills, TopicId } from './types.ts';
+import type { BackgroundId, Look, ParentType, Player, Rng, Skills, TopicId } from './types.ts';
 export { clamp }; // re-exported: many modules import clamp from player.ts
 
 // Hidden talent: a learning-speed multiplier. Log-normal, so most students sit
@@ -20,9 +20,10 @@ export function rollTalent(rng: Rng) {
 
 // parents: newGame rolls them after the region (see week.ts); 好感 starts from
 // the parents and the starting grades (parents.ts).
-export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng, parents = 'strict' }: {
+export function createPlayer({ name = '小明', backgroundId = 'ordinary', look, rng, parents = 'strict' }: {
   name?: string;
   backgroundId?: BackgroundId;
+  look?: Look;
   rng: Rng;
   parents?: ParentType;
 }) {
@@ -34,6 +35,7 @@ export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng, 
     backgroundId: bg.id,
     parents, // hidden (parents.ts)
     favour: { teacher: 0, parents: 0 }, // 好感, set below from the starting grades
+    ...(look && { look: { ...look } }),
     grade: 10,
     skills,
     speed: 10, // contest-time coding speed

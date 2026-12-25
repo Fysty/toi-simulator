@@ -20,17 +20,17 @@ import { isEligible, slotsFor } from './schedule.ts';
 import { announceFinal } from './selection.ts';
 import { LEAVE_GRADES, leaveThisWeek } from './leave.ts';
 import { sayInto } from './messages.ts';
-import type { BackgroundId, RegionId, Ctx, GameState, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
+import type { BackgroundId, RegionId, Ctx, GameState, Look, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
 
 const RANDOM_EVENT_CHANCE = 0.35;
 
 // A new game state (plain JSON, see ../game.ts).
 export function newGame(
-  { seed, name, backgroundId, region }: { seed?: number; name?: string; backgroundId?: BackgroundId; region?: RegionId } = {},
+  { seed, name, backgroundId, look, region }: { seed?: number; name?: string; backgroundId?: BackgroundId; look?: Look; region?: RegionId } = {},
 ): GameState {
   const s = (seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const rng = createRng(s);
-  const player = createPlayer({ name, backgroundId, rng });
+  const player = createPlayer({ name, backgroundId, look, rng });
   // Home region: rolled from the seed unless given (the roll is drawn either
   // way, so a given region doesn't shift the rest of the game's randomness).
   const rolled = rollRegion(rng);

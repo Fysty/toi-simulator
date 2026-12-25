@@ -25,7 +25,9 @@ Press `?` in the game for keyboard shortcuts (Enter plays the week and presses t
 進入比賽 / 下一天 / 看結局 buttons, G opens the rating graph; in
 contests, A–K pick a problem, Enter opens its page, 1–9 tick subtasks, W reads the
 problem or writes the ticked subtasks). Your weekly plan is remembered in the browser between games.
-Animations can be turned off in the header.
+While a week plays, you queue for a contest or a submission is judged, any key or click skips the wait.
+Animations can be turned off in the header. That is for the ones you wait for; the
+character keeps moving, unless your system asks for reduced motion.
 Press `H` (or the 📜 紀錄 button) to look back on the whole playthrough: every
 week's plan, stat changes and messages, every contest's problems and verdicts,
 with text and JSON downloads.
@@ -58,7 +60,9 @@ src/ui/keyboard.ts  keys → the same commands
 src/ui/prefs.ts     localStorage: the save, remembered plan, language, animation
 src/ui/contest/     the contest screen's state, and what it shows about a problem
 src/ui/screens/     one component per screen; components/ has the shared ones
-src/ui/pixel/       pixel art drawn in code
+src/ui/pixel/       pixel art drawn in code; look.ts has the character's heads and outfits,
+                    actor.ts its poses and how it moves (clock.ts keeps the time),
+                    clips.ts what it does now and then, rooms.ts the main screen's places
 src/ui/**/*.module.css  each component's styles; styles/global.css has the colour
             tokens, plain elements and the few shared classes
 ```

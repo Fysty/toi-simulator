@@ -8,7 +8,9 @@ import { Kbd } from '../../components/controls.tsx';
 import { Icon } from '../../components/Pixel.tsx';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
+import { ui } from '../../store.ts';
 import { clock, SlotButton, type SlotProps } from './Slot.tsx';
+import colours from './Slot.module.css';
 import s from './Timetable.module.css';
 
 const HOURS = [8, 10, 12, 14, 16, 18, 20, 22];
@@ -55,7 +57,7 @@ export function Timetable({ game, events, times, plan, slot }: SlotProps & { gam
           ))}
           {times.map((t, i) => (
             <SlotButton
-              key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.block, s.slot, i === slot && s.on)} style={place(t)}
+              key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.block, s.slot, i === slot && s.on, ui.gained.includes(i) && colours.gained)} style={place(t)}
               title={`${L(`時段 ${i + 1}`, `Slot ${i + 1}`)} ${clock(t.from)}–${clock(t.to)}`}
             >
               <Icon id={plan[i]} /><span>{tr(ACTIVITIES[plan[i]])}</span><Kbd>{i + 1}</Kbd>

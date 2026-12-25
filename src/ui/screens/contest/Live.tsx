@@ -5,6 +5,7 @@ import { fmtClock, formatEvent } from '../../../core/history.ts';
 import type { GameState, LiveSession, Run, RunEvent } from '../../../core/types.ts';
 import { CONTESTS } from '../../../data/contests.ts';
 import { Button, Kbd, Toggles } from '../../components/controls.tsx';
+import { Count } from '../../components/Count.tsx';
 import { Bar } from '../../components/Meter.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { roundLabel } from '../../contest/labels.ts';
@@ -13,23 +14,40 @@ import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
 import { withRegion } from '../../region.ts';
 import { contestScene, type ContestMood } from '../../pixel/scenes.ts';
+import { lookOf } from '../../pixel/look.ts';
+import { contestHabits } from '../../pixel/clips.ts';
+import type { ScreenShow } from '../../pixel/screen.ts';
 import { ui } from '../../store.ts';
 import s from './Live.module.css';
 import { Overview, ProblemPage } from './Problem.tsx';
 
-const SUBMITTED = new Set<RunEvent['kind']>(['ac', 'wa', 'tle', 'hack']);
-const VERDICTS = new Set<RunEvent['kind']>([...SUBMITTED, 'draft', 'repair', 'test', 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
+const VERDICTS = new Set<RunEvent['kind']>(['ac', 'wa', 'tle', 'hack', 'draft', 'repair', 'test', 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
+/** Nothing was submitted, and there is work left. */
+const UNSENT = new Set<RunEvent['kind']>(['draft', 'repair', 'test']);
 const lastVerdict = (run: Run) => run.events.findLast((e) => VERDICTS.has(e.kind));
-const isJudged = (run: Run) => SUBMITTED.has(lastVerdict(run)?.kind ?? 'end');
 
-/** The character reacts to a verdict that just came in. */
-function moodOf(run: Run): ContestMood {
+/** The contest hall: the character works, waits for the judge and takes the verdict. */
+function Hall({ game, session }: { game: GameState; session: LiveSession }) {
+  const { run } = session;
+  const { judging, act } = ui;
+  const left = Math.max(0, run.duration - run.t);
+  const nerves = left <= FINAL_WINDOW ? 'final' : run.me.stress > 70 ? 'worried' : 'calm';
   const e = lastVerdict(run);
-  const kind = e && run.t - e.t < 1 ? e.kind : null;
-  if (kind === 'ac') return 'ac';
-  if (kind === 'wa' || kind === 'tle') return 'wa';
-  if (run.duration - run.t <= FINAL_WINDOW) return 'final';
-  return run.me.stress > 70 ? 'worried' : 'calm';
+  // The last verdict stays on the face until something else happens.
+  const kind = !judging && e && run.t - e.t < 1 ? e.kind : null;
+  const mood: ContestMood = kind === 'ac' ? 'ac' : kind === 'wa' || kind === 'tle' ? 'wa' : nerves;
+  const show: ScreenShow | null = judging ? (judging.job === 'test' && judging.phase === 'write' ? 'test' : judging.phase) : kind === 'tle' ? 'tle' : act?.clip === 'type' ? 'test' : null;
+  return (
+    <div class={cx(s.hall, (judging || ui.reacting) && s.pinned)}>
+      <Scene
+        picture={contestScene(session.contestId, {
+          look: lookOf(game.player), mood, left: left / run.duration, habits: kind && !UNSENT.has(kind) ? [] : contestHabits(nerves),
+          screen: show && { show, since: judging?.since ?? act?.at ?? 0 },
+        })}
+        act={act}
+      />
+    </div>
+  );
 }
 
 /** ended: the time is up, and the player is having a last look. */
@@ -37,26 +55,23 @@ export function Live({ game, session, ended }: { game: GameState; session: LiveS
   const { L } = useI18n();
   const { run } = session;
   const left = Math.max(0, run.duration - run.t);
+  const over = ended && !(ui.anim && ui.reacting); // the reaction to the last verdict comes first
   const open = openProblem(ui.contest, session);
   return (
-    <div class={cx(s.judge, left <= FINAL_WINDOW && s.finalMinutes, isJudged(run) && s.judged)}>
+    <div class={cx(s.judge, left <= FINAL_WINDOW && s.finalMinutes, ui.bell && s.bell)}>
       {ui.contest.testing !== null && <StressDialog session={session} problem={ui.contest.testing} />}
       <Header game={game} session={session} />
       <TimeBar run={run} />
       <Side session={session} />
       <main class={s.main}>
-        <Verdict run={run} ended={ended} />
-        <section class="panel">
+        <Verdict run={run} ended={over} />
+        <section class={cx('panel', s.work)}>
           {open === null ? <Overview session={session} /> : <ProblemPage key={open} session={session} index={open} />}
           <Rules />
           <KeyLine run={run} onPage={open !== null} />
         </section>
-        <div class={s.bottom}>
-          <section class="panel"><h2>{L('評測紀錄', 'Submissions')}</h2><Log run={run} open={open} /></section>
-          <div class={cx(s.hall, s.held)}>
-            <Scene picture={contestScene(session.contestId, { bg: game.player.backgroundId, mood: moodOf(run), left: left / run.duration })} />
-          </div>
-        </div>
+        <section class={cx('panel', s.submissions)}><h2>{L('評測紀錄', 'Submissions')}</h2><Log run={run} open={open} /></section>
+        <Hall game={game} session={session} />
       </main>
     </div>
   );
@@ -96,6 +111,8 @@ function Side({ session }: { session: LiveSession }) {
   const left = run.duration - run.t;
   const final = left <= FINAL_WINDOW;
   const stress = Math.round(run.me.stress);
+  const score = currentScore(session);
+  const { gain } = ui;
   const unread = run.progress.filter((p) => !p.read).length;
   const endLabel = session.day + 1 >= session.nDays
     ? L('提早交卷', 'End contest early')
@@ -109,7 +126,7 @@ function Side({ session }: { session: LiveSession }) {
             ? L('最後 15 分鐘：沒有上傳間隔限制', 'Final 15 min: no submission interval')
             : L(`已過 ${fmtClock(run.t)}，共 ${fmtClock(run.duration)}`, `${fmtClock(run.t)} of ${fmtClock(run.duration)} used`)}
         </p>
-        <div class={s.line}><span>{L('總分', 'Score')}</span><span><strong class={cx(s.score, s.held)}>{currentScore(session)}</strong> / {session.maxScore}</span></div>
+        <div class={s.line}><span>{L('總分', 'Score')}</span><span><strong class={cx(s.score, gain && s.scored)}><Count value={score} from={gain ? score - gain.points : undefined} /></strong> / {session.maxScore}{gain && <b class={s.gain} aria-hidden="true">+{gain.points}</b>}</span></div>
         <div class={s.line}><span>{L('緊張度', 'Nerves')}</span><Bar value={stress} warn={run.me.stress > 70} /><span>{stress}</span></div>
       </div>
       <Tasks session={session} />
@@ -145,7 +162,7 @@ function Tasks({ session }: { session: LiveSession }) {
             <span class={s.name}>{tr(v.name)}</span>
             <span class={s.taskScore}>{v.read && v.score}</span>
             <span class={s.boxes}>
-              {v.read ? v.subtasks.map((x, j) => <i key={j} class={x.solved ? s.solved : x.failed ? s.failed : ''} />) : <small>{L('未讀', 'unread')}</small>}
+              {v.read ? v.subtasks.map((x, j) => <i key={j} class={cx(x.solved ? s.solved : x.failed && s.failed, ui.gain?.problem === i && ui.gain.solved.includes(j) && s.filling)} />) : <small>{L('未讀', 'unread')}</small>}
             </span>
           </Button>
         );
@@ -156,17 +173,30 @@ function Tasks({ session }: { session: LiveSession }) {
 
 // ---------- the main part ----------
 /**
- * The latest verdict: 「評測中…」 first, then the result. The strip is always
+ * What is going on (writing, 「評測中…」), then the verdict. The strip is always
  * there, so nothing moves when a verdict comes in, and it turns into the way out
  * when the time is up.
  */
 function Verdict({ run, ended }: { run: Run; ended: boolean }) {
   const { L, tr } = useI18n();
+  const { judging } = ui;
+  if (judging) {
+    const what = judging.phase === 'judge' ? L('評測中⋯⋯', 'Judging...') : {
+      write: L('寫程式中⋯⋯', 'Writing code...'), debug: L('除錯中⋯⋯', 'Debugging...'), test: L('對拍中⋯⋯', 'Stress-testing...'), submit: '',
+      optimize: L('壓常中⋯⋯', 'Optimizing...'), hack: L('唬爛中⋯⋯', 'Hacking something together...'),
+    }[judging.job];
+    return (
+      <div class={cx(s.verdict, s.none, s.busy)} role="status">
+        <span>{what}</span>
+        {judging.phase === 'judge' && <span class={s.lights} aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} style={{ '--i': String(i) }} />)}</span>}
+        <small class="muted">{L('按任意鍵或點一下跳過', 'Press any key or click to skip')}</small>
+      </div>
+    );
+  }
   const e = lastVerdict(run);
   const { text, cls } = e ? formatEvent(e, run.problems, L, tr) : { text: L('還沒有送出任何程式', 'Nothing submitted yet'), cls: s.none };
   return (
     <div class={cx(s.verdict, cls, ended && s.ended)} role="status">
-      {isJudged(run) && <span class={s.judging}>{L('評測中⋯⋯', 'Judging...')}</span>}
       {ended && <strong class={s.timeOver}>{run.t >= run.duration ? 'TIME OVER!' : L('比賽結束！', 'All done!')}</strong>}
       <span class={s.outcome}>{text}</span>
       {ended && <Button command={{ type: 'contest', act: 'results' }} class={s.toResults} hint="↵">{L('查看結果', 'See the results')} <b>➜</b></Button>}
@@ -183,7 +213,7 @@ function Log({ run, open }: { run: Run; open: number | null }) {
         const { text, cls } = formatEvent(e, run.problems, L, tr);
         const [time, ...rest] = text.split(' ');
         const elsewhere = open !== null && e.problem !== undefined && e.problem !== open;
-        return <div key={i} class={cx(cls, elsewhere && s.elsewhere, i === run.events.length - 1 && s.held)}><time>{time}</time><span>{rest.join(' ')}</span></div>;
+        return <div key={i} class={cx(cls, elsewhere && s.elsewhere)}><time>{time}</time><span>{rest.join(' ')}</span></div>;
       }).reverse()}
       {!run.events.length && <div class={cx('muted', s.empty)}>{L('比賽開始！先決定要讀哪一題。', 'The contest begins! Pick a problem to read.')}</div>}
     </div>

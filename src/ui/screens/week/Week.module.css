@@ -23,3 +23,7 @@
   .screen { padding: 8px; }
   .desk { display: flex; flex-direction: column; }
 }
+
+/* Burned out: behind the card, the colours are gone for a while. */
+.drained { filter: grayscale(1) brightness(0.9); animation: drain 1s steps(6); }
+@keyframes drain { from { filter: grayscale(0) brightness(1); } }

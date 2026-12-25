@@ -115,6 +115,15 @@ button > kbd:first-child { margin-left: 0; }
    What only has to come in later uses a `hold` keyframe: hidden while it runs, then
    simply there. */
 
+/* .news: a week's changes, once. Bars grow from the old value, the changes float up,
+   and what has become alarming blinks. */
+.anim .news .bar > i { animation: grow 0.35s steps(8); }
+.anim .news .bar.warn > i { animation: grow 0.35s steps(8), alarm 0.3s steps(1) 0.35s 2; }
+.anim .news .stat em { animation: float-up 0.35s steps(5); }
+@keyframes grow { from { width: var(--from); } }
+@keyframes alarm { 50% { opacity: 0.2; } }
+@keyframes float-up { from { transform: translateY(14px); opacity: 0; } }
+
 /* Rating titles. */
 .r0 { color: var(--r0); } .r1 { color: var(--r1); } .r2 { color: var(--r2); } .r3 { color: var(--r3); }
 .r4 { color: var(--r4); } .r5, .r6 { color: var(--r5); } .r7, .r8, .r9 { color: var(--r7); }

@@ -3,20 +3,29 @@
 import {
   advanceWeek, enterPendingContest, leaveChance, newGame, requestLeave, seeEnding, slotsFor,
 } from '../core/game.ts';
-import { isAvailable } from '../core/activities.ts';
+import { ACTIVITIES, isAvailable } from '../core/activities.ts';
+import { FINAL_WINDOW } from '../core/contestSession.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
-import type { ActivityId, BackgroundId, GameState, Message, TopicId } from '../core/types.ts';
+import type { ActivityId, BackgroundId, GameState, HeadId, LiveSession, Look, Message, OutfitId, TopicId } from '../core/types.ts';
+import { calendarEvents, placeOf, shownWeek, slotTimes } from './calendarModel.ts';
 import { isCard } from './cards.ts';
-import { canRun, runContestCommand, type ContestCommand } from './contest/state.ts';
+import { clockNow } from './clock.ts';
+import { reactionTo, verdictIn } from './contest/reaction.ts';
+import { canRun, runContestCommand, shownSession, type ContestCommand } from './contest/state.ts';
+import type { ClipId } from './pixel/clips.ts';
+import { randomLook } from './pixel/look.ts';
 import { deleteSave, saveAnim, saveGame, saveLang, savePrefs, wantedPlan } from './prefs.ts';
 import { bestTitle, titleIndex, TITLES } from './rating.ts';
-import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, type DrawerId } from './store.ts';
+import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, type DrawerId, type Job } from './store.ts';
 
 export type Command =
   | ContestCommand
   | { type: 'lang' | 'anim' | 'help' }
   | { type: 'start' | 'reset' }
   | { type: 'background'; id: BackgroundId }
+  | { type: 'head'; id: HeadId }
+  | { type: 'outfit'; id: OutfitId }
+  | { type: 'randomLook' }
   | { type: 'history' | 'historyBack' }
   | { type: 'download'; format: 'text' | 'json' }
   /** 過完這週, 進入比賽, 看結局. */
@@ -38,10 +47,13 @@ const WEEK_ANIM_MS = 1000;
 // Contest commands after which the screen shows something new.
 const NEWS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
 
+// These take contest time too, but nobody waits for a verdict.
+const QUICK = new Set<ContestCommand['act']>(['read', 'rest']);
+
 const L = (zh: string, en: string) => localizer(ui.lang).L(zh, en);
 
 export function dispatch(c: Command) {
-  if (ui.playing) return finishWeek(); // any input skips the week animation
+  if (skipAnimation()) return; // the input was only for that
   switch (c.type) {
     case 'lang':
       ui.lang = ui.lang === 'zh' ? 'en' : 'zh';
@@ -63,6 +75,9 @@ export function dispatch(c: Command) {
       ui.prefs.bg = c.id;
       update();
     }
+    if (c.type === 'head') setLook({ ...ui.prefs.look, head: c.id });
+    if (c.type === 'outfit') setLook({ ...ui.prefs.look, outfit: c.id });
+    if (c.type === 'randomLook') setLook(randomLook(ui.prefs.look));
     return;
   }
   if (screen === 'contest') return c.type === 'contest' ? playContest(game, c) : undefined;
@@ -87,6 +102,7 @@ export function dispatch(c: Command) {
     case 'enter':
       if (!game.pendingContest) return;
       enterPendingContest(game);
+      queueUp();
       return leaveWeek(game);
     case 'ending':
       if (!game.ending) return;
@@ -96,14 +112,14 @@ export function dispatch(c: Command) {
       return playWeek(game);
     case 'leave':
       if (leaveChance(game) === null) return;
-      requestLeave(game); // granted: this week has the extra slots
-      saveGame(game);
-      return update();
+      return askForLeave(game);
     case 'slot':
       ui.slot = c.slot;
       return update();
     case 'pick':
       setSlot(game, c.activity);
+      ui.unlocked = ui.unlocked.filter((id) => id !== c.activity);
+      showPicked(game);
       ui.slot = Math.min(currentSlot(game) + 1, slotsFor(game) - 1); // on to the next slot
       return update();
     case 'focus':
@@ -138,15 +154,22 @@ export function setName(name: string) {
   savePrefs(ui.prefs);
 }
 
+function setLook(look: Look) {
+  ui.prefs.look = look;
+  ui.act = { clip: 'dressed', at: clockNow() };
+  savePrefs(ui.prefs);
+  update();
+}
+
 function startGame() {
   const { prefs } = ui;
   prefs.name = prefs.name?.trim() || L('小明', 'Ming');
   prefs.bg ??= 'ordinary';
   savePrefs(prefs);
   const seed = ui.seed.trim();
-  ui.game = newGame({ name: prefs.name, backgroundId: prefs.bg, seed: seed ? Number(seed) : undefined });
+  ui.game = newGame({ name: prefs.name, backgroundId: prefs.bg, look: prefs.look, seed: seed ? Number(seed) : undefined });
   saveGame(ui.game);
-  Object.assign(ui, { seed: '', slot: 0, drawer: null, cards: [], history: false });
+  Object.assign(ui, { seed: '', slot: 0, drawer: null, cards: [], history: false, unlocked: [] });
   markJournalRead();
   update({ fresh: true, top: true });
 }
@@ -161,6 +184,27 @@ export function setSlot(game: GameState, id: ActivityId) {
   ui.prefs.plans[n] = want;
   savePrefs(ui.prefs);
 }
+
+const ENTER_MS = 3600; // see Queue.module.css
+/** Into the hall; drawn by the caller's update(). */
+function queueUp() {
+  if (!ui.anim) return;
+  ui.entering = setTimeout(goIn, ENTER_MS);
+}
+function goIn() {
+  if (ui.entering) clearTimeout(ui.entering);
+  ui.entering = null;
+  update();
+}
+
+/** The activity hops into its slot, and the character holds it up. */
+export function showPicked(game: GameState) {
+  if (!ui.anim) return;
+  const slot = currentSlot(game);
+  ui.picked = { slot, n: (ui.picked?.n ?? 0) + 1 };
+  if (!isBurnedOut(game)) ui.act = { clip: 'show', at: clockNow(), shows: [currentPlan(game)[slot]] };
+}
+const isBurnedOut = (game: GameState) => (game.player.flags.burnout ?? 0) > 0;
 
 /** Off to the contest or the ending. */
 function leaveWeek(game: GameState) {
@@ -190,36 +234,130 @@ function playWeek(game: GameState) {
   saveGame(next);
   const cards = [...cardsIn(next.log.at(-1)?.messages ?? []), ...titleCard(game, next)];
   ui.drawer = null;
-  ui.playing = { next, cards, timer: setTimeout(finishWeek, ui.anim ? WEEK_ANIM_MS : 0) };
+  const plan = currentPlan(game);
+  const step = Math.floor((WEEK_ANIM_MS - 120) / plan.length);
+  if (ui.anim && !isBurnedOut(game)) ui.act = { clip: 'show', at: clockNow(), shows: plan, step };
+  ui.playing = { next, cards, step, timer: setTimeout(finishWeek, ui.anim ? WEEK_ANIM_MS : 0) };
   if (ui.anim) update();
   else finishWeek();
 }
+
+/** 請公假: granted, this week has extra slots, which pop in. */
+function askForLeave(game: GameState) {
+  const events = calendarEvents(game).filter((e) => e.week === game.week);
+  const before = slotTimes(game, events);
+  const { granted } = requestLeave(game);
+  saveGame(game);
+  ui.gained = slotTimes(game, events).flatMap((t, i) => (before.some((b) => b.day === t.day && b.from === t.from) ? [] : [i]));
+  ui.act = { clip: granted ? 'fist' : 'wa', at: clockNow() };
+  update();
+}
+
+/** The activities there are now and were not before. */
+const opened = (before: GameState, after: GameState) =>
+  (Object.keys(ACTIVITIES) as ActivityId[]).filter((id) => isAvailable(after.player, id) && !isAvailable(before.player, id));
 
 /** Show the week that was just played. */
 export function finishWeek() {
   if (!ui.playing) return;
   const { next, cards, timer } = ui.playing;
   clearTimeout(timer);
-  Object.assign(ui, { playing: null, game: next, cards, slot: 0 });
+  const old = ui.game!;
+  const place = (g: GameState) => placeOf(g, shownWeek(g), calendarEvents(g));
+  ui.leaving = ui.anim && place(old) !== place(next) ? old : null;
+  ui.unlocked = opened(old, next);
+  Object.assign(ui, { playing: null, game: next, cards, slot: 0, act: null, news: ui.anim });
   // An ordinary week keeps the scroll position, so on a phone the button stays
   // under the thumb. A contest or the ending puts its button at the top.
   update({ fresh: true, top: !!(next.pendingContest || next.ending) });
 }
 
+/** End an animation the player is waiting for. Returns whether there was one. */
+export function skipAnimation(): boolean {
+  if (ui.playing) finishWeek();
+  else if (ui.judging) ui.judging.done();
+  else if (ui.entering) goIn();
+  else return false;
+  return true;
+}
+
 // ---------- contests ----------
+const WRITE_MS = 1200;
+const THINK_MS = 1500; // nothing submitted in the end: a program written, a failing case, no idea
+const REACT_MS = 2000;
+/** Any time in between, whatever the result: waiting longer must not mean anything. */
+const judgeMs = () => 2000 + Math.random() * 1200;
+/** Work on a program; it may end in a submission. */
+const WORKS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack']);
+
 function playContest(game: GameState, c: ContestCommand) {
   if (!isEnabled(c)) return;
   if (ui.preview && c.act === 'finish') return ui.preview.restart();
   if (c.act === 'end' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return;
+  if (ui.reacting) clearTimeout(ui.reacting);
+  ui.reacting = null;
+  ui.act = null;
+  ui.gain = null;
+  ui.bell = false;
+  const s = game.pendingContest && shownSession(ui.contest, game.pendingContest);
+  if (s && (WORKS.has(c.act) || QUICK.has(c.act))) return playAction(game, s, c);
   const week = game.pendingContest?.week;
   const messages = () => game.log.find((w) => w.week === week)?.messages ?? [];
   const seen = messages().length;
+  const awards = game.player.awards.length;
   runContestCommand(ui.contest, game, c);
   if (!ui.preview && c.act !== 'test' && c.act !== 'cancelTest') saveGame(game);
+  if (c.act === 'nextDay') queueUp();
+  ui.award = ui.anim && game.player.awards.length > awards;
   if (!game.pendingContest) ui.cards.push(...cardsIn(messages().slice(seen))); // the contest is over
   update({ fresh: NEWS.has(c.act) });
   // On a phone the page scrolls: opening a problem shows its top, going back shows its card again.
   if (c.act === 'open' || c.act === 'overview') showCurrent('page', 'row');
+}
+
+/** Something that takes contest time: the character does it, and reacts. */
+function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
+  const st = 'problem' in c && c.problem !== undefined ? s.run.progress[c.problem] : undefined;
+  // A draft without a failing case is only sent.
+  const job: Job = c.act === 'hack' || c.act === 'optimize' ? c.act : c.act === 'verify' ? 'test'
+    : st?.status === 'wa' || st?.draft?.evidence ? 'debug' : st?.draft ? 'submit' : 'write';
+  const known = s.run.events.length;
+  const early = s.run.duration - s.run.t > FINAL_WINDOW;
+  const wait = ui.anim && WORKS.has(c.act);
+  // Like a week, this is played on a copy, and shown when it is judged.
+  const next = wait ? structuredClone(game) : game;
+  const contest = wait ? structuredClone(ui.contest) : ui.contest;
+  runContestCommand(contest, next, c);
+  if (!ui.preview) saveGame(next);
+  ui.contest.testing = null; // the choice is made, whatever comes of it
+  const { run } = shownSession(contest, next.pendingContest!)!;
+  const events = run.events.slice(known);
+  const done = () => {
+    if (ui.judging) clearTimeout(ui.judging.timer);
+    const clip = reactionTo(run, events);
+    const e = verdictIn(events);
+    if (ui.anim && e?.points) ui.gain = { problem: e.problem!, solved: e.solved ?? [], points: e.points };
+    ui.bell = ui.anim && early && run.duration - run.t <= FINAL_WINDOW;
+    Object.assign(ui, { judging: null, game: next, contest, act: clip && { clip, at: clockNow() } });
+    if (WORKS.has(c.act)) {
+      ui.reacting = setTimeout(() => {
+        ui.reacting = null;
+        update();
+      }, REACT_MS);
+    }
+    update({ fresh: NEWS.has(c.act) });
+  };
+  if (!wait) return done();
+  const phase = (name: 'write' | 'judge', clip: ClipId, ms: number, then: () => void) => {
+    const since = clockNow();
+    ui.act = { clip, at: since };
+    ui.judging = { next, contest, job, phase: name, since, done, timer: setTimeout(then, ms) };
+    update();
+  };
+  const judged = verdictIn(events);
+  const judge = () => phase('judge', 'nervous', judgeMs(), done);
+  if (job === 'submit') return judge();
+  phase('write', 'type', judged ? WRITE_MS : THINK_MS, judged ? judge : done);
 }
 
 /** Scroll to the picked problem, wherever it is marked with data-current. */

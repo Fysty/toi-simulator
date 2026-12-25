@@ -9,6 +9,12 @@
 .timeBar b { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(135deg, var(--bad) 0 4px, transparent 4px 8px); opacity: 0.6; }
 .finalMinutes .timeBar i { background: var(--bad); }
 
+/* The last 15 minutes begin: a jolt. Only up and to the left, where the page does not get longer. */
+:global(.anim) .bell { animation: jolt 0.4s steps(1); }
+@keyframes jolt { 0%, 40% { transform: translate(-6px, 0); } 20%, 60% { transform: translate(0, -4px); } 80% { transform: translate(-3px, -2px); } }
+:global(.anim) .bell .clock.final { transform-origin: left; animation: ring 0.4s steps(4), tick 1s steps(2, jump-none) 0.4s infinite; }
+@keyframes ring { 50% { transform: scale(1.25); } }
+
 /* ---------- side ---------- */
 .side { padding: 10px 12px; background: var(--shade); border-right: 2px solid var(--edge); display: flex; flex-direction: column; gap: 6px; }
 .side p { margin: 0; }
@@ -23,6 +29,14 @@
 .line :global(.bar) { flex: 1; }
 .score { font-size: 1.25rem; color: var(--contest); }
 
+.line > span { position: relative; }
+:global(.anim) .scored { display: inline-block; animation: jump 0.4s steps(4) 0.5s; }
+@keyframes jump { 50% { transform: scale(1.35); } }
+/* The points fly from the verdict to the score, and are gone. */
+.gain { position: absolute; z-index: 5; left: 0; top: 0; visibility: hidden; font-size: 1.25rem; color: var(--good); pointer-events: none; }
+:global(.anim) .gain { animation: fly 0.6s steps(12); }
+@keyframes fly { from { visibility: visible; transform: translate(240px, -70px); } to { visibility: visible; transform: none; } }
+
 .tasks { display: flex; flex-direction: column; margin: 4px 0; border: 2px solid var(--edge); }
 .task { display: grid; grid-template-columns: 1.2em 1fr auto; gap: 0 6px; align-items: center; width: 100%; padding: 3px 8px; border: 0; border-bottom: 1px solid var(--line); box-shadow: none; text-align: left; font-size: 0.86rem; }
 .task:last-child { border-bottom: 0; }
@@ -33,6 +47,8 @@
 .boxes small { font-size: 0.7rem; line-height: 1; color: var(--muted); }
 .boxes i { width: 9px; height: 9px; border: 2px solid var(--muted); }
 .boxes .solved { background: var(--accent); border-color: var(--accent); }
+:global(.anim) .boxes .filling { animation: fill 0.5s steps(5); }
+@keyframes fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .boxes .failed { border-color: var(--bad); border-style: dotted; }
 .overview kbd { margin: -2px 0; } /* must not make the row taller */
 .task.focused { box-shadow: 4px 0 0 var(--contest) inset; }
@@ -44,10 +60,18 @@
 .acts button { font-size: 0.82rem; padding: 3px 8px; }
 
 /* ---------- main ---------- */
-.main { padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* The hall is a cell over all rows, resting at the bottom: that lets it stick to the
+   bottom of the window wherever the page is scrolled to. */
+.main { padding: 12px; display: grid; grid-template: auto auto auto / minmax(0, 1fr) 320px; align-content: start; gap: 12px; min-width: 0; }
+/* Every row by name: placed automatically, the others would make way for the hall. */
+.main > :not(.hall) { grid-column: 1 / -1; min-width: 0; }
+.main > .verdict { grid-row: 1; }
+.main > .work { grid-row: 2; }
+.main > .submissions { grid-row: 3; grid-column: 1; min-height: 162px; } /* as high as the hall */
 .finalMinutes .main { background: color-mix(in srgb, var(--bad) 9%, transparent); }
-.bottom { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; align-items: start; }
-.hall { border: 2px solid var(--edge); }
+/* pointer-events: it may lie over buttons for a moment. */
+.hall { grid-column: 2; grid-row: 1 / -1; align-self: end; border: 2px solid var(--edge); pointer-events: none; }
+.pinned { position: sticky; bottom: 12px; z-index: 4; box-shadow: 4px 4px 0 var(--edge); }
 
 .verdict { position: relative; display: flex; align-items: center; gap: 14px; height: 46px; flex: none; padding: 0 12px; font-weight: 700; border: 2px solid var(--edge); background: var(--panel); }
 .verdict:global(.good) { background: var(--accent); color: var(--accent-ink); }
@@ -59,12 +83,11 @@
 .toResults b { display: inline-block; }
 :global(.anim) .toResults b { animation: nudge 0.8s steps(2, jump-none) infinite alternate; }
 @keyframes nudge { to { transform: translateX(6px); } }
-.judging { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 12px; background: var(--shade); color: var(--ink); visibility: hidden; pointer-events: none; }
-:global(.fresh) .judging { animation: judging 0.6s; }
-@keyframes judging { from, to { visibility: visible; } }
-/* While 「評測中」 shows, the result is held back everywhere else too. */
-:global(.fresh) .judged .held { animation: hold 0.6s; }
-@keyframes hold { from, to { visibility: hidden; } }
+.busy { background: var(--shade); }
+.busy small { margin-left: auto; }
+.lights { display: flex; gap: 4px; }
+.lights i { width: 12px; height: 12px; border: 2px solid var(--edge); background: var(--mark); animation: light 1s steps(1) calc(var(--i) * 200ms) infinite; }
+@keyframes light { 0% { background: var(--mark); } 40% { background: var(--bar); } }
 
 .log { max-height: 128px; }
 .log > div { display: grid; grid-template-columns: 4em 1fr; border-bottom: 1px solid var(--line); padding: 2px 4px; }
@@ -81,8 +104,9 @@
 .keys kbd { margin: 0; }
 
 @media (max-width: 1100px) {
-  .bottom { grid-template-columns: 1fr; }
+  .main > .submissions { grid-column: 1 / -1; min-height: 0; }
   .hall { display: none; }
+  .hall.pinned { display: block; }
 }
 /* Phones: time and score stay on top, the verdict at the bottom. */
 @media (max-width: 800px) {
@@ -100,8 +124,13 @@
   .acts { grid-template-columns: 1fr 1fr; padding: 10px 10px 0; }
   .acts button { min-height: 40px; }
   .acts.leave { order: 1; padding: 2px 10px 14px; }
-  .main { padding: 10px; gap: 10px; flex: 1; }
+  .main { padding: 10px; gap: 10px; flex: 1; grid-template-columns: minmax(0, 1fr) 190px; }
+  .hall.pinned { bottom: 56px; }
   .main > :global(.panel) { padding: 0 10px 10px; }
-  .verdict { order: 1; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
+  .main > .work { grid-row: 1; }
+  .main > .submissions { grid-row: 2; }
+  .main > .verdict { grid-row: 3; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
   .ended .outcome { display: none; }
+  .busy small { display: none; }
+  @keyframes fly { from { visibility: visible; transform: translate(60px, 90px); } to { visibility: visible; transform: none; } }
 }

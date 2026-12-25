@@ -4,9 +4,12 @@ import { slotsFor, isContestEntered, endingShown } from '../core/game.ts';
 import { isAvailable } from '../core/activities.ts';
 import type { ActivityId, GameState, Lang, Message } from '../core/types.ts';
 import { newContestUi, type ContestUi } from './contest/state.ts';
+import type { Act } from './pixel/actor.ts';
 import { loadAnim, loadGame, loadLang, loadPrefs, wantedPlan, type Prefs } from './prefs.ts';
 
 export type DrawerId = 'rating';
+/** What the player is busy with; a submit goes straight to the judge. */
+export type Job = 'write' | 'test' | 'debug' | 'optimize' | 'hack' | 'submit';
 export type Screen = 'start' | 'week' | 'contest' | 'history' | 'ending';
 
 /** An isolated contest supplied by a local playtest, never a career save. */
@@ -34,8 +37,35 @@ export interface UiState {
   /** Show the timetable on a phone, where it is hidden at first. */
   timetable: boolean;
   contest: ContestUi;
+  /**
+   * Work on a program or a submission on its way, like `playing`: `next` and its contest UI are already
+   * decided and saved, but the screen stays as it was, so nothing gives the result away.
+   */
+  judging: { next: GameState; contest: ContestUi; job: Job; phase: 'write' | 'judge'; since: number; done: () => void; timer: ReturnType<typeof setTimeout> } | null;
+  /** Just after an action of a contest: the hall stays in view while the character reacts. */
+  reacting: ReturnType<typeof setTimeout> | null;
+  /** What the character is doing right now, on the start screen or in a contest. */
+  act: Act | null;
   /** The week animation: `next` is already saved, but `game` stays on screen until it is over. */
-  playing: { next: GameState; cards: Message[]; timer: ReturnType<typeof setTimeout> } | null;
+  playing: { next: GameState; cards: Message[]; /** ms per slot */ step: number; timer: ReturnType<typeof setTimeout> } | null;
+  /** The numbers of a week that just ended have not been on screen yet: they move to where they are. */
+  news: boolean;
+  /** The slot that was just filled; n makes each time different. */
+  picked: { slot: number; n: number } | null;
+  /** Slots of this week that a granted 公假 just added. */
+  gained: number[];
+  /** What the last submission brought, while animations are on. */
+  gain: { problem: number; solved: number[]; points: number } | null;
+  /** On the way into the contest hall (Queue.tsx). */
+  entering: ReturnType<typeof setTimeout> | null;
+  /** The last action went into the last 15 minutes. */
+  bell: boolean;
+  /** There is a certificate that has not been on the wall yet. */
+  award: boolean;
+  /** The game of the week before, when the character was somewhere else: its picture slides away. */
+  leaving: GameState | null;
+  /** Activities that opened just now, until they are picked or another week goes by. */
+  unlocked: ActivityId[];
   /** This render shows something new, so entrance animations play. */
   fresh: boolean;
   /** Counts the fresh renders. The screen is keyed by it: animations start on new elements only. */
@@ -58,6 +88,18 @@ const initial = (preview?: ContestPreview): UiState => ({
   slot: 0,
   timetable: false,
   contest: newContestUi(),
+  act: null,
+  judging: null,
+  reacting: null,
+  news: false,
+  picked: null,
+  gained: [],
+  gain: null,
+  entering: null,
+  bell: false,
+  award: false,
+  leaving: null,
+  unlocked: [],
   playing: null,
   fresh: true,
   epoch: 0,
@@ -66,9 +108,18 @@ const initial = (preview?: ContestPreview): UiState => ({
 
 export let ui!: UiState; // set by resetUi()
 
+/** Nothing changes by itself any more. */
+export function stopTimers() {
+  if (!ui) return; // the first resetUi()
+  if (ui.playing) clearTimeout(ui.playing.timer);
+  if (ui.judging) clearTimeout(ui.judging.timer);
+  if (ui.reacting) clearTimeout(ui.reacting);
+  if (ui.entering) clearTimeout(ui.entering);
+}
+
 /** Start over from what localStorage holds, like a page load. */
 export function resetUi(preview?: ContestPreview) {
-  if (ui?.playing) clearTimeout(ui.playing.timer); // no ui yet on the first call
+  stopTimers();
   ui = initial(preview);
   markJournalRead();
 }
@@ -112,7 +163,11 @@ export const onUpdate = (draw: () => void) => (paint = draw);
  */
 export function update({ fresh = false, top = false } = {}) {
   ui.fresh = fresh;
-  if (fresh) ui.epoch++;
+  if (fresh) {
+    ui.epoch++;
+    ui.picked = null;
+    ui.gained = [];
+  }
   if (currentScreen() === 'week') {
     ui.newFrom = journalMark().week === read.week ? read.n : 0;
     markJournalRead();
@@ -124,6 +179,7 @@ export function update({ fresh = false, top = false } = {}) {
   const byKeyboard = !!action && el!.matches(':focus-visible');
   if (action && !byKeyboard) (el as HTMLElement).blur();
   paint();
+  if (!ui.cards.length && currentScreen() === 'week') Object.assign(ui, { news: false, award: false, leaving: null }); // a card covers what is new: it waits
   if (byKeyboard && !el!.isConnected) document.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
   if (top) window.scrollTo({ top: 0 });
 }

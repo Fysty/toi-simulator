@@ -1,6 +1,17 @@
 .you { padding: 0 0 10px; }
 .you > :global(.stat) { margin: 5px 10px; }
 .room { position: relative; border-bottom: 2px solid var(--edge); margin-bottom: 8px; }
+/* A new place: the old picture slides out to the left, and the new one in after it. */
+.room { overflow: hidden; }
+.page { position: absolute; inset: 0; }
+.page.sliding { visibility: hidden; animation: slide-out 0.8s; }
+.incoming { animation: slide-in 0.8s; }
+/* `translate`, because on phones `transform` already places the picture. */
+@keyframes slide-out {
+  0%, 25% { visibility: visible; translate: 0 0; animation-timing-function: steps(24); }
+  100% { visibility: visible; translate: -100% 0; }
+}
+@keyframes slide-in { 0%, 25% { translate: 100% 0; animation-timing-function: steps(24); } 100% { translate: 0 0; } }
 .mood { position: absolute; left: 6px; bottom: 6px; padding: 0 6px; font-size: 0.8rem; background: #fdfbf2; color: #26343b; border: 2px solid #26343b; }
 
 .skills { margin: 8px 10px 0; padding-top: 6px; border-top: 1px solid var(--line); }
@@ -15,6 +26,14 @@ button.skill:active:not(:disabled) { transform: none; }
 .skill :global(.stat) > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); font-weight: 700; }
 
+/* Past 20, 40, 60 or 80: once the bar is there, the row lights up and a star blinks twice. */
+.reached { position: relative; }
+.reached::after { content: '★'; position: absolute; left: 4.1em; top: 0; font-size: 1.15rem; line-height: 1; color: var(--mark); text-shadow: 1px 0 var(--edge), -1px 0 var(--edge), 0 1px var(--edge), 0 -1px var(--edge), 1px 1px var(--edge); visibility: hidden; pointer-events: none; }
+:global(.anim .news) .reached { animation: light-up 0.24s steps(1) 0.35s 3; }
+:global(.anim .news) .reached::after { animation: star 0.36s steps(1) 0.35s 2; }
+@keyframes light-up { 0% { background: var(--mark); } 50% { background: none; } }
+@keyframes star { 0% { visibility: visible; } 60% { visibility: hidden; } }
+
 .apcs { display: flex; align-items: baseline; gap: 12px; margin: 8px 10px 0; font-size: 0.95rem; }
 .apcs strong { font-variant-numeric: tabular-nums; }
 .apcs small { color: var(--muted); }
@@ -24,12 +43,17 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 
 .rating { display: block; width: calc(100% - 20px); margin: 10px 10px 4px; text-align: left; }
 .rating > span { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rating em { font-style: normal; font-size: 0.85rem; font-weight: 700; }
+:global(.anim .news) .rating em { animation: rise 0.35s steps(5); }
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 .rating strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 
 /* Phones: the room as a low banner (cut at the top and bottom), then stats and skills in two columns. */
 @media (max-width: 800px) {
   .you { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 6px; }
   .room { grid-column: 1 / -1; height: clamp(100px, 30vw, 200px); overflow: hidden; }
+  .room .page { overflow: hidden; }
+  .room .page svg { position: relative; top: 50%; transform: translateY(-58%); }
   .room :global(.scene) { position: relative; top: 50%; transform: translateY(-58%); }
   .you > :global(.stat) { margin: 0 10px; }
   .you > :global(.stat), .skill :global(.stat) { grid-template-columns: 4.4em minmax(0, 1fr) 1.5em 1.5em; gap: 4px; font-size: 0.82rem; line-height: 30px; }

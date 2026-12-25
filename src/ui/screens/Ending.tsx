@@ -1,8 +1,6 @@
 import type { GameState } from '../../core/types.ts';
 import { CONTESTS, contestName } from '../../data/contests.ts';
-import { weekRange } from '../calendarModel.ts';
 import { HistoryButton, Page, PrimaryButton, Toggles } from '../components/controls.tsx';
-import { Message } from '../components/Message.tsx';
 import { Scene } from '../components/Pixel.tsx';
 import { RatingChart } from '../components/RatingGraph.tsx';
 import { cx } from '../cx.ts';
@@ -10,6 +8,7 @@ import { useI18n } from '../i18n.ts';
 import { withRegion } from '../region.ts';
 import { picture } from '../pixel/scenes.ts';
 import s from './Ending.module.css';
+import { Photos } from './Photos.tsx';
 
 const MOMENTS = new Set(['burnout', 'cut', 'award', 'qualify', 'national_team', 'gsat', 'training_invite', 'comeback', 'lounge']);
 
@@ -45,9 +44,7 @@ export function Ending({ game }: { game: GameState }) {
         {moments.length > 0 && (
           <>
             <h2>{L('重要時刻', 'Moments')}</h2>
-            <ol class={s.moments}>
-              {moments.map(({ week, m }, i) => <li key={i}><span class={s.when}>{weekRange(week)}</span><Message message={m} /></li>)}
-            </ol>
+            <Photos moments={moments} player={p} />
           </>
         )}
         {!!p.ratingHistory?.length && <><h2>Rating</h2><RatingChart history={p.ratingHistory} /></>}

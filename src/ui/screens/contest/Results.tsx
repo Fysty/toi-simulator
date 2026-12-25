@@ -4,17 +4,20 @@ import { roundStanding } from '../../../core/contestSession.ts';
 import { pendingResult } from '../../../core/game.ts';
 import { topicNames } from '../../../core/history.ts';
 import { finalPending } from '../../../core/selection.ts';
-import type { CompactProblem, GameState, Progress, RunSummary, Session } from '../../../core/types.ts';
+import type { CompactProblem, FinalizedResult, GameState, Progress, RunSummary, Session } from '../../../core/types.ts';
 import { CONTESTS } from '../../../data/contests.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
+import { Count } from '../../components/Count.tsx';
 import { Page, PrimaryButton } from '../../components/controls.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { GapLine, SelectionBlock } from '../../components/Selection.tsx';
 import { roundLabel } from '../../contest/labels.ts';
+import { placeAt, scoreBar, type ScoreBar } from '../../contest/standing.ts';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
 import { ui } from '../../store.ts';
 import { withRegion } from '../../region.ts';
+import { lookOf } from '../../pixel/look.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
 import s from './Results.module.css';
 
@@ -56,6 +59,45 @@ function ProblemTable({ day, detail }: { day: { problems: CompactProblem[]; run:
   );
 }
 
+const at = (percent: number) => `${Math.max(0, Math.min(100, percent)).toFixed(1)}%`;
+
+/** The score first; the lines only come in when the place is out. */
+function ScoreRow({ bar }: { bar: ScoreBar }) {
+  const { L } = useI18n();
+  const name = { cutoff: L('晉級線', 'cutoff'), gold: L('金牌', 'gold'), silver: L('銀牌', 'silver'), bronze: L('銅牌', 'bronze') };
+  return (
+    <div class={cx(s.row, s.scoreRow, s.step1)}>
+      <span>{bar.weighted ? L('複選成績', 'Stage-1 score') : L('得分', 'Score')}</span>
+      <div class={s.track}>
+        <i style={{ width: at((bar.score / bar.max) * 100) }} />
+        {bar.lines.map(({ kind, score }) => <b key={kind} data-line={kind} class={cx(s.line, kind !== 'cutoff' && s[kind], s.step3)} style={{ left: at((score / bar.max) * 100) }}><small>{name[kind]} {score}</small></b>)}
+      </div>
+    </div>
+  );
+}
+
+/** The place: from the last one to yours. */
+function PlaceRow({ result: r }: { result: FinalizedResult }) {
+  const { L } = useI18n();
+  return (
+    <div class={cx(s.row, s.placeRow, s.step2)}>
+      <span>{L('排名', 'Place')}</span>
+      <div class={s.track}>
+        <b class={s.me} style={{ left: at(placeAt(r)) }} />
+        <small>{L(`第 ${r.fieldSize} 名`, `#${r.fieldSize}`)}</small><small>{L('第 1 名', '#1')}</small>
+      </div>
+    </div>
+  );
+}
+
+const PAPER = ['#cf4b42', '#f0be4a', '#3f8f68', '#3d78b8', '#a779c4'];
+/** It rains once, for getting through; an award alone can come with 「差 N 分晉級」. */
+const Confetti = () => (
+  <div class={s.confetti} aria-hidden="true">
+    {Array.from({ length: 36 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: PAPER[i % 5], '--late': `${(i * 53) % 700}ms`, '--drift': `${((i * 29) % 80) - 40}px` }} />)}
+  </div>
+);
+
 /** The final results of a contest. */
 export function Final({ game, session }: { game: GameState; session: Session }) {
   const { L, tr } = useI18n();
@@ -67,15 +109,18 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
   const rankLabel = sel?.stage === 'prelim' ? L('複選第', 'Stage-1 rank ') : sel?.stage === 'stage2' ? L('模擬競試第', 'Mock rank ') : L('第', 'Rank ');
   const scene = r.award || r.qualified
     ? picture(r.qualified === 'ioi' ? 'national_team' : 'award', p)
-    : contestScene(def.id, { bg: p.backgroundId, mood: (r.gap ?? 0) > 0 ? 'wa' : 'calm', left: 0 });
+    : contestScene(def.id, { look: lookOf(p), mood: (r.gap ?? 0) > 0 ? 'wa' : 'calm', left: 0 });
   return (
     <Page title={<h1>{tr(withRegion(def, def.id, game, true))}　{L('成績揭曉', 'Results')}</h1>}>
       <div class={cx('panel', s.reveal)}>
+        {ui.anim && r.qualified && <Confetti />}
         <div class={s.podium}>
           <Scene picture={scene} class={s.step3} />
           <div>
             <div class={cx(s.score, s.step1)}>{L('總分', 'Score')} <strong>{r.score}</strong> / {r.maxScore}</div>
-            <div class={cx(s.score, s.step2)}>{rankLabel}<strong>{r.rank}</strong>{L(` 名（共 ${r.fieldSize} 人）`, ` of ${r.fieldSize}`)}</div>
+            <ScoreRow bar={scoreBar(def, r, session.npcTotals)} />
+            <div class={cx(s.score, s.step2)}>{rankLabel}<strong><Count value={r.rank} from={ui.anim && ui.fresh ? r.fieldSize : undefined} ms={700} delay={900} /></strong>{L(` 名（共 ${r.fieldSize} 人）`, ` of ${r.fieldSize}`)}</div>
+            <PlaceRow result={r} />
             <div class={s.step3}>
               {r.award && <div class="gap good">{tr(r.award)}</div>}
               <GapLine result={r} />

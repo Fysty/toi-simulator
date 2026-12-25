@@ -7,7 +7,7 @@ import { stressChoices } from '../../src/core/contestSession.ts';
 import { advanceWeek } from '../../src/core/game.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { TOPICS } from '../../src/data/topics.ts';
-import { $, $$, browser, button, click, enabled, has, key, load, pointer, saved, sleep, store, text } from './harness.ts';
+import { SAVE, $, $$, browser, button, click, enabled, has, key, load, pointer, saved, sleep, store, text } from './harness.ts';
 import { checkTable, checkUnread, gameAt, isLive, playDay, tickOne, weekOf } from './play.ts';
 
 const toContest = (weeks: number) => {
@@ -362,4 +362,223 @@ test('ending early asks first', () => {
   browser.confirmAnswer = true;
   click('contest:end');
   assert.ok(has('contest:finish'));
+});
+
+// ---------- the wait for the judge ----------
+const VERDICT = /\b(AC|WA|TLE|MLE)\b/;
+/** Everything on the page that a result would change. */
+const known = () => [text('.side'), $$('.boxes i').map((x) => x.className).join(), text('.log'), text('.problems') || text('.page')].join('|');
+/** In a contest with animations on, write a program. Returns which problem, and what the page showed before. */
+function write() {
+  store.setItem('toi-sim-anim', 'off'); // no waiting on the way in
+  openContest(gameAt(weekOf('regional'), { skill: 95 }));
+  click('anim');
+  click('contest:read');
+  for (;;) {
+    const before = events();
+    const chip = enabled('contest:toggle:').at(0)!;
+    click(chip);
+    const picked = known();
+    click(`contest:attempt:${chip.split(':')[2]}`);
+    const added = saved().pendingContest!.run!.events.slice(before);
+    if (added.some((e) => e.kind === 'draft')) return { picked, problem: Number(chip.split(':')[2]) };
+    key('x'); // no idea came: once more
+  }
+}
+/** ... and submit it. */
+function submit() {
+  const { problem } = write();
+  key('x');
+  const picked = known();
+  click(`contest:attempt:${problem}`);
+  return { picked, problem };
+}
+
+test('writing: the draft only shows when it is written', async () => {
+  const { picked, problem } = write();
+  assert.match(text('.verdict'), /寫程式中/);
+  assert.equal($('[data-screen]')!.dataset.screen, 'write');
+  assert.ok($('.hall.pinned'));
+  assert.equal(known(), picked);
+  await sleep(1700);
+  assert.match(text('.verdict'), /已寫完，尚未提交/);
+  assert.match(button(`contest:attempt:${problem}`)!.textContent, /直接提交/);
+});
+
+test('testing first: the dialog closes, the cases run, and only a clean program is judged', async () => {
+  const seen = { clean: 0, bug: 0 };
+  for (let i = 0; i < 40 && !(seen.clean && seen.bug); i++) {
+    const { problem } = write();
+    key('x');
+    // As if the program had this bug or none.
+    const game = saved();
+    const { draft } = game.pendingContest!.run!.progress[problem];
+    game.rng.state = i * 7919;
+    draft!.verdict = seen.bug ? { kind: 'ac' } : { kind: 'wa', reason: { zh: '錯', en: 'Wrong', failure: 'logic' } };
+    load(game);
+    click(`contest:test:${problem}`);
+    assert.ok($('dialog') && !$('.busy'), 'choosing takes no time');
+    const before = known();
+    const n = events();
+    click(`contest:verify:${problem}:thorough`);
+    assert.ok(!$('dialog'));
+    assert.match(text('.verdict'), /對拍中/);
+    assert.equal($('[data-screen]')!.dataset.screen, 'test');
+    assert.equal(known(), before);
+    const added = saved().pendingContest!.run!.events.slice(n);
+    const clean = added.some((e) => ['ac', 'wa', 'tle'].includes(e.kind));
+    if (clean ? !seen.clean : !seen.bug) {
+      await sleep(1700);
+      if (clean) assert.match(text('.verdict'), /評測中/);
+      else assert.match(text('.verdict'), /找到反例/);
+    }
+    seen[clean ? 'clean' : 'bug']++;
+    if (clean) key('x');
+  }
+  assert.ok(seen.clean && seen.bug);
+});
+
+test('a submission: saved at once, but the page gives nothing away until it is judged', async () => {
+  const { picked } = submit();
+  assert.ok($('.hall.pinned'));
+  assert.match(text('.verdict'), /評測中/);
+  assert.equal($('[data-screen]')!.dataset.screen, 'judge');
+  assert.equal(known(), picked);
+  assert.doesNotMatch(text('.verdict') + text('.log'), VERDICT);
+  await sleep(3400);
+  assert.doesNotMatch(text('.verdict'), /評測中|寫程式中/);
+  assert.match(text('.log'), VERDICT);
+  assert.notEqual(known(), picked);
+  assert.ok($('.hall.pinned'), 'still in view for the reaction');
+  await sleep(2100);
+  assert.ok(!$('.hall.pinned'));
+});
+
+test('while judging, any input only skips; a reload keeps the result', () => {
+  submit();
+  const n = events();
+  const end = button('contest:rest')!;
+  end.click();
+  assert.equal(events(), n, 'the click did not rest');
+  assert.match(text('.log'), VERDICT);
+  key('B', { shiftKey: true });
+  assert.ok(events() > n, 'the next input counts');
+
+  submit();
+  const m = events();
+  key('Enter', { repeat: true });
+  assert.match(text('.verdict'), /評測中/, 'a key held down does not skip');
+  key('B', { shiftKey: true });
+  assert.ok(events() === m && VERDICT.test(text('.log')));
+
+  submit();
+  const k = events();
+  load();
+  assert.equal(events(), k);
+  assert.match(text('.log'), VERDICT);
+  assert.doesNotMatch(text('.verdict'), /評測中/);
+});
+
+test('with animations off the result is there right away, with the reaction', () => {
+  store.setItem('toi-sim-anim', 'off');
+  openContest(gameAt(weekOf('regional'), { skill: 95 }));
+  click('contest:read');
+  assert.ok(!$('.hall.pinned'));
+  click('contest:hack:0');
+  assert.doesNotMatch(text('.verdict'), /唬爛中|評測中/);
+  assert.ok($('.hall.pinned'));
+});
+
+test('points: the solved boxes fill, and the score runs up to the right number', async () => {
+  let run = saved().pendingContest?.run;
+  for (let i = 0; i < 20 && !$('.gain'); i++) {
+    submit();
+    key('x');
+    run = saved().pendingContest!.run!;
+  }
+  const e = run!.events.findLast((x) => x.kind === 'ac')!;
+  assert.equal(text('.gain'), `+${e.points}`);
+  assert.equal($$('.boxes .filling').length, e.solved!.length);
+  assert.equal($$('.chip.filling').length, e.solved!.length);
+  await sleep(750);
+  assert.equal(text('strong.score'), String(e.points));
+  click('contest:rest');
+  assert.ok(!$('.gain') && !$('.filling'));
+});
+
+test('the queue on the way in: once, and any input only skips it', () => {
+  store.setItem('toi-sim-anim', 'off');
+  load(gameAt(weekOf('regional')));
+  toContest(1);
+  click('anim');
+  click('enter');
+  assert.ok($('.queue'));
+  const before = store.getItem(SAVE);
+  key('R', { shiftKey: true });
+  assert.ok(!$('.queue') && isLive());
+  assert.equal(store.getItem(SAVE), before);
+  load();
+  assert.ok(!$('.queue'), 'not after a reload');
+
+  store.setItem('toi-sim-anim', 'off');
+  load(gameAt(weekOf('regional')));
+  toContest(1);
+  click('enter');
+  assert.ok(!$('.queue'), 'not with animations off');
+  const g = saved();
+  const run = g.pendingContest!.run!;
+  // Into the last 15 minutes with a break
+  run.t = run.duration - 17;
+  store.setItem('toi-sim-anim', 'on');
+  load(g);
+  assert.ok(!$('.bell'));
+  click('contest:rest');
+  assert.ok($('.bell.finalMinutes'));
+  click('contest:rest');
+  assert.ok(!$('.bell'), 'only once');
+  click('anim');
+});
+
+test('the results: the bars, the confetti, and the certificate on the wall', async () => {
+  store.setItem('toi-sim-anim', 'off');
+  /** The results of a 全國賽 whose text has `what`. */
+  const results = (skill: number, what: string, not = '-') => {
+    for (let seed = 1; seed < 30; seed++) {
+      const g = gameAt(weekOf('nhspc'), { seed, skill, qualified: ['nhspc@0'] });
+      g.player.speed = g.player.debug = g.player.impl = skill;
+      load(g);
+      toContest(1);
+      click('enter');
+      click('contest:auto');
+      assert.ok($('.placeRow .me') && $('.scoreRow [data-line="cutoff"]') && !$('.confetti'));
+      if (text('.podium').includes(what) && !text('.podium').includes(not)) return saved();
+    }
+    throw new Error(`no result with ${what}`);
+  };
+  const short = results(65, '三等獎', '晉級！');
+  const won = results(95, '晉級！');
+  store.setItem('toi-sim-anim', 'on');
+  load(short);
+  assert.ok(!$('.confetti'), 'only for getting through');
+  load(won);
+  assert.ok($('.confetti'));
+  const rank = () => text('.podium .step2 strong');
+  const first = rank();
+  await sleep(1750);
+  const last = rank();
+  assert.notEqual(last, first, 'it counts up from the last place');
+  assert.match(text('.podium .step2'), /第\d+ 名/);
+  const awards = saved().player.awards.length;
+  click('contest:finish');
+  assert.ok(saved().player.awards.length > awards);
+  assert.equal(last, String(saved().results.at(-1)!.rank));
+  while (has('card')) {
+    assert.ok(!$('[data-arrival="slap"]'), 'it waits for the card');
+    click('card');
+  }
+  assert.ok($('[data-arrival="slap"]'));
+  key('g');
+  assert.ok(!$('[data-arrival="slap"]'), 'only once');
+  key('Escape');
+  click('anim');
 });

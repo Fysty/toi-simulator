@@ -39,10 +39,10 @@ export function Planner({ game, events, class: cls }: { game: GameState; events:
             const on = id === plan[slot];
             return (
               <Button
-                key={id} command={{ type: 'pick', activity: id }} class={cx(s.activity, colours[GROUP[id]], id === 'virtual' && s.bold, on && s.on)}
+                key={id} command={{ type: 'pick', activity: id }} class={cx(s.activity, colours[GROUP[id]], id === 'virtual' && s.bold, on && s.on, ui.unlocked.includes(id) && s.unlocked)}
                 aria-pressed={on} title={tr(ACTIVITIES[id].desc)} data-activity={id}
               >
-                <Icon id={id} /><span>{tr(ACTIVITIES[id])}</span>
+                <Icon id={id} /><span>{tr(ACTIVITIES[id])}</span>{ui.unlocked.includes(id) && <b class={s.badge}>{L('新', 'New')}</b>}
               </Button>
             );
           })}
@@ -87,12 +87,15 @@ function Leave({ game }: { game: GameState }) {
 /** The same slots as on the timetable, in one row right above the activities. */
 function SlotRow({ times, plan, slot }: SlotProps) {
   const { L, tr, lang } = useI18n();
+  /** Another number each time the slot is filled, so that its content is built anew and hops again. */
+  const hop = (i: number) => (ui.picked?.slot === i ? ui.picked.n : 0);
   return (
     <div class={s.slots} style={{ '--n': String(times.length) }}>
       {times.map((t, i) => (
-        <SlotButton key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.slot, i === slot && s.on)}>
+        <SlotButton key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.slot, i === slot && s.on, ui.gained.includes(i) && colours.gained)}>
           <span class={s.when}><Kbd>{i + 1}</Kbd> {L('週', '')}{DAY_NAMES[lang][t.day]} {clock(t.from)}</span>
-          <Icon id={plan[i]} /><span>{tr(ACTIVITIES[plan[i]])}</span>
+          <span key={`icon${hop(i)}`} class={cx(s.picture, hop(i) > 0 && colours.hop)}><Icon id={plan[i]} /></span>
+          <span key={`name${hop(i)}`} class={hop(i) ? colours.hop : ''}>{tr(ACTIVITIES[plan[i]])}</span>
         </SlotButton>
       ))}
     </div>

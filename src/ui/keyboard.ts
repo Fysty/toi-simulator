@@ -4,7 +4,7 @@ import { ACTIVITIES, isAvailable } from '../core/activities.ts';
 import { slotsFor } from '../core/game.ts';
 import type { ActivityId, GameState } from '../core/types.ts';
 import { TOPICS } from '../data/topics.ts';
-import { dispatch, finishWeek, isEnabled, setSlot, showCurrent, type Command } from './commands.ts';
+import { dispatch, isEnabled, setSlot, showCurrent, showPicked, skipAnimation, type Command } from './commands.ts';
 import { contestKey, isTimeOver } from './contest/state.ts';
 import { currentPlan, currentScreen, currentSlot, ui, update } from './store.ts';
 
@@ -28,6 +28,7 @@ function moveActivity(game: GameState, [dx, dy]: [number, number]) {
   const to = dx ? (at + dx + ids.length) % ids.length : at + dy * gridColumns();
   if (!ids[to]) return;
   setSlot(game, ids[to]);
+  showPicked(game);
   update();
 }
 /** Focus the topic above (-1) or below (+1) in the skill list, wrapping around. */
@@ -99,9 +100,9 @@ export function onKeyDown(ev: KeyboardEvent) {
     }
     return;
   }
-  if (ui.playing) {
+  if (ui.playing || ui.judging || ui.entering) {
     ev.preventDefault();
-    if (!ev.repeat) finishWeek();
+    if (!ev.repeat) skipAnimation();
     return;
   }
   if (ev.repeat && !key.startsWith('Arrow')) {
