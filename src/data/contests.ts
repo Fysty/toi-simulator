@@ -215,10 +215,11 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     // flip even for a maxed contestant (solveChance = sigmoid((eff − req) / 5)).
     difficulty: [55, 95],
     subtasks: [3, 6],
-    // A narrow, strong field (everyone here has trained for years): gold takes
-    // a clear edge, and a national team member below the median goes home
-    // without a medal (DESIGN.md §3.3: gold in 15–25% of IOI entries).
-    field: { size: 340, mean: 69, sd: 8, general: 1 },
+    // A wide field (makeIoiNpc spreads out the weaker entrants); general 1:
+    // the opponents' speed / debugging / 實作 match their topic level, so the
+    // player's fundamentals alone don't win gold (DESIGN.md §3.3: gold in
+    // 5–15% of IOI entries).
+    field: { size: 340, mean: 62, sd: 15, general: 1 },
     awards: [
       { tier: 'gold', zh: 'IOI 金牌', en: 'IOI Gold Medal', top: 1 / 12 },
       { tier: 'silver', zh: 'IOI 銀牌', en: 'IOI Silver Medal', top: 0.25 },

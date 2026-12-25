@@ -303,7 +303,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 **Targets.** grinder 二階 25–40%, 國手 3–8%; balanced 一階 40–60%; reckless
 at least one burnout a game. And from the strategy check (`npm run
 strategies`, below): no simple plan beats the grinder's 國手 rate by more
-than ~1.5×; IOI gold in 15–25% of IOI entries and in under 3% of games for
+than ~1.5×; IOI gold in 5–15% of IOI entries and in under 3% of games for
 every plan; ignoring school (`gradesMin 0`) does worse than keeping grades;
 只刷題 without breaks (rest only when tired) burns out at least once a game.
 
@@ -338,10 +338,14 @@ retuning below, and the same plans after it (300 games):
 IOI, grinder: before, every entrant medalled and 47–67% of entries were
 gold (gold in 5–14% of games for the 只刷題 plans); after, pooling 1,200-game
 runs on seeds 9000 and 20000, 18% gold, 32% silver, 32% bronze, 18% no
-medal (158 entries), gold in 0.8–1.6% of games (2.0% in the 300-game run,
-under 2% for every other plan); balanced 0% gold, 19% none. At the IOI the grinder has topics ~72 and speed
-/ debug / impl ~84 against a field of mean 69, sd 8, general stats level
-with its topics.
+medal (158 entries), gold in 0.8–1.6% of games against a narrow field
+(mean 69, sd 8). That field was dropped when merging with the IOI paper
+bank: the user chose the bank's wide field (mean 62, sd 15, weaker entrants
+spread out by `makeIoiNpc`) with general 1. 600 games on seeds 9000 on:
+grinder 7% gold, 61% silver, 30% bronze, 2% no medal (43 entries), gold in
+0.5% of games; all-round 6% gold, 0.3% of games; balanced 0% gold. Gold is
+hard, but a national team member almost always medals, as Taiwan's teams
+do. At the IOI the grinder has topics ~72 and speed / debug / impl ~83.
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -388,7 +392,7 @@ with and without `--generated` to compare single contests.
 
 Field means after retuning: 區賽 26 · NHSPC 51 · 初選 36 · 一階 56 (29 NPCs,
 general 1) · 二階 = the 一階 cohort + 6 skill (`cohortGrowth`) · APIO 55
-(general 1) · IOI 69, sd 8 (general 1)
+(general 1) · IOI 62, sd 15 (general 1)
 before adjustment.
 For sampled IOI opponents whose eight topic skills average below 50, subtract
 1.35 times the gap to 50 from each topic and 90% of that adjustment from
