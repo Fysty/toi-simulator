@@ -95,6 +95,9 @@ for (let i = 0; i < 400 && !over(); i++) {
   toTop = 0;
   click('next'); check('week ' + i);
   // Only a contest or the ending goes back to the top; an ordinary week stays put.
+  const { apcs } = JSON.parse(store['toi-sim-save']).player;
+  const line = /<div class="apcs-line">([\s\S]*?)<\/div>/.exec(app.innerHTML)?.[1] ?? '';
+  if (apcs ? !line.includes(`<strong>${apcs.implLevel}</strong>`) : !/還沒考|Not taken/.test(line)) throw new Error('APCS levels not shown in week ' + i);
   if (toTop !== (/data-action="(enter|ending)"/.test(app.innerHTML) ? 1 : 0)) throw new Error('scroll position after week ' + i);
   if (seeEnding('main')) break;
   if (!checkBanner('week ' + i)) continue;

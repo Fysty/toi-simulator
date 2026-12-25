@@ -61,6 +61,9 @@ function youPanel(state, h, { now, delta, focus }) {
     ${statRow(L('動力', 'Motivation'), now.motivation, { delta: delta.motivation })}
     ${statRow(L('在校成績', 'Grades'), now.grades, { warn: p.grades < 60, delta: delta.grades })}
     ${skillList(now, h, delta, focus)}
+    <div class="apcs-line">APCS ${p.apcs
+      ? `<span>${L('觀念', 'Concept')} <strong>${p.apcs.conceptLevel}</strong></span><span>${L('實作', 'Implementation')} <strong>${p.apcs.implLevel}</strong></span>`
+      : `<small>${L('還沒考', 'Not taken yet')}</small>`}</div>
     <button class="rating-box" data-action="drawer:rating">
       <span>Rating <strong class="${title?.cls ?? ''}">${p.rating ?? '—'}</strong><small>${title ? title.name : L('還沒打過線上比賽', 'No online contest yet')}</small>${h.kbd('G')}</span>
       ${sparkline(hist)}

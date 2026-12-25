@@ -32,6 +32,9 @@ button.skill:active:not(:disabled) { transform: none; }
 .skill .stat { margin: 0; padding: 0 4px; font-size: 0.9rem; line-height: 22px; }
 .skill .stat > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); font-weight: 700; }
+.apcs-line { display: flex; align-items: baseline; gap: 12px; margin: 8px 10px 0; font-size: 0.95rem; }
+.apcs-line strong { font-variant-numeric: tabular-nums; }
+.apcs-line small { color: var(--muted); }
 .rating-box { display: block; width: calc(100% - 20px); margin: 10px 10px 4px; text-align: left; }
 .rating-box > span { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .rating-box strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
@@ -202,7 +205,7 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
   .room svg.scene { position: relative; top: 50%; transform: translateY(-58%); }
   section.you > .stat { margin: 0 10px; }
   section.you > .stat, .skill .stat { grid-template-columns: 4.4em minmax(0, 1fr) 1.5em 1.5em; gap: 4px; font-size: 0.82rem; line-height: 30px; }
-  .skills, .rating-box { grid-column: 1 / -1; }
+  .skills, .apcs-line, .rating-box { grid-column: 1 / -1; }
   .skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
   .skills h2, .skills hr { grid-column: 1 / -1; }
   .skills hr { width: 100%; }
