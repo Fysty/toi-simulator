@@ -10,6 +10,7 @@ import { normalizeSession, normalizeRun, type OldProgress } from './contest/migr
 import { isTopicId } from '../data/topics.ts';
 import { initialFavour, parentsFromSeed } from './parents.ts';
 import { clampSkills } from './player.ts';
+import { RATING_MILESTONES } from './activities.ts';
 import { regionFromSeed } from './region.ts';
 import { messageOf } from './util.ts';
 import type { Entity, GameState, Session, Stats } from './types.ts';
@@ -83,6 +84,14 @@ const MIGRATIONS: Record<number, (state: GameState) => void> = {
       if (s?.run?.me) clampSkills(s.run.me);
     }
     for (const n of state.selection?.npcs ?? []) if (n.e) clampSkills(n.e);
+    // Rating milestones (activities.ts) a rating already past count as noticed,
+    // so the first 線上比賽 after loading doesn't pile up old teacher notes.
+    const p = state.player;
+    const rating = p?.rating;
+    if (p && typeof rating === 'number' && p.flags && p.flags.ratingNoticed === undefined) {
+      const passed = RATING_MILESTONES.filter((m) => rating >= m);
+      if (passed.length) p.flags.ratingNoticed = passed[passed.length - 1];
+    }
   },
 };
 

@@ -208,7 +208,9 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     days: 2,
     problemsPerDay: 3,
     duration: 300,
-    difficulty: [55, 100],
+    // Hardest 95, not 100: skills cap at 100, so a 100 subtask would be a coin
+    // flip even for a maxed contestant (solveChance = sigmoid((eff − req) / 5)).
+    difficulty: [55, 95],
     subtasks: [3, 6],
     field: { size: 340, mean: 62, sd: 15 },
     awards: [

@@ -64,6 +64,33 @@ test('old saves with skills over 100 are clamped on load (no rng)', () => {
   assert.deepEqual(m.rng, s.rng);
 });
 
+test('5 → 6 also clamps a contest in progress and the camp cohort, idempotently', () => {
+  const s = newGame({ seed: 12 });
+  const old = JSON.parse(JSON.stringify(s));
+  old.version = 5;
+  const e = () => ({ skills: { dp: 130 }, speed: 125, debug: 50, impl: 130, stress: 40, form: 0 });
+  old.pendingContest = { entity: e(), run: { me: e() } };
+  old.roundContest = { entity: e(), run: { me: e() } };
+  old.selection = { npcs: [{ e: e() }] };
+  const once = migrateSave(JSON.parse(JSON.stringify(old)));
+  for (const x of [once.pendingContest.entity, once.pendingContest.run.me, once.roundContest.entity, once.roundContest.run.me, once.selection.npcs[0].e]) {
+    assert.deepEqual([x.skills.dp, x.speed, x.impl, x.debug], [100, 100, 100, 50]);
+  }
+  const twice = migrateSave(JSON.parse(JSON.stringify({ ...once, version: 5 })));
+  assert.deepEqual(twice.pendingContest, once.pendingContest);
+  assert.deepEqual(twice.selection, once.selection);
+});
+
+test('5 → 6 marks rating milestones already passed as noticed', () => {
+  const old = JSON.parse(JSON.stringify(newGame({ seed: 12 })));
+  old.version = 5;
+  old.player.rating = 1750;
+  assert.equal(migrateSave(old).player.flags.ratingNoticed, 1700);
+  const fresh = JSON.parse(JSON.stringify(newGame({ seed: 12 })));
+  fresh.version = 5;
+  assert.equal(migrateSave(fresh).player.flags.ratingNoticed, undefined);
+});
+
 test('+10 實作 is worth about as much as +10 除錯 at NHSPC', () => {
   const score = (d) => {
     let tot = 0;
