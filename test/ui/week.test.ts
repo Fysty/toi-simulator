@@ -59,6 +59,7 @@ test('starting a game: name, background and seed; remembered for the next one', 
   key('Enter', { on: $('#name')! });
   assert.ok(has('start'), 'Enter in a field starts nothing');
   key('Enter');
+  key('Escape'); // the opening
   assert.deepEqual([saved().player.name, saved().player.backgroundId, saved().seed], ['阿<b>明', 'science_class', 4711]);
   assert.equal(text('h1'), '阿<b>明');
   assert.deepEqual(plan(), DEFAULT_PLAN.slice(0, slotsFor(saved())));
@@ -67,6 +68,7 @@ test('starting a game: name, background and seed; remembered for the next one', 
   assert.equal(($('#name') as HTMLInputElement).value, '阿<b>明');
   assert.equal(button('background:science_class')!.getAttribute('aria-pressed'), 'true');
   key('Enter');
+  click('introSkip');
   assert.equal(plan()[0], 'games');
 });
 
@@ -82,6 +84,7 @@ test('the look is picked apart from the background, saved with the game and reme
   assert.deepEqual(prefs().look, { head: 'curly', outfit: 'hoodie' });
   assert.equal(picked()[0], 'head:curly');
   click('start');
+  click('introSkip');
   assert.deepEqual(saved().player.look, { head: 'curly', outfit: 'hoodie' });
   click('reset');
   click('randomLook');

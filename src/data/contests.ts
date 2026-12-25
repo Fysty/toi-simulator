@@ -46,6 +46,9 @@
 import { hasQual } from '../core/player.ts';
 import type { ContestDef, ContestId, Text } from '../core/types.ts';
 
+/** APCS 實作 level that opens the TOI 初選 without the 全國賽. */
+export const PRELIM_APCS_LEVEL = 3;
+
 const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
   regional: {
     zh: '區域資訊學科能力競賽（區賽）',
@@ -120,8 +123,8 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     topicRule: { minDistinct: 3, maxPerTopic: 3 },
     zh: 'TOI 初選',
     en: 'TOI Preliminary Round',
-    // APCS 實作 ≥ 3 級, or competed in the NHSPC final
-    entry: (p, year) => (p.apcs?.implLevel ?? 0) >= 3 || hasQual(p, 'nhspc', year),
+    // APCS 實作 ≥ PRELIM_APCS_LEVEL 級, or competed in the NHSPC final
+    entry: (p, year) => (p.apcs?.implLevel ?? 0) >= PRELIM_APCS_LEVEL || hasQual(p, 'nhspc', year),
     skipIf: 'toi1',
     announceMissed: true,
     days: 1,

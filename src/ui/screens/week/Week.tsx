@@ -4,7 +4,7 @@ import { weekInfo } from '../../../core/calendar.ts';
 import type { GameState } from '../../../core/types.ts';
 import { calendarEvents, shownWeek, weekRange } from '../../calendarModel.ts';
 import { Button, HistoryButton, Toggles } from '../../components/controls.tsx';
-import { EventCard, RatingDrawer } from '../../components/Overlays.tsx';
+import { EventCard, RatingDrawer, RoadmapDrawer } from '../../components/Overlays.tsx';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
 import { ui } from '../../store.ts';
@@ -31,7 +31,7 @@ export function Week({ game }: { game: GameState }) {
             {info.vacation && <span class="tag">{L('放假中', 'On break')}</span>}
             <span class="muted small">{L(`第 ${week + 1} / 156 週`, `Week ${week + 1} of 156`)}</span>
           </div>
-          <nav class="row"><HistoryButton /><Toggles /><Button command={{ type: 'reset' }}>{L('重新開始', 'New game')}</Button></nav>
+          <nav class="row"><Button command={{ type: 'drawer', drawer: 'roadmap' }} hint="R">🗺️ {L('路線圖', 'Roadmap')}</Button><HistoryButton /><Toggles /><Button command={{ type: 'reset' }}>{L('重新開始', 'New game')}</Button></nav>
         </header>
         <main class={s.desk}>
           <You game={game} week={week} events={events} />
@@ -40,6 +40,7 @@ export function Week({ game }: { game: GameState }) {
         </main>
       </div>
       {ui.drawer === 'rating' && <RatingDrawer game={game} />}
+      {ui.drawer === 'roadmap' && <RoadmapDrawer game={game} />}
       {ui.cards.length > 0 && <EventCard card={ui.cards[0]} game={game} />}
     </>
   );

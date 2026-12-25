@@ -58,6 +58,7 @@ function weekAction(game: GameState, ev: KeyboardEvent, inSelect: boolean): KeyA
   if (ui.cards.length) return key === 'Enter' || key === 'Escape' ? { type: 'card' } : null;
   if (key === 'Escape') return ui.drawer ? { type: 'close' } : null;
   if (!inSelect && letter === 'g') return { type: 'drawer', drawer: 'rating' };
+  if (!inSelect && letter === 'r') return { type: 'drawer', drawer: 'roadmap' };
   if (!inSelect && letter === 'h') return { type: 'history' };
   if (ui.drawer) return null;
   if (key === 'Enter') return { type: game.pendingContest ? 'enter' : game.ending ? 'ending' : 'next' };
@@ -79,6 +80,8 @@ function keyAction(ev: KeyboardEvent, inSelect: boolean): KeyAction {
   switch (currentScreen()) {
     case 'start':
       return key === 'Enter' ? { type: 'start' } : null;
+    case 'intro':
+      return key === 'Enter' || key === ' ' || key === 'ArrowRight' ? { type: 'introNext' } : key === 'Escape' ? { type: 'introSkip' } : null;
     case 'contest':
       return contestAction(ui.game!, ev);
     case 'history':

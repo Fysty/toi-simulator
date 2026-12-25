@@ -5,6 +5,7 @@ import { LangContext } from './i18n.ts';
 import { Contest } from './screens/contest/Contest.tsx';
 import { Ending } from './screens/Ending.tsx';
 import { History } from './screens/History.tsx';
+import { Intro } from './screens/intro/Intro.tsx';
 import { Start } from './screens/Start.tsx';
 import { Week } from './screens/week/Week.tsx';
 import { currentScreen, ui } from './store.ts';
@@ -13,6 +14,8 @@ function Screen() {
   const { game } = ui;
   if (!game) return <Start />;
   switch (currentScreen()) {
+    case 'intro':
+      return <Intro game={game} />;
     case 'contest':
       return <Contest game={game} />;
     case 'history':

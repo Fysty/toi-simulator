@@ -2,15 +2,15 @@
 // call update(), which draws the screen again right away; components only read.
 import { slotsFor, isContestEntered, endingShown } from '../core/game.ts';
 import { isAvailable } from '../core/activities.ts';
-import type { ActivityId, GameState, Lang, Message } from '../core/types.ts';
+import type { ActivityId, GameState, Lang, Look, Message } from '../core/types.ts';
 import { newContestUi, type ContestUi } from './contest/state.ts';
 import type { Act } from './pixel/actor.ts';
 import { loadAnim, loadGame, loadLang, loadPrefs, wantedPlan, type Prefs } from './prefs.ts';
 
-export type DrawerId = 'rating';
+export type DrawerId = 'rating' | 'roadmap';
 /** What the player is busy with; a submit goes straight to the judge. */
 export type Job = 'write' | 'test' | 'debug' | 'optimize' | 'hack' | 'submit';
-export type Screen = 'start' | 'week' | 'contest' | 'history' | 'ending';
+export type Screen = 'start' | 'intro' | 'week' | 'contest' | 'history' | 'ending';
 
 /** An isolated contest or career supplied by a local playtest. */
 export interface GamePreview {
@@ -24,6 +24,8 @@ export interface UiState {
   preview?: GamePreview;
   /** The game on screen; null on the start screen. */
   game: GameState | null;
+  /** The opening of a new game (screens/intro): the line on screen and since when, and what the 學長 looks like. */
+  intro: { step: number; at: number; guide: Look } | null;
   lang: Lang;
   anim: boolean;
   prefs: Prefs;
@@ -79,6 +81,7 @@ export interface UiState {
 const initial = (preview?: GamePreview): UiState => ({
   preview,
   game: preview?.game ?? loadGame(),
+  intro: null,
   lang: loadLang(),
   anim: loadAnim(),
   prefs: loadPrefs(),
@@ -133,6 +136,7 @@ export function resetUi(preview?: GamePreview) {
 export function currentScreen(): Screen {
   const { game } = ui;
   if (!game) return 'start';
+  if (ui.intro) return 'intro';
   if (isContestEntered(game.pendingContest)) return 'contest';
   if (ui.history) return 'history';
   return endingShown(game) ? 'ending' : 'week';

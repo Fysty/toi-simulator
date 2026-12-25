@@ -69,6 +69,13 @@ export function readLook(raw: unknown): Look | null {
 export type Looks = Pick<Player, 'backgroundId' | 'look'>;
 export const lookOf = (p: Looks): Look => readLook(p.look) ?? BY_BACKGROUND[p.backgroundId] ?? DEFAULT_LOOK;
 
+/** The 學長 of the opening: someone with short hair who does not look like you. */
+export function randomGuide(you: Look): Look {
+  const pick = <T>(ids: T[]) => ids[Math.floor(Math.random() * ids.length)];
+  const heads = HEAD_IDS.filter((id) => id !== you.head && !['long', 'ponytail', 'bangs'].includes(id));
+  return { head: pick(heads), outfit: pick(OUTFIT_IDS.filter((id) => id !== you.outfit)) };
+}
+
 /** Any look, with another head and another outfit than now. */
 export function randomLook(now: Look): Look {
   const other = <T>(ids: T[], id: T) => {

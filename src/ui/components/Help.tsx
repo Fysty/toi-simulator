@@ -18,6 +18,7 @@ export function Help() {
       [['⇧↑', '⇧↓'], L('換專注主題', 'Change the focus topic')],
       [['P'], L('請公假：這週多 2 個時段（要老師和家長答應）', 'Ask for leave: 2 more slots this week (if the teachers and parents agree)')],
       [['G'], L('Rating 折線圖', 'Rating graph')],
+      [['R'], L('比賽路線圖：每場比賽的時間和條件', 'Roadmap: when each contest is and what it takes')],
       [['H'], L('📜 紀錄：回顧整輪遊戲（結局畫面也可以）', '📜 History: look back over the run (also on the ending screen)')],
     ]],
     [L('比賽中', 'During a contest'), [

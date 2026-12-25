@@ -49,6 +49,7 @@ test('the week screen names the home region and its national places', () => {
 test('a game started on the page shows the region it rolled', () => {
   load(null);
   key('Enter');
+  click('introSkip');
   const id = saved().region;
   if (!id) return; // the core does not roll one yet
   assert.ok(text('.home').includes(REGION_BY_ID[id].zh));

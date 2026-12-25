@@ -49,6 +49,10 @@ While a week plays, you queue for a contest or a submission is judged, any key o
 Animations can be turned off in the header. That is for the ones you wait for; the
 character keeps moving, unless your system asks for reduced motion; then only
 what you wait for moves, if you turn animations on.
+A new game opens at the school gate, where a 學長 of the CS club explains the contests and the
+week; 跳過教學 (Esc) goes straight into the game. Press `R` (or the 🗺️ 路線圖 button) on the week
+screen for the roadmap: when each contest of the school year is, what it takes to get in, and
+which of that you already have.
 Press `H` (or the 📜 紀錄 button) to look back on the whole playthrough: every
 week's plan, stat changes and messages, every contest's problems and verdicts,
 with text and JSON downloads.
@@ -79,6 +83,8 @@ src/ui/store.ts     the UI state, what follows from it, and update() to redraw
 src/ui/commands.ts  everything the player can do, as typed commands; dispatch()
 src/ui/keyboard.ts  keys → the same commands
 src/ui/prefs.ts     localStorage: the save, remembered plan, language, animation
+src/ui/roadmap.ts   this year's contests, their conditions and whether they are met
+src/ui/screens/intro/  the opening of a new game; lines.ts has what is said
 src/ui/contest/     the contest screen's state, and what it shows about a problem
 src/ui/screens/     one component per screen; components/ has the shared ones
 src/ui/pixel/       pixel art drawn in code; look.ts has the character's heads and outfits,
