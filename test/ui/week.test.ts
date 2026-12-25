@@ -5,7 +5,7 @@ import { weekInfo } from '../../src/core/calendar.ts';
 import { slotsFor } from '../../src/core/game.ts';
 import { TOPICS } from '../../src/data/topics.ts';
 import { moodOf, poseAt } from '../../src/ui/pixel/actor.ts';
-import { $, $$, button, click, closeCards, has, key, load, root, SAVE, saved, sleep, store, text } from './harness.ts';
+import { $, $$, button, click, closeCards, has, key, load, pointer, root, SAVE, saved, sleep, store, text } from './harness.ts';
 import { gameAt } from './play.ts';
 
 const PLAN = 'toi-sim-plan-v1';
@@ -289,6 +289,30 @@ test('the character moves even with animations off, but not when the system asks
   assert.notEqual(actor(), calm);
   key('x');
   click('anim');
+});
+
+test('the description follows the mouse over the activities, else it is the picked one', async () => {
+  load(gameAt(3));
+  setSlot(0, 'book');
+  click('slot:0'); // a pick goes on to the next slot
+  const about = () => names[$('.description strong')!.textContent];
+  const point = async (id: string, type?: string) => { pointer('pointerover', button(`pick:${id}`)!.querySelector('span')!, type); await sleep(10); };
+  assert.equal(about(), 'book');
+  await point('games');
+  assert.equal(about(), 'games');
+  assert.equal(plan()[0], 'book', 'pointing picks nothing');
+  pointer('pointerleave', $('.activities')!);
+  await sleep(10);
+  assert.equal(about(), 'book');
+  await point('games', 'touch');
+  assert.equal(about(), 'book', 'touching is not pointing');
+  await point('games');
+  click('pick:games');
+  assert.equal(slot(), 1);
+  assert.equal(about(), 'games', 'still under the mouse');
+  key('ArrowRight');
+  await sleep(10);
+  assert.equal(about(), plan()[slot()], 'a pick by keyboard shows, though the mouse is still there');
 });
 
 test('small animations: a pick hops into its slot, a finished week moves the numbers once', async () => {
