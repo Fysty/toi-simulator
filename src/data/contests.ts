@@ -6,6 +6,8 @@
 // skipIf:     qualification that makes this contest unnecessary (e.g. 免初選)
 // missSchool: multi-week camps cost class time
 // problemsPerDay: number, or inclusive [min, max] rolled per round
+// problemBank: use authored problems for new sessions. The generation
+//              parameters remain available for balance comparisons.
 // topicRule: minimum distinct primary topics and maximum uses of one topic
 //            across all rounds. Only applied to newly generated papers.
 // days:       number of rounds; the result is ranked on the SUM over rounds
@@ -111,6 +113,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     awards: [],
   },
   toiPrelim: {
+    problemBank: 'toiPrelim',
     topicRule: { minDistinct: 3, maxPerTopic: 3 },
     zh: 'TOI 初選',
     en: 'TOI Preliminary Round',

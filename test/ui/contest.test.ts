@@ -260,6 +260,30 @@ test('combined checks show the number of solutions, survive cancel and explain m
   assert.ok(!has('contest:test:0'));
 });
 
+test('the scheduled TOI prelim shows bank limits and checks both selected solutions after reload', () => {
+  const game = gameAt(weekOf('toiPrelim'), { seed: 78, skill: 90 });
+  game.player.apcs = { conceptLevel: 3, implLevel: 3, implScore: 240 };
+  openContest(game);
+  const p = run().problems[0];
+  assert.ok(p.subtasks[0].checks?.length);
+  assert.ok(!text().includes(p.limits!.zh));
+  click('contest:read:0');
+  click('contest:open:0');
+  assert.ok(text().includes(p.limits!.zh));
+  assert.ok(text().includes(p.subtasks[0].rule!.zh));
+  key('1');
+  key('2');
+  key('w');
+  const draft = run().progress[0].draft;
+  assert.deepEqual(draft?.set, [0, 1]);
+  load();
+  assert.deepEqual(run().progress[0].draft, draft);
+  click('contest:test:0');
+  assert.match(text('dialog'), /抽查 2 個子題.*涵蓋 2 個子題/s);
+  click('contest:verify:0:thorough');
+  assert.ok(run().events.some(e => e.kind === 'test' && e.scope === 'thorough'));
+});
+
 test('an isolated contest shows generated limits after reading and leaves the career save untouched', () => {
   openContest();
   const career = saved();

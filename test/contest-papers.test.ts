@@ -8,6 +8,8 @@ import { autoFinish, startContest, startNextRound } from '../src/core/contestSes
 import { generateProblems, planPapers } from '../src/core/contest/problems.ts';
 import { primaryOf, topicGap } from '../src/core/contest/paperTopics.ts';
 import { paperPool } from '../src/core/contest/paperPool.ts';
+import { prelimPapers } from '../src/core/contest/prelim.ts';
+import { PRELIM_POOLS as slots } from '../src/data/problems/toiPrelim/index.ts';
 import { hash } from './support/games.ts';
 
 const prelim = CONTESTS.toiPrelim.topicRule;
@@ -108,17 +110,8 @@ test('an impossible pool reports the smallest shortfall and explicit rounds are 
   assert.deepEqual(migrateSave(g).pendingContest.problemsByDay, days);
 });
 
-// Only the primary tags per position. No dependency on local preview files.
-const slots = [
-  ['ds', 'adhoc', 'greedy', 'math', 'math'],
-  ['adhoc', 'greedy', 'dp', 'ds', 'string'],
-  ['dp', 'math', 'ds', 'dp', 'geometry'],
-  ['graph', 'graph', 'ds', 'graph', 'dp'],
-  ['ds', 'greedy', 'ds', 'graph', 'graph'],
-].map((pool, i) => pool.map((primary, j) => ({ id: `${i}-${j}`, primary })));
-
 test('all paper codes still replay, only eligible combinations can be freshly drawn', () => {
-  const { combinations, draw, candidates, freshSeed } = paperPool(slots, prelim);
+  const { combinations, draw, candidates, freshSeed } = prelimPapers;
   const rng = createRng(103);
   const seen = new Set();
   const eligible = candidates();

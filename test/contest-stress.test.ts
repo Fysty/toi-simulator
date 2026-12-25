@@ -306,7 +306,7 @@ test('generated contests use the existing paper and disclose only limits after r
   const kinds = new Set();
   for (let seed = 1; seed <= 15; seed++) {
     const { player, rng } = newGame({ seed, backgroundId: 'ordinary' });
-    const s = startContest(CONTESTS.toiPrelim, player, rng, { npcs: [] });
+    const s = startContest({ ...CONTESTS.toiPrelim, problemBank: undefined }, player, rng, { npcs: [] });
     const { run } = s;
     for (const [i, pr] of run.problems.entries()) {
       assert.equal(problemView(s, i).limits, undefined);

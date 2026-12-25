@@ -10,6 +10,7 @@ import { clamp } from '../util.ts';
 import { makeNpc, playerEntity } from './model.ts';
 import { describeImplementation } from './implementation.ts';
 import { generateProblems, compactProblem, planPapers } from './problems.ts';
+import { drawPrelim } from './prelim.ts';
 import { rankContest, cutoffGap } from './ranking.ts';
 import { DAY_EVENT_CHANCE } from './rules.ts';
 import { newRun, actRun, runSummary } from './run.ts';
@@ -38,7 +39,7 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   // def.field (a selection camp cohort, see selection.ts). Not stored on the
   // session; meta.cohort (stored) says who they are, and per-round 100-point
   // counts are kept for the tie-breaks.
-  const { npcs: given, papers, ...meta } = metaIn;
+  const { npcs: given, papers: supplied, ...meta } = metaIn;
   const nDays = def.days ?? 1;
   const dayGap = meta.staged ? roundGap(def) : 0;
   let dayEvent: DayEvent | null = null;
@@ -60,6 +61,8 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   // Titles are unique across all days/rounds of one contest (a camp's 一模 and
   // 二模 included: every round's problems are generated here, up front).
   const used = new Set(meta.usedNames ?? []);
+  // Explicit papers (including historical demo codes) take precedence.
+  const papers = def.problemBank === 'toiPrelim' && !supplied?.[0] ? [drawPrelim(rng)] : supplied;
   // Other contests retain their original day-by-day RNG order.
   const planned = planPapers(def, rng, used, papers);
   for (let d = 0; d < nDays; d++) {
