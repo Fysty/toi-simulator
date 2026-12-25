@@ -9,7 +9,14 @@ import { loadAnim, loadGame, loadLang, loadPrefs, wantedPlan, type Prefs } from 
 export type DrawerId = 'rating';
 export type Screen = 'start' | 'week' | 'contest' | 'history' | 'ending';
 
+/** An isolated contest supplied by a local playtest, never a career save. */
+export interface ContestPreview {
+  game: GameState;
+  restart: () => void;
+}
+
 export interface UiState {
+  preview?: ContestPreview;
   /** The game on screen; null on the start screen. */
   game: GameState | null;
   lang: Lang;
@@ -37,8 +44,9 @@ export interface UiState {
   newFrom: number;
 }
 
-const initial = (): UiState => ({
-  game: loadGame(),
+const initial = (preview?: ContestPreview): UiState => ({
+  preview,
+  game: preview?.game ?? loadGame(),
   lang: loadLang(),
   anim: loadAnim(),
   prefs: loadPrefs(),
@@ -59,9 +67,9 @@ const initial = (): UiState => ({
 export let ui!: UiState; // set by resetUi()
 
 /** Start over from what localStorage holds, like a page load. */
-export function resetUi() {
+export function resetUi(preview?: ContestPreview) {
   if (ui?.playing) clearTimeout(ui.playing.timer); // no ui yet on the first call
-  ui = initial();
+  ui = initial(preview);
   markJournalRead();
 }
 

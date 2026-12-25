@@ -53,6 +53,12 @@ export function compactEvent(e: RunEvent): RunEvent {
   if (e.retry) c.retry = true;
   if (e.mle) c.mle = true;
   if (e.minutes !== undefined) c.minutes = e.minutes;
+  if (e.kind === 'test' && e.count !== undefined) {
+    c.count = e.count;
+    c.mismatch = e.mismatch;
+    c.scope = e.scope;
+  }
+  if (e.kind === 'repair') c.repaired = e.repaired;
   const { reason } = e;
   if (e.kind === 'wa' && typeof reason === 'object') {
     const k = BUG_REASONS.findIndex((b) => b === reason || b.zh === reason.zh);
@@ -141,7 +147,13 @@ export function formatEvent(e: RunEvent, problems: { label: string }[], L: Local
     gaveup: [`🏳️${where} ${L('放棄', 'gave up')}`, 'bad'],
     debugfail: [`🐛${where} ${L('找不到 bug⋯⋯', "can't find the bug...")}`, 'bad'],
     optfail: [`🐢${where} ${L('壓常失敗，還是太慢', 'optimization failed, still too slow')}`, 'bad'],
-    test: [`🔁${where} ${L('對拍完成', 'stress-tested')}`, 'muted'],
+    draft: [`💻${where} ${L('已寫完，尚未提交', 'written, not submitted')}`, 'muted'],
+    repair: [`🔧${where} ${e.repaired === 'candidate' ? L('已修正程式', 'solution fixed') : L('已修正對拍工具', 'test tools fixed')}`, 'good'],
+    test: [`🔁${where} ` + (e.count
+      ? (e.scope === 'quick' ? L('簡單生', 'Quick') : e.scope === 'thorough' ? L('認真生', 'Thorough') : L('對拍', 'Test'))
+        + ' · ' + (e.mismatch ? L('找到反例', 'failing case found') : L('沒找到反例', 'no failing case found'))
+        + L(`（${e.minutes} 分鐘）`, ` (${e.minutes} min)`)
+      : L('對拍完成', 'stress-tested')), e.mismatch ? 'bad' : 'muted'],
     hack: [`🎲${where} ${L('唬爛', 'heuristic hack')}${pts}`, e.points ? 'good' : 'muted'],
     read: [pr ? `📖 ${L(`讀了${where}`, `read${where}`)}` : `📖 ${L('把剩下的題目讀過一遍', 'read the remaining problems')}`, 'muted'],
     rest: [`🧋 ${L('休息一下、喝口飲料', 'took a break and a drink')}`, 'muted'],

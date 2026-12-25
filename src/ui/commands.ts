@@ -34,7 +34,7 @@ export const commandId = ({ type, ...args }: Command) => [type, ...(Object.value
 
 const WEEK_ANIM_MS = 1000;
 // Contest commands after which the screen shows something new.
-const NEWS = new Set<ContestCommand['act']>(['attempt', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
+const NEWS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
 
 const L = (zh: string, en: string) => localizer(ui.lang).L(zh, en);
 
@@ -43,11 +43,11 @@ export function dispatch(c: Command) {
   switch (c.type) {
     case 'lang':
       ui.lang = ui.lang === 'zh' ? 'en' : 'zh';
-      saveLang(ui.lang);
+      if (!ui.preview) saveLang(ui.lang);
       return update();
     case 'anim':
       ui.anim = !ui.anim;
-      saveAnim(ui.anim);
+      if (!ui.preview) saveAnim(ui.anim);
       return update();
     case 'help':
       ui.help = !ui.help;
@@ -199,12 +199,13 @@ export function finishWeek() {
 // ---------- contests ----------
 function playContest(game: GameState, c: ContestCommand) {
   if (!isEnabled(c)) return;
+  if (ui.preview && c.act === 'finish') return ui.preview.restart();
   if (c.act === 'end' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return;
   const week = game.pendingContest?.week;
   const messages = () => game.log.find((w) => w.week === week)?.messages ?? [];
   const seen = messages().length;
   runContestCommand(ui.contest, game, c);
-  saveGame(game);
+  if (!ui.preview && c.act !== 'test' && c.act !== 'cancelTest') saveGame(game);
   if (!game.pendingContest) ui.cards.push(...cardsIn(messages().slice(seen))); // the contest is over
   update({ fresh: NEWS.has(c.act) });
   // On a phone the page scrolls: opening a problem shows its top, going back shows its card again.

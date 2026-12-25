@@ -13,6 +13,7 @@ import { GapLine, SelectionBlock } from '../../components/Selection.tsx';
 import { roundLabel } from '../../contest/labels.ts';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
+import { ui } from '../../store.ts';
 import { withRegion } from '../../region.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
 import s from './Results.module.css';
@@ -82,7 +83,7 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
                 {sel ? L('模擬競試最高分', 'Top mock total') : L('最高分', 'Top')} {r.topScore}，{L('中位數', 'median')} {r.median}
                 {r.cutoff !== null && !sel && `，${L('晉級線', 'cutoff')} ${r.cutoff}`}
               </p>
-              <PrimaryButton command={FINISH}>{L('繼續', 'Continue')}</PrimaryButton>
+              <PrimaryButton command={FINISH}>{ui.preview ? L('重開本場', 'Replay') : L('繼續', 'Continue')}</PrimaryButton>
             </div>
           </div>
         </div>

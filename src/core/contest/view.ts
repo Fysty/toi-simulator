@@ -2,8 +2,9 @@
 // attempt (believed topics, never the true ones) and the per-problem view.
 import { TOPIC_IDS } from '../../data/topics.ts';
 import { clamp, round2 } from '../util.ts';
-import { NOISE_READ, INSIGHT_CAP } from './rules.ts';
-import { actionInfo, hardestOf } from './sets.ts';
+import { draftView } from './stress.ts';
+import { NOISE_READ, INSIGHT_CAP, debugInfo, hardestOf } from './rules.ts';
+import { actionInfo } from './sets.ts';
 import type { PerceivedProblem, ProblemView, SeenSession, Session } from '../types.ts';
 
 /**
@@ -82,6 +83,8 @@ export function problemView(s: Session, i: number): ProblemView | null {
     pending: st.pending ? [...st.pending] : null,
     score: st.score,
     tested: !!st.tested,
+    draft: st.read ? draftView(run, i) : null,
+    ...(st.status === 'wa' || st.draft?.evidence ? { debug: debugInfo(run.me, st, pr) } : {}),
     hacked: !!st.hacked,
     hack: st.hack ?? 0,
     stuck: !!st.stuck,
@@ -90,8 +93,10 @@ export function problemView(s: Session, i: number): ProblemView | null {
   return {
     ...base,
     read: true,
+    ...(pr.limits ? { limits: pr.limits } : {}),
     subtasks: pr.subtasks.map((x, j) => ({
       points: x.points,
+      ...(x.rule ? { rule: x.rule } : {}),
       covers: [...(x.covers ?? [])],
       solved: !!st.solved[j],
       implemented: !!st.implemented?.[j],

@@ -33,6 +33,7 @@
 // The contest engine's public entry point. The code lives in src/core/contest/:
 //   rules.ts     tuning constants and per-problem progress helpers
 //   run.ts       one contest day: clock, submissions, actions, judging
+//   stress.ts   draft testing, reusable tools and counterexamples
 //   sets.ts      subtask sets and coverage: chance, minutes, gain
 //   beliefs.ts   the player's guess at a problem's hidden topics
 //   policy.ts    the greedy AI (NPCs, auto-play, headless)
@@ -54,6 +55,7 @@ export {
   retryBonus,
 } from './contest/rules.ts';
 export { newRun, canAct, actRun, runSummary } from './contest/run.ts';
+export { stressOptions, stressChoices } from './contest/stress.ts';
 export { coverClosure, attemptInfo } from './contest/sets.ts';
 export { autoAction, playerAutoAction, finishRunAuto, simulateRun } from './contest/policy.ts';
 export {

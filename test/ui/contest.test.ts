@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { autoPlan } from '../../src/core/autoplay.ts';
 import { weekInfo } from '../../src/core/calendar.ts';
+import { stressChoices } from '../../src/core/contestSession.ts';
 import { advanceWeek } from '../../src/core/game.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { TOPICS } from '../../src/data/topics.ts';
@@ -195,6 +196,105 @@ test('a contest from the keyboard', () => {
   click('contest:end');
   key('Enter');
   assert.equal(saved().pendingContest, null, 'Enter continues past the results');
+});
+
+test('writing keeps one draft across reloads and choosing how to test costs no time', () => {
+  openContest(gameAt(weekOf('regional'), { skill: 100 }));
+  key('a');
+  key('w');
+  assert.ok(!has('contest:test:0'));
+  key('1');
+  key('w');
+  const written = run();
+  assert.ok(written.progress[0].draft);
+  assert.equal(written.lastSubmit, null);
+  assert.match(button('contest:attempt:0')!.textContent, /直接提交/);
+  assert.match(button('contest:test:0')!.textContent, /對拍後提交/);
+  assert.deepEqual(enabled('contest:toggle:0:'), []);
+
+  key('t');
+  assert.match(text('dialog[open]'), /簡單生.*最多 3 筆.*認真生.*含邊界.*建置.*執行/s);
+  assert.doesNotMatch(text('dialog'), /參考解|產生器|待測解/);
+  key('w');
+  key('Escape');
+  assert.ok(!$('dialog'));
+  assert.deepEqual(run(), written);
+
+  load();
+  assert.deepEqual(run().progress[0].draft, written.progress[0].draft);
+  click('contest:test:0');
+  click('contest:verify:0:thorough');
+  assert.ok(!$('dialog'));
+  const after = run();
+  assert.ok(after.t > written.t);
+  const result = after.events.findLast((e) => e.kind === 'test')!;
+  assert.equal(result.scope, 'thorough');
+  assert.equal(after.lastSubmit === null, result.mismatch);
+});
+
+test('an isolated contest shows generated limits after reading and leaves the career save untouched', () => {
+  openContest();
+  const career = saved();
+  const game = structuredClone(career);
+  const problem = game.pendingContest!.run!.problems[0];
+  assert.ok(problem.limits && problem.subtasks[0].rule);
+  let restarted = false;
+  load(undefined, { game, restart: () => { restarted = true; } });
+  assert.doesNotMatch(text(), /N ≤/);
+  click('contest:read:0');
+  click('contest:open:0');
+  assert.match(text(), /整題範圍.*限制與沿用/s);
+  assert.ok(text().includes(problem.limits.zh));
+  assert.ok(text().includes(problem.subtasks[0].rule.zh));
+  click('contest:auto');
+  click('contest:finish');
+  assert.ok(restarted);
+  assert.deepEqual(saved(), career);
+});
+
+test('a failed submission can be tested without submitting again, even after reload', () => {
+  openContest();
+  click('contest:read:0');
+  const game = saved();
+  const live = game.pendingContest!.run!;
+  const st = live.progress[0];
+  live.problems[0].testKind = 'sequence';
+  live.problems[0].subtasks[0].shape = 'all';
+  live.problems[0].subtasks[0].complexity = 'normal';
+  live.me.debug = 52;
+  live.lastSubmit = live.t;
+  st.status = 'wa';
+  st.pending = [0];
+  st.draft = { set: [0], version: 1, verdict: { kind: 'wa', reason: 1 } };
+  load(game);
+  assert.match(button('contest:attempt:0')!.textContent, /除錯重交 71%/);
+  assert.match(button('contest:test:0')!.textContent, /對拍找反例/);
+  click('contest:test:0');
+  assert.match(text('dialog'), /20′ → 11′.*71% → 95%/);
+  click('contest:verify:0:thorough');
+  assert.equal(run().lastSubmit, live.t);
+  assert.match(button('contest:attempt:0')!.textContent, /除錯重交 95%/);
+  assert.ok(!has('contest:test:0'));
+});
+
+test('the test dialog warns about running out of repair time without blocking the test', () => {
+  openContest();
+  click('contest:read:0');
+  const game = saved();
+  const live = game.pendingContest!.run!;
+  live.progress[0].draft = { set: [0], version: 1, verdict: { kind: 'ac' } };
+  const [, full] = stressChoices(live, 0);
+  const command = 'contest:verify:0:thorough';
+  for (const left of [full.minutes - 1, full.minutes, full.minutes + full.repairMinutes]) {
+    live.duration = live.t + left;
+    load(game);
+    click('contest:test:0');
+    const buttonFull = button(command)!;
+    assert.equal(buttonFull.disabled, left < full.minutes);
+    assert.equal(buttonFull.textContent.includes('測完來不及除錯'), left === full.minutes);
+    key('Escape');
+    assert.equal(run().t, live.t);
+  }
 });
 
 test('pointing at a subtask shows what a click would change; touching does not', async () => {

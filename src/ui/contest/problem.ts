@@ -6,7 +6,7 @@ import {
   canPick, canRethink, focusedProblem, isEditable, pickedSubtasks, toggled, type ContestCommand, type ContestUi,
 } from './state.ts';
 
-export type ProblemStatusId = 'unread' | 'full' | 'hacked' | 'stuck' | 'wa' | 'tle' | 'partial' | 'untouched';
+export type ProblemStatusId = 'unread' | 'draft' | 'counterexample' | 'full' | 'hacked' | 'stuck' | 'wa' | 'tle' | 'partial' | 'untouched';
 
 export interface SubtaskChip {
   points: number;
@@ -31,7 +31,7 @@ export interface SubtaskChip {
 
 /** The main button of a problem. pick: nothing is ticked yet. */
 export interface MainAction {
-  kind: 'read' | 'pick' | 'write' | 'rethink' | 'debug' | 'optimize';
+  kind: 'read' | 'pick' | 'submit' | 'repair' | 'write' | 'rethink' | 'debug' | 'optimize';
   command: ContestCommand;
   /** What it would take and give. */
   info: AttemptInfo | null;
@@ -53,7 +53,9 @@ function statusOf(v: ProblemView): ProblemStatusId {
   if (!v.read) return 'unread';
   if (v.subtasks.length && v.subtasks.every((x) => x.solved)) return 'full';
   if (v.hacked) return 'hacked';
-  if (v.stuck) return 'stuck';
+  if (v.draft?.counterexample) return 'counterexample';
+  if (v.draft && v.status === 'idle') return 'draft';
+  if (v.stuck && v.status === 'idle') return 'stuck';
   if (v.status !== 'idle') return v.status;
   return v.score > 0 ? 'partial' : 'untouched';
 }
@@ -73,6 +75,9 @@ const dots = (insight: number) => (insight > 0 ? Math.min(3, Math.ceil(insight *
 
 function mainAction(s: LiveSession, i: number, v: ReadProblem, picked: number[], chips: SubtaskChip[]): MainAction | null {
   const attempt: ContestCommand = { type: 'contest', act: 'attempt', problem: i };
+  if (v.draft && v.status === 'idle') {
+    return { kind: v.draft.counterexample ? 'repair' : 'submit', command: attempt, info: null };
+  }
   const info = perceivedAttempt(s, i, v.status === 'idle' ? picked : undefined);
   if (info?.kind === 'optimize') return { kind: 'optimize', command: { type: 'contest', act: 'optimize', problem: i }, info };
   if (info?.kind === 'debug') return { kind: 'debug', command: attempt, info };
@@ -89,7 +94,7 @@ export function problemModel(cu: ContestUi, s: LiveSession, i: number): ProblemM
   if (!v) return null;
   const base = { index: i, view: v, status: statusOf(v), focused: focusedProblem(cu, s) === i };
   if (!v.read) return { ...base, chips: [], main: { kind: 'read', command: { type: 'contest', act: 'read', problem: i }, info: null } };
-  const picked = isEditable(s, v) ? pickedSubtasks(cu, s, i, v) : [];
+  const picked = v.draft?.set ?? (isEditable(s, v) ? pickedSubtasks(cu, s, i, v) : []);
   const covered = passedBy(v, v.status === 'wa' && v.pending?.length ? v.pending : picked);
   const chips = v.subtasks.map((x, j): SubtaskChip => {
     const failed = x.failed && !x.solved;
@@ -102,7 +107,7 @@ export function problemModel(cu: ContestUi, s: LiveSession, i: number): ProblemM
       includes: others(x.covers, j),
       implemented: x.implemented,
       reuse: reuseOf(v, j),
-      solo: !x.solved && !v.hacked && v.status === 'idle' ? perceivedAttempt(s, i, [j]) : null,
+      solo: !x.solved && isEditable(s, v) ? perceivedAttempt(s, i, [j]) : null,
       canPick: canPick(s, i, v, j),
     };
   });

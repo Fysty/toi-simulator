@@ -4,8 +4,8 @@ import { problemTopics, effectiveSkill, solveChance, solveMinutes } from './mode
 import {
   SET_DISCOUNT,
   EXTRA_IDEA,
-  fixMinutes,
-  fixChance,
+  debugInfo,
+  hardestOf,
   optimizeMinutes,
   optimizeChance,
   isDone,
@@ -35,9 +35,6 @@ export function validSet(pr: Problem, st: Progress, subtasks: number[] | null | 
 }
 
 export const isRetry = (st: Progress, S: number[] | null | undefined) => (S ?? []).some((j) => st.failed[j]);
-
-export const hardestOf = (pr: Problem, S: number[]) =>
-  S.reduce((h, j) => (pr.subtasks[j].req > pr.subtasks[h].req || (pr.subtasks[j].req === pr.subtasks[h].req && j > h) ? j : h), S[0]);
 
 // The true problem as a "view" (what the engine judges with).
 export const trueView = (pr: Problem): PerceivedProblem => ({ topics: problemTopics(pr), shift: 0 });
@@ -102,7 +99,7 @@ export function actionInfo(run: Run, i: number, subtasks: number[] | null | unde
     const P = st.pending ?? defaultSet(run, i, view) ?? [];
     const set = { set: P, hardest: P.length ? hardestOf(pr, P) : undefined, gain: pendingGain(pr, st, P) };
     return st.status === 'wa'
-      ? { kind: 'debug', minutes: fixMinutes(run.me), p: fixChance(run.me, st.tested), ...set }
+      ? { kind: 'debug', ...debugInfo(run.me, st, pr), ...set }
       : { kind: 'optimize', minutes: optimizeMinutes(run.me), p: optimizeChance(run.me), ...set };
   }
   const S = subtasks === undefined || subtasks === null ? defaultSet(run, i, view) : validSet(pr, st, subtasks);

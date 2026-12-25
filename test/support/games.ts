@@ -68,7 +68,9 @@ export function scriptedAction(s, k, memo = {}) {
     if (v.status === 'wa' && canAct(run, { type: 'attempt', problem: i })) return { type: 'attempt', problem: i };
     if (v.status === 'tle' && canAct(run, { type: 'optimize', problem: i })) return { type: 'optimize', problem: i };
     if (k % 13 === 5 && canAct(run, { type: 'hack', problem: i })) return { type: 'hack', problem: i };
-    if (k % 5 === 1 && canAct(run, { type: 'test', problem: i })) return { type: 'test', problem: i };
+    if (v.draft) return { type: v.draft.repair ? 'repair' : 'attempt', problem: i };
+    const check = { type: 'test', problem: i, subtasks: [v.subtasks.findIndex((x) => !x.solved)] };
+    if (k % 5 === 1 && canAct(run, check)) return check;
     // Retry a failed subtask on its own now and then.
     const failed = v.subtasks.map((x, j) => (run.progress[i].failed[j] ? j : -1)).filter((j) => j >= 0);
     if (failed.length && k % 4 === 2) {
@@ -234,11 +236,15 @@ function engineAction(run, k) {
   for (let d = 0; d < n; d++) {
     const i = (k + d) % n;
     const st = run.progress[i];
+    if (st.draft) return { type: st.draft.evidence ? 'repair' : 'attempt', problem: i };
     for (const a of [
       { type: 'attempt', problem: i, ...(st.status === 'idle' && k % 3 === 0 ? { subtasks: st.solved.map((x, j) => (x ? -1 : j)).filter((j) => j >= 0) } : {}) },
       { type: 'optimize', problem: i },
     ]) {
-      if (a.type === 'attempt' && st.status === 'idle' && !st.tested && canAct(run, { type: 'test', problem: i })) return { type: 'test', problem: i };
+      if (a.type === 'attempt' && st.status === 'idle') {
+        const check = { type: 'test', problem: i, subtasks: a.subtasks ?? [st.solved.indexOf(false)] };
+        if (canAct(run, check)) return check;
+      }
       if (canAct(run, a)) return a;
     }
     if (canAct(run, { type: 'attempt', problem: i })) return { type: 'attempt', problem: i };
