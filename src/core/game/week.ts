@@ -16,11 +16,12 @@ import { endGame } from './end.ts';
 import { isEligible, slotsFor } from './schedule.ts';
 import { announceFinal } from './selection.ts';
 import { sayInto } from './messages.ts';
+import type { BackgroundId, Ctx, GameState, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
 
 const RANDOM_EVENT_CHANCE = 0.35;
 
-// A new game state (plain JSON, see ../game.js).
-export function newGame({ seed, name, backgroundId } = {}) {
+// A new game state (plain JSON, see ../game.ts).
+export function newGame({ seed, name, backgroundId }: { seed?: number; name?: string; backgroundId?: BackgroundId } = {}): GameState {
   const s = (seed ?? Math.floor(Math.random() * 2 ** 32)) >>> 0;
   const rng = createRng(s);
   const player = createPlayer({ name, backgroundId, rng });
@@ -30,12 +31,12 @@ export function newGame({ seed, name, backgroundId } = {}) {
     rng,
     week: 0,
     player,
-    startStats: statsSnapshot(player), // history: the stats before week 1 (see history.js)
+    startStats: statsSnapshot(player), // history: the stats before week 1 (see history.ts)
     log: [], // per week { week, label, messages, plan, focus, stats }
     results: [],
     lastContest: null,
     pendingContest: null, // an interactive contest session waiting for the player
-    selection: null, // this year's TOI selection cohort (一階 → 二階 → APIO → 決選), see selection.js
+    selection: null, // this year's TOI selection cohort (一階 → 二階 → APIO → 決選), see selection.ts
     roundContest: null, // a staged (dayGap > 0) contest between rounds; see playNextRound()
     ending: null,
     endingSeen: null, // false: the game is over but the player has not pressed 看結局 yet
@@ -44,27 +45,31 @@ export function newGame({ seed, name, backgroundId } = {}) {
 
 /**
  * Play one week.
- * @param {object} state  mutated in place
- * @param {{plan: string[], focus: string}} choice activity ids per slot + focus topic
- * @param {{interactiveContests?: boolean}} opts  interactive: leave contests in
- *   state.pendingContest for the player instead of auto-resolving them
- * @returns messages [{zh, en, tone}]
+ * state: mutated in place. plan: one activity per slot.
+ * interactiveContests: leave contests in state.pendingContest for the player
+ *   instead of auto-resolving them.
+ * Returns the week's messages.
  */
-export function advanceWeek(state, { plan, focus }, opts = {}) {
+export function advanceWeek(
+  state: GameState,
+  { plan, focus }: WeekPlan,
+  opts: { interactiveContests?: boolean } = {},
+): Message[] {
   if (state.ending) throw new Error('The game is over');
   if (state.pendingContest) throw new Error('Finish the pending contest first');
   const interactive = !!opts.interactiveContests;
   const info = weekInfo(state.week);
   const p = state.player;
   p.grade = info.grade;
-  const messages = [];
+  const messages: Message[] = [];
   const say = sayInto(messages);
-  const ctx = { rng: state.rng, focus, say, state, interactive };
+  const ctx: Ctx = { rng: state.rng, focus, say, state, interactive };
 
   let actions = plan.slice(0, slotsFor(state));
-  if (p.flags.burnout > 0) {
+  const burnout = p.flags.burnout ?? 0;
+  if (burnout > 0) {
     actions = actions.map(() => 'rest');
-    p.flags.burnout--;
+    p.flags.burnout = burnout - 1;
     say('你燃燒殆盡了，這週什麼都做不了，只能休息。', 'You are burned out. All you can do this week is rest.', 'bad', 'tired');
   }
   for (const id of actions) performActivity(p, id, ctx);
@@ -72,7 +77,7 @@ export function advanceWeek(state, { plan, focus }, opts = {}) {
 
   weeklyDrift(p, info);
   maybeRandomEvent(state, info, ctx);
-  if (state.roundContest && state.roundContest.nextWeek <= state.week) playNextRound(state, info, ctx);
+  if (state.roundContest && (state.roundContest.nextWeek ?? 0) <= state.week) playNextRound(state, info, ctx);
   for (const ev of SCHEDULE) if (ev.week === info.weekOfYear) handleScheduled(state, ev, info, ctx);
   for (const hook of HOOKS.endOfWeek) hook(state, info, ctx);
 
@@ -93,22 +98,22 @@ export function advanceWeek(state, { plan, focus }, opts = {}) {
   return messages;
 }
 
-function weeklyDrift(p, info) {
+function weeklyDrift(p: Player, info: WeekInfo) {
   p.energy += info.vacation ? 25 : 15;
   p.stress -= info.vacation ? 8 : 3;
   if (!info.vacation) p.grades -= 0.8;
   p.motivation += (60 - p.motivation) * 0.05;
 }
 
-function maybeRandomEvent(state, info, ctx) {
+function maybeRandomEvent(state: GameState, info: WeekInfo, ctx: Ctx) {
   if (!chance(state.rng, RANDOM_EVENT_CHANCE)) return;
   const pool = RANDOM_EVENTS.filter((e) => !e.when || e.when(state, info));
   if (!pool.length) return;
-  const ev = weightedPick(state.rng, pool.map((e) => [e, e.weight]));
+  const ev = weightedPick(state.rng, pool.map((e): [RandomEvent, number] => [e, e.weight]));
   ev.apply(state.player, { ...ctx, say: (zh, en, tone) => ctx.say(zh, en, tone, ev.id) });
 }
 
-function handleScheduled(state, ev, info, ctx) {
+function handleScheduled(state: GameState, ev: ScheduleEvent, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
   if (ev.grades && !ev.grades.includes(p.grade)) return;
   switch (ev.type) {

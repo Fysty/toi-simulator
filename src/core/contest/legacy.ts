@@ -2,17 +2,18 @@ import { BUG_REASONS } from '../../data/bugs.ts';
 import { chance, pick } from '../rng.ts';
 import { clamp } from '../util.ts';
 import { effectiveSkill, solveChance, solveMinutes, bugChance } from './model.ts';
+import type { Entity, Problem, Rng, RunEvent, RunSummary, Subtask } from '../types.ts';
 
 // The original one-shot contest AI, kept as a balance reference for tests.
-// The live engine is simulateRun() in policy.js. Greedy strategy:
+// The live engine is simulateRun() in policy.ts. Greedy strategy:
 // always attack the next subtask with the best expected points per minute.
 // A failed idea locks the problem.
-export function simulateRunLegacy(e, problems, duration, rng, record = false) {
+export function simulateRunLegacy(e: Entity, problems: Problem[], duration: number, rng: Rng, record = false): RunSummary {
   const progress = problems.map(() => ({ next: 0, stuck: false, score: 0 }));
-  const events = [];
+  const events: RunEvent[] = [];
   let t = 0;
   for (;;) {
-    let best = null;
+    let best = null as { i: number; sub: Subtask; minutes: number; p: number; value: number } | null;
     problems.forEach((pr, i) => {
       const st = progress[i];
       if (st.stuck || st.next >= pr.subtasks.length) return;

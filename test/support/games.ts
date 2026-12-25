@@ -1,5 +1,5 @@
 // (node --test test/ also loads this file; it defines no tests, so that's harmless:
-// a glob like test/*.test.js would skip it but isn't expanded on Windows cmd.)
+// a glob like test/*.test.ts would skip it but isn't expanded on Windows cmd.)
 // Seeded full-game drivers shared by the golden replay test (and handy for
 // poking at a game from a script).
 import { createHash } from 'node:crypto';
@@ -86,7 +86,7 @@ export function scriptedAction(s, k, memo = {}) {
 }
 
 // Old save shapes, built from a current mid-contest session (see
-// src/core/contest/migrate.js for what loading converts back).
+// src/core/contest/migrate.ts for what loading converts back).
 // 'v1': from before subtask sets, reading and topic beliefs: progress has
 // `next` (the solved prefix) instead of solved/failed/read/belief/…, problems
 // have no `covers`, run and session have no `v`.

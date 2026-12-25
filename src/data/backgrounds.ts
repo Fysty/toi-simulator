@@ -1,6 +1,7 @@
 // Starting backgrounds chosen at character creation.
+import type { Background } from '../core/types.ts';
 
-export const BACKGROUNDS = [
+export const BACKGROUNDS: Background[] = [
   {
     id: 'early_coder',
     zh: '國中就開始寫程式',
@@ -49,7 +50,7 @@ export const BACKGROUNDS = [
       zh: '數理底子好，但專題是沉重的負擔，國文、歷史、體育也可能被當。當上國手可以免資格考。',
       en: 'Strong in math and science, but the research project is a heavy load and humanities or PE credits can fail. Making the national team exempts you from the qualifying exam.',
     },
-    // flags are copied into player.flags by createPlayer (see hooks.js for 專題).
+    // flags are copied into player.flags by createPlayer (see hooks.ts for 專題).
     mods: {
       skills: { math: 14, impl: 6, adhoc: 4 },
       grades: 5,

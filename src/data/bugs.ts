@@ -1,6 +1,7 @@
 // Why a "correct idea" still got WA/RE/TLE. Collected from contestants'
 // write-ups (see DESIGN.md §8) plus classic CP folklore.
-export const BUG_REASONS = [
+import type { Text } from '../core/types.ts';
+export const BUG_REASONS: Text[] = [
   { zh: '忘記開 long long', en: 'forgot long long' },
   { zh: '沒刪 debug 輸出', en: 'left debug output in' },
   { zh: '傳錯 code 了', en: 'submitted the wrong file' },

@@ -2,10 +2,11 @@ import { TOPIC_BY_ID, TOPIC_IDS } from './topics.ts';
 import { learn, grow } from '../core/learning.ts';
 import { pick } from '../core/rng.ts';
 import { hasQual } from '../core/player.ts';
+import type { RandomEvent } from '../core/types.ts';
 
-// Random weekly events. At most one fires per week (see game.js).
+// Random weekly events. At most one fires per week (see game.ts).
 // when(state, info) → eligible?   apply(player, ctx)
-export const RANDOM_EVENTS = [
+export const RANDOM_EVENTS: RandomEvent[] = [
   {
     id: 'typhoon',
     weight: 4,

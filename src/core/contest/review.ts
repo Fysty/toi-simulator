@@ -1,14 +1,16 @@
 // 賽後檢討: the topic(s) that cost the most gettable points.
 import { TOPIC_BY_ID } from '../../data/topics.ts';
 import { problemTopics, effectiveSkill } from './model.ts';
+import type { Review, Session, TopicId, TopicMix } from '../types.ts';
 
 // The topic that cost the most "gettable" points: unsolved subtasks whose
 // requirement was within reach of your skill, split across the problem's
 // topics by weight. Names two topics when the runner-up is close.
-export function contestReview(s) {
-  const lost = {};
-  const all = {};
-  const add = (table, pr, pts) => {
+export function contestReview(s: Session): Review | null {
+  type Points = Partial<Record<TopicId, number>>;
+  const lost: Points = {};
+  const all: Points = {};
+  const add = (table: Points, pr: TopicMix, pts: number) => {
     for (const t of problemTopics(pr)) table[t.id] = (table[t.id] ?? 0) + pts * t.w;
   };
   s.days.forEach((d, di) => {
@@ -27,9 +29,9 @@ export function contestReview(s) {
     });
   });
   const table = Object.keys(lost).length ? lost : all;
-  const [top, second] = Object.entries(table).sort((a, b) => b[1] - a[1]);
+  const [top, second] = (Object.entries(table) as [TopicId, number][]).sort((a, b) => b[1] - a[1]);
   if (!top || top[1] <= 0) return null;
-  const name = (id) => TOPIC_BY_ID[id] ?? { zh: id, en: id };
+  const name = (id: TopicId) => TOPIC_BY_ID[id] ?? { zh: id, en: id };
   const t = name(top[0]);
   if (second && second[1] >= 0.8 * top[1] && Math.round(second[1]) > 0) {
     const u = name(second[0]);

@@ -43,7 +43,7 @@ const baseDef = (extra = {}) => ({
 function withContest(def, weeks, fn) {
   const entries = weeks.map((week) => ({ week, type: 'contest', id: ID }));
   const calls = [];
-  const hook = (state, r, d, info) => d.id === ID && calls.push({ week: state.week, score: r.score, r });
+  const hook = (state, r, d) => d.id === ID && calls.push({ week: state.week, score: r.score, r });
   CONTESTS[ID] = def;
   SCHEDULE.push(...entries);
   HOOKS.afterContest.push(hook);

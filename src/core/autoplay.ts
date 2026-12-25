@@ -2,6 +2,7 @@ import { ACTIVITIES, isAvailable } from './activities.ts';
 import { weakestTopic } from './learning.ts';
 import { slotsFor } from './game.ts';
 import { weekInfo } from './calendar.ts';
+import type { ActivityId, GameState, Player, Text, WeekPlan } from './types.ts';
 
 // Heuristic players, used by the balance simulator and tests.
 //
@@ -10,11 +11,29 @@ import { weekInfo } from './calendar.ts';
 // for the week, counts of what was already planned, and the player.
 // Activities are looked up defensively so content can add or rename them.
 
-const has = (p, id) => !!ACTIVITIES[id] && isAvailable(p, id);
-// First available activity among the candidates.
-const first = (p, ...ids) => ids.find((id) => has(p, id)) ?? 'rest';
+/** What a persona knows when it fills slot i of n. */
+interface SlotCtx {
+  p: Player;
+  i: number;
+  n: number;
+  week: number;
+  vacation: boolean;
+  energy: number;
+  stress: number;
+  grades: number;
+  count: Record<ActivityId, number>;
+}
+interface Persona extends Text {
+  /** Ignores school obligations such as the 科學班 project. */
+  skipsDuties?: boolean;
+  slot(c: SlotCtx): ActivityId;
+}
 
-const PERSONA_DEFS = {
+const has = (p: Player, id: ActivityId) => !!ACTIVITIES[id] && isAvailable(p, id);
+// First available activity among the candidates.
+const first = (p: Player, ...ids: ActivityId[]) => ids.find((id) => has(p, id)) ?? 'rest';
+
+const PERSONA_DEFS: Record<string, Persona> = {
   // Always grind; rests only when nearly empty, plays games to dodge burnout.
   grinder: {
     zh: '刷題狂',
@@ -42,7 +61,7 @@ const PERSONA_DEFS = {
       if (i === n - 1) return first(p, c.week % 2 ? 'sports' : 'games', 'rest');
       if (c.vacation && i === n - 2) return first(p, c.week % 2 ? 'games' : 'sports', 'rest');
       if (!c.count.training && has(p, 'training')) return 'training';
-      if (i % 3 === 2) return first(p, ['virtual', 'upsolve', 'stresstest'][c.week % 3], 'upsolve', 'judge');
+      if (i % 3 === 2) return first(p, (['virtual', 'upsolve', 'stresstest'] as const)[c.week % 3], 'upsolve', 'judge');
       return first(p, 'judge');
     },
   },
@@ -54,7 +73,7 @@ const PERSONA_DEFS = {
       const { p, i } = c;
       if (c.energy < 30) return 'rest';
       if (c.grades < 58 && c.count.study < 1) return first(p, 'study');
-      const cycle = ['club', 'games', c.week % 2 ? 'judge' : 'book', 'sports', 'games', 'rest'];
+      const cycle: ActivityId[] = ['club', 'games', c.week % 2 ? 'judge' : 'book', 'sports', 'games', 'rest'];
       return first(p, cycle[i % cycle.length], 'games', 'rest');
     },
   },
@@ -89,11 +108,11 @@ const PERSONA_DEFS = {
 };
 
 // Aliases so the CLI and tests can say grades-first.
-const ALIASES = { 'grades-first': 'gradesFirst', grades_first: 'gradesFirst' };
+const ALIASES: Record<string, string> = { 'grades-first': 'gradesFirst', grades_first: 'gradesFirst' };
 
 export const PERSONAS = Object.keys(PERSONA_DEFS);
-export const personaInfo = (id) => PERSONA_DEFS[ALIASES[id] ?? id];
-export const resolvePersona = (id) => {
+export const personaInfo = (id: string) => PERSONA_DEFS[ALIASES[id] ?? id];
+export const resolvePersona = (id: string) => {
   const key = ALIASES[id] ?? id;
   if (!PERSONA_DEFS[key]) throw new Error(`Unknown persona: ${id} (have ${PERSONAS.join(', ')})`);
   return key;
@@ -102,7 +121,7 @@ export const resolvePersona = (id) => {
 // Obligations every persona except the reckless one keeps: the 科學班 專題
 // (the advisor complains after 8 idle school weeks), done about every 6 weeks.
 const PROJECT_EVERY = 6;
-function duty(c, def) {
+function duty(c: SlotCtx, def: Persona): ActivityId | null {
   if (def.skipsDuties || c.i !== 0 || c.vacation || c.energy < 30) return null;
   if (has(c.p, 'project') && (c.p.flags.projectIdle ?? 0) >= PROJECT_EVERY - 1) return 'project';
   return null;
@@ -110,20 +129,21 @@ function duty(c, def) {
 
 export function makeAutoPlanner(persona = 'grinder') {
   const def = PERSONA_DEFS[resolvePersona(persona)];
-  return (state) => {
+  return (state: GameState): WeekPlan => {
     const p = state.player;
     const n = slotsFor(state);
-    const c = {
+    const c: SlotCtx = {
       p,
+      i: 0,
       n,
       week: state.week,
       vacation: weekInfo(state.week).vacation,
       energy: p.energy,
       stress: p.stress,
       grades: p.grades,
-      count: Object.fromEntries(Object.keys(ACTIVITIES).map((id) => [id, 0])),
+      count: Object.fromEntries(Object.keys(ACTIVITIES).map((id) => [id, 0])) as SlotCtx['count'],
     };
-    const plan = [];
+    const plan: ActivityId[] = [];
     for (let i = 0; i < n; i++) {
       c.i = i;
       const id = duty(c, def) ?? def.slot(c);
@@ -139,9 +159,9 @@ export function makeAutoPlanner(persona = 'grinder') {
   };
 }
 
-const planners = {};
+const planners: Record<string, (state: GameState) => WeekPlan> = {};
 /** autoPlan(state) plays as the grinder; autoPlan(state, persona) as any persona. */
-export function autoPlan(state, persona = 'grinder') {
+export function autoPlan(state: GameState, persona = 'grinder') {
   const key = resolvePersona(persona);
   planners[key] ??= makeAutoPlanner(key);
   return planners[key](state);

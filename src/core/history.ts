@@ -14,14 +14,18 @@ import { BACKGROUND_BY_ID } from '../data/backgrounds.ts';
 import { ACTIVITIES } from './activities.ts';
 import { weekInfo } from './calendar.ts';
 import { round1 as r1 } from './util.ts';
+import type {
+  ActivityId, ContestDef, ContestDetail, ContestId, DailyParts, FinalizedResult, GameState, Lang, Localize, LogEntry,
+  Player, ResultEntry, RunEvent, RunEventKind, SelectionSummary, Skills, Stats, Text, Tone, TopicId, TopicWeight, Translate,
+} from './types.ts';
 
 // ---------- recording ----------
 
 /** A compact copy of the stats worth tracking week to week. */
-export function statsSnapshot(p) {
-  const skills = {};
+export function statsSnapshot(p: Player): Stats {
+  const skills = {} as Skills;
   for (const id of TOPIC_IDS) skills[id] = r1(p.skills[id] ?? 0);
-  const s = {
+  const s: Stats = {
     skills,
     speed: r1(p.speed),
     debug: r1(p.debug),
@@ -37,8 +41,8 @@ export function statsSnapshot(p) {
 }
 
 /** One verdict-log line without the bulky fields (formatEvent still reads it). */
-export function compactEvent(e) {
-  const c = { kind: e.kind, t: Math.round(e.t) };
+export function compactEvent(e: RunEvent): RunEvent {
+  const c: RunEvent = { kind: e.kind, t: Math.round(e.t) };
   if (e.problem !== undefined) c.problem = e.problem;
   const set = e.kind === 'ac' && Array.isArray(e.solved) && e.solved.length ? e.solved : e.subtasks;
   if (Array.isArray(set) && set.length) c.subtasks = set.slice();
@@ -47,8 +51,9 @@ export function compactEvent(e) {
   if (e.retry) c.retry = true;
   if (e.mle) c.mle = true;
   if (e.minutes !== undefined) c.minutes = e.minutes;
-  if (e.kind === 'wa' && e.reason) {
-    const k = BUG_REASONS.findIndex((b) => b === e.reason || b.zh === e.reason.zh);
+  const { reason } = e;
+  if (e.kind === 'wa' && typeof reason === 'object') {
+    const k = BUG_REASONS.findIndex((b) => b === reason || b.zh === reason.zh);
     if (k >= 0) c.reason = k;
   }
   if (e.kind === 'event') {
@@ -64,13 +69,17 @@ export function compactEvent(e) {
  * per-problem scores and a compact verdict log; the day event; for a staged
  * contest the week of each round.
  */
-export function contestDetail(r, def, startWeek = null) {
-  const out = {
+export function contestDetail(
+  r: Pick<FinalizedResult, 'days' | 'dayEvent'>,
+  def: Pick<ContestDef, 'days' | 'dayGap'>,
+  startWeek: number | null = null,
+): ContestDetail {
+  const out: ContestDetail = {
     days: (r.days ?? []).map((d) => ({
       problems: d.problems.map((pr) => ({
         label: pr.label,
         name: pr.name,
-        topics: (pr.topics?.length ? pr.topics.map((t) => t.id) : [pr.primary]).filter(Boolean),
+        topics: (pr.topics?.length ? pr.topics.map((t) => t.id) : [pr.primary]).filter((id) => id !== undefined),
         difficulty: Math.round(pr.difficulty),
         subtasks: pr.subtasks.slice(),
       })),
@@ -88,30 +97,31 @@ export function contestDetail(r, def, startWeek = null) {
 }
 
 // ---------- language helpers ----------
-const helpers = (lang) => ({
+/** L and tr for a language. */
+export const localizer = (lang: Lang): { L: Localize; tr: Translate } => ({
   L: (zh, en) => (lang === 'zh' ? zh : en),
   tr: (o) => (o == null ? '' : typeof o === 'string' ? o : (o[lang] ?? o.zh)),
 });
 
 // ---------- verdict log (shared with the contest screen) ----------
 
-export const fmtClock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+export const fmtClock = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 /**
  * Every topic of a problem, highest weight first: 「動態規劃・圖論」 / "DP · Graphs".
  * Works on full, compact and history problems (topics as ids or {id, w}) and
  * old saves that only have `primary`.
  */
-export function topicNames(pr, L, tr) {
+export function topicNames(pr: { topics?: (TopicId | TopicWeight)[]; primary?: TopicId }, L: Localize, tr: Translate) {
   const ids = pr.topics?.length ? pr.topics.map((t) => (typeof t === 'string' ? t : t.id)) : [pr.primary];
-  return ids.map((id) => tr(TOPIC_BY_ID[id] ?? { zh: id, en: id })).join(L('・', ' · '));
+  return ids.map((id) => (id ? tr(TOPIC_BY_ID[id] ?? { zh: id, en: id }) : '')).join(L('・', ' · '));
 }
 
 /**
  * One verdict-log line. problems: the day's problems (full or compact).
- * @returns {{text: string, cls: string}}
+ * cls: the tone to show it in.
  */
-export function formatEvent(e, problems, L, tr) {
+export function formatEvent(e: RunEvent, problems: { label: string }[], L: Localize, tr: Translate): { text: string; cls: Tone } {
   const pr = e.problem !== undefined ? problems[e.problem] : null;
   // An AC lists every subtask it passed (the set and what it covers).
   const set = e.kind === 'ac' && Array.isArray(e.solved) && e.solved.length ? e.solved : e.subtasks;
@@ -121,7 +131,7 @@ export function formatEvent(e, problems, L, tr) {
   const pts = e.points !== undefined ? ` (+${e.points})` : '';
   const again = e.retry ? L('（換個角度）', ' (fresh angle)') : '';
   const reason = typeof e.reason === 'number' ? BUG_REASONS[e.reason] : e.reason;
-  const kinds = {
+  const kinds: Record<RunEventKind, [text: string, cls: Tone]> = {
     ac: [`✅ AC${where}${pts}${again}`, 'good'],
     wa: [`❌ WA${where}${reason ? ` — ${tr(reason)}` : ''}`, 'bad'],
     tle: [`⏱ ${e.mle ? 'MLE' : 'TLE'}${where} — ${L('想法對了，但太慢 / 太肥', 'right idea, too slow / too big')}`, 'bad'],
@@ -141,7 +151,7 @@ export function formatEvent(e, problems, L, tr) {
       : pr ? [`⌛${where} ${L('時間到了，沒寫完', "time's up before you finished")}`, 'bad']
       : [`⌛ ${L('時間到了', "time's up")}`, 'muted'],
     end: [`🏁 ${L('提早結束', 'ended early')}`, 'muted'],
-    event: [`📢 ${tr(e)}`, 'contest'],
+    event: [`📢 ${tr({ zh: e.zh ?? '', en: e.en ?? '' })}`, 'contest'],
   };
   const [text, cls] = kinds[e.kind] ?? [`${e.kind}${where}`, 'muted'];
   return { text: `${fmtClock(e.t)} ${text}`, cls };
@@ -149,7 +159,7 @@ export function formatEvent(e, problems, L, tr) {
 
 // ---------- stats ----------
 
-const STAT_LABELS = {
+const STAT_LABELS: Record<string, Text> = {
   energy: { zh: '體力', en: 'Energy' },
   stress: { zh: '壓力', en: 'Stress' },
   motivation: { zh: '動力', en: 'Motivation' },
@@ -158,7 +168,7 @@ const STAT_LABELS = {
   debug: { zh: '除錯', en: 'Debugging' },
   rating: { zh: 'Rating', en: 'Rating' },
 };
-const SKILL_SHORT = {
+const SKILL_SHORT: Record<string, Text> = {
   impl: { zh: '實作', en: 'Impl' },
   math: { zh: '數學', en: 'Math' },
   greedy: { zh: '貪心', en: 'Greedy' },
@@ -171,28 +181,31 @@ const SKILL_SHORT = {
 };
 
 /** {zh, en} name of a stat key ('stress', 'skills.dp', …). */
-export function statLabel(key) {
+export function statLabel(key: string): Text {
   if (key.startsWith('skills.')) {
     const id = key.slice(7);
-    return SKILL_SHORT[id] ?? TOPIC_BY_ID[id] ?? { zh: id, en: id };
+    return SKILL_SHORT[id] ?? TOPIC_BY_ID[id as TopicId] ?? { zh: id, en: id };
   }
   return STAT_LABELS[key] ?? { zh: key, en: key };
 }
 
 // Smallest change worth listing: skills move in small steps.
 const MIN_CHANGE = 0.5;
-const DELTA_ORDER = ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug', 'rating'];
+const DELTA_ORDER = ['energy', 'stress', 'motivation', 'grades', 'speed', 'debug', 'rating'] as const;
+
+/** A change of one stat; `from: null` when a rating first appears. */
+export type StatChange = { key: string; d: number; from?: undefined } | { key: string; from: null; to: number };
 
 /**
  * Stat changes from snapshot a to snapshot b: [{key, d}] (skills first, by
  * size), plus {key: 'rating', from: null, to} when a rating first appears.
  * Missing snapshots: [].
  */
-export function statDelta(a, b) {
+export function statDelta(a: Stats | null | undefined, b: Stats | null | undefined): StatChange[] {
   if (!a || !b) return [];
-  const out = [];
-  const skills = [];
-  for (const id of Object.keys(b.skills ?? {})) {
+  const out: StatChange[] = [];
+  const skills: { key: string; d: number }[] = [];
+  for (const id of Object.keys(b.skills ?? {}) as TopicId[]) {
     const d = r1((b.skills[id] ?? 0) - (a.skills?.[id] ?? 0));
     if (Math.abs(d) >= MIN_CHANGE) skills.push({ key: `skills.${id}`, d });
   }
@@ -212,26 +225,33 @@ export function statDelta(a, b) {
   return out;
 }
 
-const signed = (d) => {
+const signed = (d: number) => {
   const v = Math.abs(d) >= 10 || Number.isInteger(d) ? Math.round(d) : r1(d);
   return `${d < 0 ? '−' : '+'}${Math.abs(v)}`;
 };
 
 /** 「DP +2 · 壓力 −5」 */
-export function formatDelta(deltas, lang = 'zh') {
-  const { tr } = helpers(lang);
-  return deltas.map((x) => (x.from === null && x.to !== undefined ? `${tr(statLabel(x.key))} ${x.to}` : `${tr(statLabel(x.key))} ${signed(x.d)}`)).join(' · ');
+export function formatDelta(deltas: StatChange[], lang: Lang = 'zh') {
+  const { tr } = localizer(lang);
+  return deltas.map((x) => (x.from === null ? `${tr(statLabel(x.key))} ${x.to}` : `${tr(statLabel(x.key))} ${signed(x.d)}`)).join(' · ');
 }
 
-export const avgSkill = (stats) => {
+export const avgSkill = (stats: Pick<Stats, 'skills'> | null | undefined) => {
   const v = Object.values(stats?.skills ?? {});
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
 
 // ---------- grouping ----------
 
+export interface Term {
+  key: string;
+  year: number;
+  half: number;
+  label: Text;
+}
+
 /** The school term of a week: 上學期 Aug–Jan, 下學期 Feb–Jul (summer included). */
-export function termOf(week) {
+export function termOf(week: number): Term {
   const info = weekInfo(week);
   const half = info.weekOfYear < 26 ? 0 : 1;
   const g = '一二三'[info.grade - 10];
@@ -243,18 +263,29 @@ export function termOf(week) {
   };
 }
 
+export interface HistoryWeek {
+  entry: LogEntry;
+  deltas: StatChange[];
+  contests: ResultEntry[];
+}
+export interface HistoryTerm {
+  term: Term;
+  weeks: HistoryWeek[];
+  /** The stats at the end of the term, if known. */
+  end: Stats | null;
+}
+
 /**
  * The run as terms → weeks. Each week: the log entry, its stat changes vs the
  * week before (or the start), and the contests whose result came that week.
- * @returns [{ term, weeks: [{ entry, deltas, contests }] , end: stats|null }]
  */
-export function historyByTerm(state) {
-  const byWeek = new Map();
+export function historyByTerm(state: GameState): HistoryTerm[] {
+  const byWeek = new Map<number, ResultEntry[]>();
   for (const r of state.results ?? []) {
     if (!byWeek.has(r.week)) byWeek.set(r.week, []);
-    byWeek.get(r.week).push(r);
+    byWeek.get(r.week)!.push(r);
   }
-  const terms = [];
+  const terms: HistoryTerm[] = [];
   let prev = state.startStats ?? null;
   for (const entry of state.log ?? []) {
     const term = termOf(entry.week);
@@ -271,11 +302,11 @@ export function historyByTerm(state) {
 }
 
 /** Weekly series for charts: { weeks, avgSkill, stress, rating } (null where unknown). */
-export function statSeries(state) {
-  const out = { weeks: [], avgSkill: [], stress: [], rating: [] };
+export function statSeries(state: GameState) {
+  const out: { weeks: number[]; avgSkill: (number | null)[]; stress: (number | null)[]; rating: (number | null)[] } = { weeks: [], avgSkill: [], stress: [], rating: [] };
   for (const e of state.log ?? []) {
     out.weeks.push(e.week);
-    out.avgSkill.push(e.stats ? r1(avgSkill(e.stats)) : null);
+    out.avgSkill.push(e.stats ? r1(avgSkill(e.stats) ?? 0) : null);
     out.stress.push(e.stats ? e.stats.stress : null);
     out.rating.push(e.stats?.rating ?? null);
   }
@@ -285,14 +316,14 @@ export function statSeries(state) {
 // ---------- text ----------
 
 /** 「刷題 / 刷題 / 休息」 */
-export function planText(plan, lang = 'zh') {
-  const { tr } = helpers(lang);
+export function planText(plan: ActivityId[] | null | undefined, lang: Lang = 'zh') {
+  const { tr } = localizer(lang);
   return (plan ?? []).map((id) => tr(ACTIVITIES[id] ?? { zh: id, en: id })).join(' / ');
 }
 
 /** 「NHSPC：240 / 500 分 · 第 12 / 80 名 · 🏅 二等獎 · 差 3 分晉級」 */
-export function contestLine(r, lang = 'zh') {
-  const { L, tr } = helpers(lang);
+export function contestLine(r: ResultEntry, lang: Lang = 'zh') {
+  const { L, tr } = localizer(lang);
   const def = contestName(r.contestId);
   const parts = [`${tr(def)}${L('：', ': ')}${r.score} / ${r.maxScore}${L(' 分', '')}`, L(`第 ${r.rank} / ${r.fieldSize} 名`, `rank ${r.rank} / ${r.fieldSize}`)];
   if (r.award) parts.push(`🏅 ${tr(r.award)}`);
@@ -308,8 +339,8 @@ export function contestLine(r, lang = 'zh') {
 
 // ---------- TOI selection (複選 / 第二階段 / 決選) ----------
 
-const f1 = (x) => (typeof x === 'number' ? (Math.round(x * 10) / 10).toFixed(1) : '—');
-const DAILY_PARTS = [
+const f1 = (x: number | null | undefined) => (typeof x === 'number' ? (Math.round(x * 10) / 10).toFixed(1) : '—');
+const DAILY_PARTS: [key: keyof DailyParts, name: Text][] = [
   ['skill', { zh: '實力', en: 'skill' }],
   ['practice', { zh: '營隊練習', en: 'camp practice' }],
   ['motivation', { zh: '動力', en: 'motivation' }],
@@ -318,8 +349,8 @@ const DAILY_PARTS = [
 ];
 
 /** 「平時成績 65.7 = 基本 70 · 實力 −5.2 · 動力 +2.9 · 其他表現 +1.8」 (zero parts left out). */
-export function dailyLine(daily, parts, lang = 'zh') {
-  const { L, tr } = helpers(lang);
+export function dailyLine(daily: number, parts: Partial<DailyParts> | undefined, lang: Lang = 'zh') {
+  const { L, tr } = localizer(lang);
   const bits = [`${L('基本', 'base')} ${parts?.base ?? 70}`];
   for (const [k, name] of DAILY_PARTS) {
     const v = parts?.[k];
@@ -333,10 +364,10 @@ export function dailyLine(daily, parts, lang = 'zh') {
  * 複選 after 一階, the 第二階段 so far after 二階, the 決選 after APIO.
  * Old results without them: [].
  */
-export function selectionLines(sel, lang = 'zh') {
-  const { L } = helpers(lang);
+export function selectionLines(sel: SelectionSummary | null | undefined, lang: Lang = 'zh'): string[] {
+  const { L } = localizer(lang);
   if (!sel) return [];
-  const mocks = (sel.mocks ?? []).join(' + ');
+  const mocks = 'mocks' in sel ? sel.mocks.join(' + ') : '';
   if (sel.stage === 'prelim') {
     return [
       L(
@@ -351,7 +382,7 @@ export function selectionLines(sel, lang = 'zh') {
     ];
   }
   if (sel.stage === 'stage2') {
-    const e = sel.estimate ?? {};
+    const e = sel.estimate;
     return [
       L(
         `第二階段（目前）= 模擬競試 ${f1(sel.mockPct)}（${mocks} / ${sel.mockMax}）× 75% + 平時 ${f1(sel.daily)} × 15% + APIO（待公布）× 10%`,
@@ -365,7 +396,7 @@ export function selectionLines(sel, lang = 'zh') {
     ];
   }
   if (sel.stage === 'final') {
-    const me = (sel.rows ?? []).find((x) => x.you) ?? {};
+    const me = sel.rows.find((x) => x.you)!;
     return [
       L(
         `決選成績 = 複選 ${f1(me.prelim)} × 40% + 第二階段 ${f1(me.stage2)} × 60% = ${f1(sel.score)} 分 · 第 ${sel.rank} / ${sel.size} 名 · 前 ${sel.topK} 名入選國手 · 國手線 ${f1(sel.cutoff)} 分`,
@@ -385,21 +416,22 @@ export function selectionLines(sel, lang = 'zh') {
   return [];
 }
 
-const dayName = (r, k, L) => {
-  const def = CONTESTS[r.contestId] ?? {};
+const dayName = (r: ResultEntry, k: number, L: Localize) => {
+  const def: Partial<ContestDef> = CONTESTS[r.contestId as ContestId] ?? {};
   const gap = (def.days ?? 1) > 1 ? Math.floor(Number(def.dayGap) || 0) : 0;
   return gap > 0 ? L(`第 ${k + 1} 場`, `Round ${k + 1}`) : `Day ${k + 1}`;
 };
 
 /** Contest detail as text lines (problems, scores, verdicts). */
-export function contestTextLines(r, lang = 'zh') {
-  const { L, tr } = helpers(lang);
+export function contestTextLines(r: ResultEntry, lang: Lang = 'zh') {
+  const { L, tr } = localizer(lang);
   const lines = [`${r.contestId === 'toiFinal' ? '📋' : '🏁'} ${contestLine(r, lang)}`];
   for (const x of selectionLines(r.selection, lang)) lines.push(`  ${x}`);
   if (r.dayEvent) lines.push(`  📢 ${tr(r.dayEvent)}`);
   if (r.review) lines.push(`  🔍 ${L('賽後檢討', 'Review')}${L('：', ': ')}${tr(r.review)}`);
-  (r.days ?? []).forEach((d, k) => {
-    if (r.days.length > 1) lines.push(`  ${dayName(r, k, L)}${r.weeks ? ` (${tr(weekInfo(r.weeks[k]).label)})` : ''}${L('：', ': ')}${d.score}`);
+  const days = r.days ?? [];
+  days.forEach((d, k) => {
+    if (days.length > 1) lines.push(`  ${dayName(r, k, L)}${r.weeks ? ` (${tr(weekInfo(r.weeks[k]).label)})` : ''}${L('：', ': ')}${d.score}`);
     d.problems.forEach((pr, i) => {
       lines.push(
         `    ${pr.label}. ${tr(pr.name)} [${topicNames(pr, L, tr)}] ${L('難度', 'difficulty')} ${pr.difficulty} · ${pr.subtasks.join('+')} → ${d.perProblem[i]}`,
@@ -411,9 +443,9 @@ export function contestTextLines(r, lang = 'zh') {
 }
 
 /** The whole run as a plain-text journal in one language. */
-export function exportText(state, lang = 'zh') {
-  const { L, tr } = helpers(lang);
-  const p = state.player ?? {};
+export function exportText(state: GameState, lang: Lang = 'zh') {
+  const { L, tr } = localizer(lang);
+  const p = state.player;
   const bg = BACKGROUND_BY_ID[p.backgroundId];
   const out = [
     `${L('TOI 模擬器 · 紀錄', 'TOI Sim · History')}`,
@@ -445,8 +477,8 @@ export function exportText(state, lang = 'zh') {
 }
 
 /** The recorded history as a JSON string (not the whole save: no rng or live session). */
-export function exportJson(state) {
-  const p = state.player ?? {};
+export function exportJson(state: GameState) {
+  const p = state.player;
   return JSON.stringify(
     {
       game: 'toi-sim',

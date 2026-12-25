@@ -3,15 +3,16 @@
 // schedule shifts every year; see DESIGN.md "Facts to verify".
 
 import { nationalTraining, scienceQualExam } from './customEvents.ts';
+import type { Player, ScheduleEvent } from '../core/types.ts';
 
-// `eligible(player, year)` on custom events says who the event is for. game.js
+// `eligible(player, year)` on custom events says who the event is for. game.ts
 // does not read it yet (run() re-checks), so upcomingEvents still lists them.
-const isScienceClass = (p) => !!p.flags?.scienceClass;
-const madeIoiTeam = (p, year) => p.qualifications.includes(`ioi@${year}`);
+const isScienceClass = (p: Player) => !!p.flags?.scienceClass;
+const madeIoiTeam = (p: Player, year: number) => p.qualifications.includes(`ioi@${year}`);
 
 export const VACATION_WEEKS = new Set([0, 1, 2, 3, 24, 25, 26, 27, 47, 48, 49, 50, 51]);
 
-export const SCHEDULE = [
+export const SCHEDULE: ScheduleEvent[] = [
   { week: 9, type: 'apcs', zh: 'APCS 檢測（10月）', en: 'APCS exam (Oct)' },
   { week: 10, type: 'exam', zh: '第一次段考', en: '1st midterm' },
   { week: 12, type: 'contest', id: 'regional' },
@@ -24,9 +25,9 @@ export const SCHEDULE = [
   { week: 26, type: 'contest', id: 'ioicamp' },
   { week: 27, type: 'flavor', id: 'lunar_new_year', zh: '過年', en: 'Lunar New Year' },
   { week: 31, type: 'contest', id: 'toiPrelim' }, // early March
-  // TOI camps: two mock exams a week apart (dayGap 1 in contests.js), so 一模
+  // TOI camps: two mock exams a week apart (dayGap 1 in contests.ts), so 一模
   // is in the scheduled week and 二模 in the next. Month weeks follow
-  // calendar.js: March = weeks 31–34, April = weeks 35–38.
+  // calendar.ts: March = weeks 31–34, April = weeks 35–38.
   // 一階: week 33–34 = 3rd–4th week of March (2026 camp ≈ 3/16–3/28).
   // 二模 shares week 34 with 第一次段考 on purpose: camp vs 段考 is real.
   { week: 33, type: 'contest', id: 'toi1' },
@@ -37,7 +38,7 @@ export const SCHEDULE = [
   { week: 40, type: 'exam', zh: '第二次段考', en: '2nd midterm' },
   { week: 41, type: 'contest', id: 'apio' },
   // 決選 (國手 = top 4 of 複選 40% + 第二階段 60%) is decided right after
-  // APIO's result, listed after it so APIO goes first. type 'selection': game.js
+  // APIO's result, listed after it so APIO goes first. type 'selection': game.ts
   // decides it here only if it is still pending (a 二階 member with no APIO
   // result), and lists it in the calendar only while it is pending.
   { week: 41, type: 'selection', id: 'toi_final', zh: 'TOI 決選結果公布', en: 'TOI final selection results' },

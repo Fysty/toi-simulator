@@ -31,15 +31,15 @@
 // all randomness goes through the caller's seeded rng (state.rng in a game).
 //
 // The contest engine's public entry point. The code lives in src/core/contest/:
-//   rules.js     tuning constants and per-problem progress helpers
-//   run.js       one contest day: clock, submissions, actions, judging
-//   sets.js      subtask sets and coverage: chance, minutes, gain
-//   beliefs.js   the player's guess at a problem's hidden topics
-//   policy.js    the greedy AI (NPCs, auto-play, headless)
-//   session.js   whole contests: days, staged rounds, day breaks, finalizing
-//   view.js      what the player may see (never true values for unread problems)
-//   review.js    賽後檢討
-//   migrate.js   old contest shapes → current (used once on load by ../save.js)
+//   rules.ts     tuning constants and per-problem progress helpers
+//   run.ts       one contest day: clock, submissions, actions, judging
+//   sets.ts      subtask sets and coverage: chance, minutes, gain
+//   beliefs.ts   the player's guess at a problem's hidden topics
+//   policy.ts    the greedy AI (NPCs, auto-play, headless)
+//   session.ts   whole contests: days, staged rounds, day breaks, finalizing
+//   view.ts      what the player may see (never true values for unread problems)
+//   review.ts    賽後檢討
+//   migrate.ts   old contest shapes → current (used once on load by ../save.ts)
 // This file re-exports the same names it always had, so importers don't change.
 export {
   SUBMIT_GAP,

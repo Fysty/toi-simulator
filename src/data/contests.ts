@@ -28,11 +28,12 @@
 // summarized by contestant write-ups and guides).
 // Field means are tuned with `npm run simulate` to the DESIGN.md §3.3 targets.
 // They are strengths on the game's scoring curve (subtask time scales with
-// point share, see pointsFactor in core/contest/model.js), not literal skill levels.
+// point share, see pointsFactor in core/contest/model.ts), not literal skill levels.
 
 import { hasQual } from '../core/player.ts';
+import type { ContestDef, ContestId, Text } from '../core/types.ts';
 
-const defs = {
+const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
   regional: {
     zh: '區域資訊學科能力競賽（區賽）',
     en: 'Regional Qualifier',
@@ -122,7 +123,7 @@ const defs = {
     difficulty: [40, 90],
     subtasks: [4, 7],
     // ~30 campers incl. the player (要點 五(1): 28–30). These NPCs are the
-    // year's selection cohort (see core/selection.js): ranked on the 複選
+    // year's selection cohort (see core/selection.ts): ranked on the 複選
     // (mocks 80% + 平時 20%), the top 12 go on to 二階.
     field: { size: 29, mean: 62, sd: 8 },
     awards: [],
@@ -186,13 +187,13 @@ const defs = {
 };
 
 // Results that are not contests of their own (state.results entries).
-export const RESULT_NAMES = {
+export const RESULT_NAMES: Record<string, Text & { id: string }> = {
   toiFinal: { id: 'toiFinal', zh: 'TOI 決選', en: 'TOI Final Selection' },
 };
 
 /** {zh, en} name of a contest or result id (unknown ids: the id itself). */
-export const contestName = (id) => CONTESTS[id] ?? RESULT_NAMES[id] ?? { id, zh: id, en: id };
+export const contestName = (id: string): Text & { id: string } => CONTESTS[id as ContestId] ?? RESULT_NAMES[id] ?? { id, zh: id, en: id };
 
 export const CONTESTS = Object.fromEntries(
   Object.entries(defs).map(([id, d]) => [id, { id, ...d }]),
-);
+) as Record<ContestId, ContestDef>;

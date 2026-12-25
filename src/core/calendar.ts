@@ -1,13 +1,14 @@
 import { VACATION_WEEKS } from '../data/schedule.ts';
+import type { WeekInfo } from './types.ts';
 
 export const WEEKS_PER_YEAR = 52;
 export const YEARS = 3; // 高一 → 高三
 export const TOTAL_WEEKS = WEEKS_PER_YEAR * YEARS;
 export const START_YEAR = 2026; // August of 高一
 
-const GRADE_NAMES = { 10: ['高一', 'Grade 10'], 11: ['高二', 'Grade 11'], 12: ['高三', 'Grade 12'] };
+const GRADE_NAMES: Record<number, [zh: string, en: string]> = { 10: ['高一', 'Grade 10'], 11: ['高二', 'Grade 11'], 12: ['高三', 'Grade 12'] };
 
-export function weekInfo(week) {
+export function weekInfo(week: number): WeekInfo {
   const year = Math.floor(week / WEEKS_PER_YEAR);
   const weekOfYear = week % WEEKS_PER_YEAR;
   const monthIdx = Math.floor((weekOfYear * 12) / WEEKS_PER_YEAR); // 0 = Aug

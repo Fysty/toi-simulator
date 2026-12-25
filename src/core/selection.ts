@@ -23,6 +23,7 @@ import { clamp } from './player.ts';
 import { makeNpc } from './contest.ts';
 import { simulateRun } from './contestSession.ts';
 import { round1 as r1, round2 as r2, sum } from './util.ts';
+import type { CamperId, CamperRecord, Cohort, ContestDef, DailyParts, Entity, FinalSummary, GameState, Player, PrelimSummary, Rng, Session, SessionCohort, Skills, Stage2Summary } from './types.ts';
 
 export const WEIGHTS = {
   prelim: { mocks: 0.8, daily: 0.2 }, // 複選
@@ -49,20 +50,20 @@ export const DAILY = {
   npcLuck: 8, // sd, NPCs
 };
 // Activities that count as camp homework / practice.
-export const PRACTICE = new Set(['judge', 'book', 'virtual', 'upsolve', 'stresstest', 'training', 'club']);
+export const PRACTICE = new Set<string>(['judge', 'book', 'virtual', 'upsolve', 'stresstest', 'training', 'club']);
 
-export const toPct = (pts, max) => (max > 0 ? (100 * pts) / max : 0);
+export const toPct = (pts: number, max: number) => (max > 0 ? (100 * pts) / max : 0);
 
-export function variance(xs) {
+export function variance(xs: number[]) {
   if (!xs.length) return 0;
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
   return xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length;
 }
 
-export const prelimScore = (mockPct, daily) => r2(WEIGHTS.prelim.mocks * mockPct + WEIGHTS.prelim.daily * daily);
+export const prelimScore = (mockPct: number, daily: number) => r2(WEIGHTS.prelim.mocks * mockPct + WEIGHTS.prelim.daily * daily);
 
 /** 第二階段; apioPct null = no APIO result (80 / 20). */
-export function stage2Score(mockPct, daily, apioPct = null) {
+export function stage2Score(mockPct: number, daily: number, apioPct: number | null = null) {
   if (apioPct === null || apioPct === undefined) {
     return r2(WEIGHTS.stage2NoApio.mocks * mockPct + WEIGHTS.stage2NoApio.daily * daily);
   }
@@ -70,7 +71,16 @@ export function stage2Score(mockPct, daily, apioPct = null) {
   return r2(w.mocks * mockPct + w.daily * daily + w.apio * apioPct);
 }
 
-export const finalScore = (prelim, stage2) => r2(WEIGHTS.final.prelim * prelim + WEIGHTS.final.stage2 * stage2);
+export const finalScore = (prelim: number, stage2: number) => r2(WEIGHTS.final.prelim * prelim + WEIGHTS.final.stage2 * stage2);
+
+/** A camper to rank, or ranked. */
+interface Scored {
+  id: CamperId;
+  score: number;
+  perfect?: number;
+  mocks?: number[];
+}
+type Ranked<T> = T & { rank: number };
 
 /**
  * Rank rows { id, score, perfect, mocks: [points…] } best first: score, then
@@ -78,22 +88,22 @@ export const finalScore = (prelim, stage2) => r2(WEIGHTS.final.prelim * prelim +
  * left after that keep NPCs ahead of the player, then go by id.
  * @returns new array of the rows, each with `rank` (1-based, no shared ranks)
  */
-export function rankSelection(rows) {
+export function rankSelection<T extends Scored>(rows: T[]): Ranked<T>[] {
   const v = new Map(rows.map((r) => [r, variance(r.mocks ?? [])]));
   return rows
     .slice()
     .sort((a, b) =>
       b.score - a.score ||
       (b.perfect ?? 0) - (a.perfect ?? 0) ||
-      v.get(a) - v.get(b) ||
-      (a.id === 'you') - (b.id === 'you') ||
+      v.get(a)! - v.get(b)! ||
+      Number(a.id === 'you') - Number(b.id === 'you') ||
       String(a.id).localeCompare(String(b.id), 'en', { numeric: true }),
     )
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
 /** Weighted points short of the cutoff (0.1 steps, at least 0.1), 0 if in, null without a cutoff. */
-export function weightedGap(score, cutoff, inside) {
+export function weightedGap(score: number, cutoff: number | null | undefined, inside: boolean) {
   if (cutoff === null || cutoff === undefined) return null;
   if (inside) return 0;
   return Math.max(0.1, r1(cutoff - score));
@@ -102,14 +112,14 @@ export function weightedGap(score, cutoff, inside) {
 // ---------- 平時成績 ----------
 
 /** Share of practice slots in the recorded camp weeks (0.5 when none were recorded). */
-export function practiceShare(weeks) {
+export function practiceShare(weeks: (number | null | undefined)[] | undefined) {
   const xs = (weeks ?? []).filter((x) => typeof x === 'number');
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0.5;
 }
 
-export const planPractice = (plan) => (plan?.length ? plan.filter((id) => PRACTICE.has(id)).length / plan.length : 0);
+export const planPractice = (plan: string[] | undefined) => (plan?.length ? plan.filter((id) => PRACTICE.has(id)).length / plan.length : 0);
 
-const skillPart = (mockPct, campPct) => clamp(DAILY.skill * (mockPct - campPct), -DAILY.skillCap, DAILY.skillCap);
+const skillPart = (mockPct: number, campPct: number) => clamp(DAILY.skill * (mockPct - campPct), -DAILY.skillCap, DAILY.skillCap);
 
 /**
  * The player's 平時成績 and its parts (each rounded to 0.1; they sum to the
@@ -117,8 +127,14 @@ const skillPart = (mockPct, campPct) => clamp(DAILY.skill * (mockPct - campPct),
  * camp's average mock percentage this stage; share: practice share of the
  * camp weeks' plans; luck: a standard normal drawn with the cohort.
  */
-export function playerDaily(p, mockPct, campPct, share, luck = 0) {
-  const parts = {
+export function playerDaily(
+  p: Partial<Pick<Player, 'motivation' | 'stress' | 'energy'>>,
+  mockPct: number,
+  campPct: number,
+  share: number,
+  luck = 0,
+) {
+  const parts: DailyParts = {
     base: DAILY.base,
     skill: r1(skillPart(mockPct, campPct)),
     practice: r1(DAILY.practice * (share - 0.5)),
@@ -126,30 +142,29 @@ export function playerDaily(p, mockPct, campPct, share, luck = 0) {
     condition: r1(-DAILY.stress * Math.max(0, (p.stress ?? 0) - 60) - DAILY.energy * Math.max(0, 30 - (p.energy ?? 100))),
     luck: r1(DAILY.luck * luck),
   };
-  const score = r1(clamp(Object.values(parts).reduce((a, b) => a + b, 0), 0, 100));
+  const score = r1(clamp((Object.values(parts) as number[]).reduce((a, b) => a + b, 0), 0, 100));
   return { score, parts };
 }
 
-export const npcDaily = (mockPct, campPct, luck = 0) => r1(clamp(DAILY.base + skillPart(mockPct, campPct) + DAILY.npcLuck * luck, 0, 100));
+export const npcDaily = (mockPct: number, campPct: number, luck = 0) => r1(clamp(DAILY.base + skillPart(mockPct, campPct) + DAILY.npcLuck * luck, 0, 100));
 
 // Fill in mockPct and 平時 of every row (stage 0 = 一階, 1 = 二階).
-function withDaily(sel, rows, max, p, share, stage) {
-  const out = rows.map((r) => ({ ...r, mockPct: r2(toPct(sum(r.mocks), max)) }));
+function withDaily(sel: Cohort, rows: MockRow[], max: number, p: Player, share: number, stage: 0 | 1) {
+  const out = rows.map((r) => ({ ...r, mockPct: r2(toPct(sum(r.mocks), max)), daily: 0 }));
   const campPct = out.reduce((a, r) => a + r.mockPct, 0) / out.length;
-  let mine = null;
+  // The player's row always comes first (sessionRows).
+  const mine = playerDaily(p, out[0].mockPct, campPct, share, sel.player.luck?.[stage] ?? 0);
   for (const r of out) {
-    if (r.id === 'you') {
-      mine = playerDaily(p, r.mockPct, campPct, share, sel.player.luck?.[stage] ?? 0);
-      r.daily = mine.score;
-    } else r.daily = npcDaily(r.mockPct, campPct, sel.npcs[r.id].luck?.[stage] ?? 0);
+    if (r.id === 'you') r.daily = mine.score;
+    else r.daily = npcDaily(r.mockPct, campPct, sel.npcs[r.id].luck?.[stage] ?? 0);
   }
   return { rows: out, mine };
 }
 
 // ---------- the cohort ----------
 
-const compactEntity = (e) => ({
-  skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, r2(v)])),
+const compactEntity = (e: Entity): Entity => ({
+  skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, r2(v)])) as Skills,
   speed: r2(e.speed),
   debug: r2(e.debug),
   stress: r2(e.stress),
@@ -157,11 +172,11 @@ const compactEntity = (e) => ({
 });
 
 /** An NPC entity after `growth` points of training (all skills, speed, debug). */
-export function grown(e, growth = 0) {
+export function grown(e: Entity, growth = 0): Entity {
   const g = Number(growth) || 0;
   return {
     ...e,
-    skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, v + g])),
+    skills: Object.fromEntries(Object.entries(e.skills).map(([k, v]) => [k, v + g])) as Skills,
     speed: clamp(e.speed + g * 0.5, 0, 100),
     debug: clamp(e.debug + g * 0.5, 0, 100),
     form: 0,
@@ -172,7 +187,7 @@ export function grown(e, growth = 0) {
  * The 一階 camp of `year`: def.field.size NPCs, plus the 平時 luck of every
  * camper for both stages. Replaces any older cohort. Uses rng.
  */
-export function createCohort(state, def, year) {
+export function createCohort(state: GameState, def: ContestDef, year: number) {
   const rng = state.rng;
   const npcs = Array.from({ length: def.field.size }, (_, id) => ({
     id,
@@ -191,38 +206,43 @@ export function createCohort(state, def, year) {
 }
 
 /** The selection record of `year`, if any (old saves: none). */
-export const cohortOf = (state, year) => (state.selection?.year === year ? state.selection : null);
+export const cohortOf = (state: GameState, year: number | undefined) => (state.selection?.year === year ? state.selection : null);
 
 /** Remember how much of a camp week's plan was practice (round k of stage defId). */
-export function recordPractice(state, defId, k, plan, year) {
-  const sel = cohortOf(state, year);
-  if (!sel || !sel.player.practice?.[defId]) return;
-  sel.player.practice[defId][k] = r2(planPractice(plan));
+export function recordPractice(state: GameState, defId: string, k: number, plan: string[], year: number) {
+  const weeks = cohortOf(state, year)?.player.practice?.[defId as 'toi1' | 'toi2'];
+  if (weeks) weeks[k] = r2(planPractice(plan));
 }
 
 /** NPC entities and session meta for a camp stage, or null to use an independent field. */
-export function cohortField(state, def, year) {
+export function cohortField(state: GameState, def: ContestDef, year: number): { npcs: Entity[]; cohort: SessionCohort } | null {
   const sel = cohortOf(state, year);
   if (!sel) return null;
   if (def.id === 'toi1' && sel.phase === 'toi1') {
     return { npcs: sel.npcs.map((n) => n.e), cohort: { year, stage: 'toi1', ids: sel.npcs.map((n) => n.id) } };
   }
   if (def.id === 'toi2' && sel.phase === 'toi2' && sel.advanced?.includes('you')) {
-    const ids = sel.advanced.filter((id) => id !== 'you');
+    const ids = sel.advanced.filter((id): id is number => id !== 'you');
     const g = def.cohortGrowth ?? 0;
     return { npcs: ids.map((id) => grown(sel.npcs[id].e, g)), cohort: { year, stage: 'toi2', ids, growth: g } };
   }
   return null;
 }
 
+interface MockRow {
+  id: CamperId;
+  mocks: number[];
+  perfect: number;
+}
+
 // Per-round scores and 100-point counts of the player and the session's NPCs.
-function sessionRows(s) {
-  const you = {
+function sessionRows(s: Session): MockRow[] {
+  const you: MockRow = {
     id: 'you',
     mocks: s.days.map((d) => d.run.score),
     perfect: s.days.reduce((a, d) => a + d.run.perProblem.filter((x) => x >= 100).length, 0),
   };
-  const npcs = s.cohort.ids.map((id, k) => ({
+  const npcs = (s.cohort?.ids ?? []).map((id, k) => ({
     id,
     mocks: (s.npcByDay ?? []).map((day) => day[k]),
     perfect: (s.npcPerfect ?? []).reduce((a, day) => a + (day[k] ?? 0), 0),
@@ -234,19 +254,18 @@ function sessionRows(s) {
  * The 複選 after 一階 (pure). s: the finished toi1 session. p: the player now.
  * @returns { rows (ranked), me, summary } or null when s is not a cohort session
  */
-export function computePrelim(state, s, p, def) {
+export function computePrelim(state: GameState, s: Session, p: Player, def: ContestDef) {
   const sel = cohortOf(state, s.cohort?.year);
   if (!sel || s.cohort?.stage !== 'toi1' || !s.finished) return null;
   const max = s.maxScore;
   const share = practiceShare(sel.player.practice?.toi1);
   const { rows, mine } = withDaily(sel, sessionRows(s), max, p, share, 0);
-  for (const r of rows) r.score = prelimScore(r.mockPct, r.daily);
-  const ranked = rankSelection(rows);
-  const me = ranked.find((r) => r.id === 'you');
+  const ranked = rankSelection(rows.map((r) => ({ ...r, score: prelimScore(r.mockPct, r.daily) })));
+  const me = ranked.find((r) => r.id === 'you')!;
   const topK = Math.min(def.qualifies?.topK ?? 12, ranked.length);
   const cutoff = ranked[topK - 1].score;
   const inside = me.rank <= topK && sum(me.mocks) > 0;
-  const summary = {
+  const summary: PrelimSummary = {
     stage: 'prelim',
     mocks: me.mocks,
     mockMax: max,
@@ -265,12 +284,14 @@ export function computePrelim(state, s, p, def) {
   return { rows: ranked, me, inside, summary };
 }
 
+export type PrelimResult = NonNullable<ReturnType<typeof computePrelim>>;
+
 /** Store the 複選 in the cohort (after the toi1 result is applied). */
-export function commitPrelim(state, res) {
+export function commitPrelim(state: GameState, res: PrelimResult) {
   const sel = cohortOf(state, state.selection?.year);
   if (!sel) return;
   for (const r of res.rows) {
-    const rec = r.id === 'you' ? sel.player : sel.npcs[r.id];
+    const rec: CamperRecord = r.id === 'you' ? sel.player : sel.npcs[r.id];
     Object.assign(rec, { s1: r.mocks, p1: r.perfect, mock1: r.mockPct, daily1: r.daily, prelim: r.score, rank1: r.rank });
   }
   sel.player.dailyParts1 = res.summary.dailyParts;
@@ -281,27 +302,29 @@ export function commitPrelim(state, res) {
 }
 
 // One 二階 member's numbers (player or NPC) from the cohort record.
-function stage2Row(sel, id, apioOn) {
-  const rec = id === 'you' ? sel.player : sel.npcs[id];
-  const apioPct = apioOn && typeof rec.apio === 'number' ? r2(toPct(rec.apio, sel.apioMax)) : null;
-  const stage2 = stage2Score(rec.mock2, rec.daily2, apioOn ? apioPct ?? 0 : null);
+function stage2Row(sel: Cohort, id: CamperId, apioOn: boolean) {
+  const rec: CamperRecord = id === 'you' ? sel.player : sel.npcs[id];
+  const apioPct = apioOn && typeof rec.apio === 'number' ? r2(toPct(rec.apio, sel.apioMax ?? 0)) : null;
+  // Both camps are over by now, so these are always filled in.
+  const { prelim = 0, mock2 = 0, daily2 = 0 } = rec;
+  const stage2 = stage2Score(mock2, daily2, apioOn ? apioPct ?? 0 : null);
   return {
     id,
-    prelim: rec.prelim,
+    prelim,
     mocks: [...(rec.s1 ?? []), ...(rec.s2 ?? [])],
     perfect: (rec.p1 ?? 0) + (rec.p2 ?? 0),
-    mockPct: rec.mock2,
-    daily: rec.daily2,
+    mockPct: mock2,
+    daily: daily2,
     apioPct,
     stage2,
-    score: finalScore(rec.prelim, stage2),
+    score: finalScore(prelim, stage2),
   };
 }
 
-function finalTable(sel, apioOn) {
-  const ids = ['you', ...sel.advanced.filter((id) => id !== 'you')];
+function finalTable(sel: Cohort, apioOn: boolean) {
+  const ids: CamperId[] = ['you', ...(sel.advanced ?? []).filter((id) => id !== 'you')];
   const ranked = rankSelection(ids.map((id) => stage2Row(sel, id, apioOn)));
-  const me = ranked.find((r) => r.id === 'you');
+  const me = ranked.find((r) => r.id === 'you')!;
   const topK = Math.min(TEAM_SIZE, ranked.length);
   const cutoff = ranked[topK - 1].score;
   const inside = me.rank <= topK;
@@ -312,21 +335,21 @@ function finalTable(sel, apioOn) {
  * 二階 just ended (pure): the 第二階段 parts so far and an estimated 決選
  * standing without APIO. s: the finished toi2 session.
  */
-export function computeStage2(state, s, p) {
+export function computeStage2(state: GameState, s: Session, p: Player) {
   const sel = cohortOf(state, s.cohort?.year);
   if (!sel || s.cohort?.stage !== 'toi2' || !s.finished) return null;
   const max = s.maxScore;
   const share = practiceShare(sel.player.practice?.toi2);
   const { rows, mine } = withDaily(sel, sessionRows(s), max, p, share, 1);
   // Estimate on a copy of the cohort with these numbers.
-  const copy = JSON.parse(JSON.stringify(sel));
+  const copy = JSON.parse(JSON.stringify(sel)) as Cohort;
   for (const r of rows) {
     const rec = r.id === 'you' ? copy.player : copy.npcs[r.id];
     Object.assign(rec, { s2: r.mocks, p2: r.perfect, mock2: r.mockPct, daily2: r.daily });
   }
   const est = finalTable(copy, false);
-  const me = rows.find((r) => r.id === 'you');
-  const summary = {
+  const me = rows.find((r) => r.id === 'you')!;
+  const summary: Stage2Summary = {
     stage: 'stage2',
     pending: true,
     mocks: me.mocks,
@@ -348,10 +371,13 @@ export function computeStage2(state, s, p) {
   return { rows, summary };
 }
 
-export function commitStage2(state, res) {
+export type Stage2Result = NonNullable<ReturnType<typeof computeStage2>>;
+
+export function commitStage2(state: GameState, res: Stage2Result) {
   const sel = state.selection;
+  if (!sel) return;
   for (const r of res.rows) {
-    const rec = r.id === 'you' ? sel.player : sel.npcs[r.id];
+    const rec: CamperRecord = r.id === 'you' ? sel.player : sel.npcs[r.id];
     Object.assign(rec, { s2: r.mocks, p2: r.perfect, mock2: r.mockPct, daily2: r.daily });
   }
   sel.player.dailyParts2 = res.summary.dailyParts;
@@ -360,18 +386,19 @@ export function commitStage2(state, res) {
 }
 
 /** Whether the 決選 of `year` is still to be decided. */
-export const finalPending = (state, year) => cohortOf(state, year)?.phase === 'final';
+export const finalPending = (state: GameState, year: number | undefined) => cohortOf(state, year)?.phase === 'final';
 
 /**
  * The 二階 cohort sits APIO too: simulate each NPC on the APIO problems (uses
  * rng) and store everyone's APIO score. s: the finished APIO session, score:
  * the player's APIO score.
  */
-export function cohortApio(state, s, score, rng, growth = 0) {
+export function cohortApio(state: GameState, s: Session, score: number, rng: Rng, growth = 0) {
   const sel = state.selection;
+  if (!sel) return;
   const problems = s.problemsByDay[0];
-  const duration = s.durations?.[0] ?? s.run?.duration;
-  for (const id of sel.advanced) {
+  const duration = s.durations?.[0] ?? s.run!.duration;
+  for (const id of sel.advanced ?? []) {
     if (id === 'you') continue;
     const e = grown(sel.npcs[id].e, growth);
     e.form = normal(rng, 0, 4);
@@ -382,15 +409,15 @@ export function cohortApio(state, s, score, rng, growth = 0) {
 }
 
 /** Decide the 決選 (pure apart from storing it in the cohort). */
-export function decideFinal(state) {
-  const sel = state.selection;
+export function decideFinal(state: GameState): FinalSummary {
+  const sel = state.selection!;
   const apioOn = typeof sel.player.apio === 'number';
   const t = finalTable(sel, apioOn);
   sel.phase = 'done';
   sel.team = t.ranked.slice(0, t.topK).map((r) => r.id);
   const rows = t.ranked.map((r) => ({
     rank: r.rank,
-    ...(r.id === 'you' ? { you: true } : {}),
+    ...(r.id === 'you' ? { you: true as const } : {}),
     prelim: r1(r.prelim),
     mockPct: r1(r.mockPct),
     daily: r.daily,

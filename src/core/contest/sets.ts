@@ -12,10 +12,11 @@ import {
   isOpen,
   retryBonus,
 } from './rules.ts';
+import type { AttemptInfo, PerceivedProblem, Problem, Progress, Run, SubtaskCost } from '../types.ts';
 
 /** S ∪ everything the subtasks in S cover, as a sorted index array (full or view subtasks). */
-export function coverClosure(problem, subtasks) {
-  const out = new Set();
+export function coverClosure(problem: { subtasks: { covers?: number[] }[] | null } | null | undefined, subtasks: number[] | null | undefined) {
+  const out = new Set<number>();
   for (const j of subtasks ?? []) {
     const sub = problem?.subtasks?.[j];
     if (!sub) continue;
@@ -26,24 +27,24 @@ export function coverClosure(problem, subtasks) {
 }
 
 // A valid set: non-empty, every index an unsolved subtask (failed ones are a retry).
-export function validSet(pr, st, subtasks) {
+export function validSet(pr: Problem, st: Progress, subtasks: number[] | null | undefined) {
   if (!Array.isArray(subtasks) || !subtasks.length) return null;
   const S = [...new Set(subtasks.map(Number))].sort((a, b) => a - b);
   if (!S.every((j) => Number.isInteger(j) && j >= 0 && j < pr.subtasks.length && !st.solved[j])) return null;
   return S;
 }
 
-export const isRetry = (st, S) => (S ?? []).some((j) => st.failed[j]);
+export const isRetry = (st: Progress, S: number[] | null | undefined) => (S ?? []).some((j) => st.failed[j]);
 
-export const hardestOf = (pr, S) =>
+export const hardestOf = (pr: Problem, S: number[]) =>
   S.reduce((h, j) => (pr.subtasks[j].req > pr.subtasks[h].req || (pr.subtasks[j].req === pr.subtasks[h].req && j > h) ? j : h), S[0]);
 
 // The true problem as a "view" (what the engine judges with).
-export const trueView = (pr) => ({ topics: problemTopics(pr), shift: 0 });
+export const trueView = (pr: Problem): PerceivedProblem => ({ topics: problemTopics(pr), shift: 0 });
 
 // Chance and time of writing subtask j alone, under a view (true or perceived).
 // Insight and fresh eyes from earlier failed tries add to effective skill.
-export function subCost(run, pr, st, view, j) {
+export function subCost(run: Run, pr: Problem, st: Progress, view: PerceivedProblem, j: number): SubtaskCost {
   const sub = pr.subtasks[j];
   // Apply only the strongest prior solution. Unlike retry insight this is
   // a reduction in difficulty, also reflected in the estimated writing time.
@@ -60,10 +61,10 @@ export function subCost(run, pr, st, view, j) {
 // Writing one solution for set S: chance from the hardest subtask (small
 // penalty for each extra subtask it doesn't cover), time = the slowest
 // unsolved subtask in closure(S) plus a discounted share of the rest.
-export function setInfo(run, i, S, view, costs = []) {
+export function setInfo(run: Run, i: number, S: number[], view: PerceivedProblem, costs: SubtaskCost[] = []) {
   const pr = run.problems[i];
   const st = run.progress[i];
-  const cost = (j) => (costs[j] ??= subCost(run, pr, st, view, j));
+  const cost = (j: number) => (costs[j] ??= subCost(run, pr, st, view, j));
   const closure = coverClosure(pr, S).filter((j) => !st.solved[j]);
   const gain = closure.reduce((a, j) => a + pr.subtasks[j].points, 0);
   const h = hardestOf(pr, S);
@@ -72,16 +73,16 @@ export function setInfo(run, i, S, view, costs = []) {
   for (const j of S) if (j !== h && !hc.has(j)) p *= (1 - EXTRA_IDEA) * (0.7 + 0.3 * cost(j).p);
   const ms = closure.map((j) => cost(j).minutes).sort((a, b) => b - a);
   const minutes = ms[0] + SET_DISCOUNT * ms.slice(1).reduce((a, b) => a + b, 0);
-  return { kind: 'attempt', minutes, p, gain, hardest: h, set: S, closure, costs, retry: isRetry(st, S), bonus: cost(h).bonus };
+  return { kind: 'attempt', minutes, p, gain, hardest: h, set: S, closure, costs, retry: isRetry(st, S), bonus: cost(h).bonus } satisfies AttemptInfo;
 }
 
 // The cheapest single open subtask (by minutes, under a view); when every
 // unsolved subtask has failed, the cheapest one to retry.
-export function defaultSet(run, i, view) {
+export function defaultSet(run: Run, i: number, view: PerceivedProblem) {
   const pr = run.problems[i];
   const st = run.progress[i];
   const anyOpen = st.solved.some((x, j) => isOpen(st, j));
-  let best = null;
+  let best: { j: number; m: number } | null = null;
   for (let j = 0; j < pr.subtasks.length; j++) {
     if (st.solved[j] || (anyOpen && !isOpen(st, j))) continue;
     const m = setInfo(run, i, [j], view).minutes;
@@ -90,10 +91,10 @@ export function defaultSet(run, i, view) {
   return best ? [best.j] : null;
 }
 
-export const pendingGain = (pr, st, P) => coverClosure(pr, P).filter((j) => !st.solved[j]).reduce((a, j) => a + pr.subtasks[j].points, 0);
+export const pendingGain = (pr: Problem, st: Progress, P: number[]) => coverClosure(pr, P).filter((j) => !st.solved[j]).reduce((a, j) => a + pr.subtasks[j].points, 0);
 
 // What attempting (or fixing) on problem i means right now, under a view.
-export function actionInfo(run, i, subtasks, view) {
+export function actionInfo(run: Run, i: number, subtasks: number[] | null | undefined, view: PerceivedProblem): AttemptInfo | null {
   const pr = run.problems[i];
   const st = run.progress[i];
   if (!pr || !st || !st.read || isDone(st)) return null;
@@ -109,4 +110,4 @@ export function actionInfo(run, i, subtasks, view) {
 }
 
 /** Attempt info for set S on problem i with the TRUE values (the engine; NPC policy). */
-export const attemptInfo = (run, i, subtasks) => actionInfo(run, i, subtasks, trueView(run.problems[i]));
+export const attemptInfo = (run: Run, i: number, subtasks?: number[] | null) => actionInfo(run, i, subtasks, trueView(run.problems[i]));

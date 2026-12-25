@@ -12,7 +12,8 @@
 //   minute, and its minutesLost / stress / extraMinutes apply only then; if the
 //   player ends the day before it, nothing happens. NPCs always get the
 //   extraMinutes in their simulated day.
-export const CONTEST_DAY_EVENTS = [
+import type { DayEventDef } from '../core/types.ts';
+export const CONTEST_DAY_EVENTS: DayEventDef[] = [
   { id: 'late_start', weight: 2, zh: '工作人員遲遲沒來帶隊，比賽晚了 15 分鐘開始。', en: 'Staff never came to lead the group; the contest starts 15 minutes late.', stress: 4 },
   { id: 'cms_hang', weight: 2, zh: '一次開 9 個題目分頁，比賽系統卡了兩分鐘。', en: 'Opening nine problem tabs at once froze the contest system for two minutes.', minutesLost: 2, at: [2, 8] },
   { id: 'alarm', weight: 1, zh: '鬧鐘只設了平日，差點睡過頭。', en: 'Your alarm only rings on weekdays; you nearly overslept.', stress: 8 },

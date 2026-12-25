@@ -1,11 +1,12 @@
 import { TOPIC_IDS } from '../data/topics.ts';
 import { learn, grow, weakestTopic, averageSkill } from './learning.ts';
 import { normal, pick } from './rng.ts';
+import type { Activity, ActivityId, Ctx, Player } from './types.ts';
 
 // Weekly activities. Each fills one time slot.
 // energy/stress/motivation are flat deltas; apply() does the rest.
 // ctx = { rng, focus, say }
-export const ACTIVITIES = {
+export const ACTIVITIES: Record<ActivityId, Activity> = {
   judge: {
     zh: '刷題',
     en: 'Grind problems',
@@ -163,9 +164,9 @@ export const ACTIVITIES = {
   },
 };
 
-export const isAvailable = (p, id) => !!ACTIVITIES[id] && (!ACTIVITIES[id].available || ACTIVITIES[id].available(p));
+export const isAvailable = (p: Player, id: ActivityId) => !!ACTIVITIES[id] && (ACTIVITIES[id].available?.(p) ?? true);
 
-export function performActivity(p, id, ctx) {
+export function performActivity(p: Player, id: ActivityId, ctx: Ctx) {
   const act = ACTIVITIES[id];
   if (!isAvailable(p, id)) {
     ctx.say(`無法進行：${act?.zh ?? id}`, `Unavailable: ${act?.en ?? id}`, 'muted');

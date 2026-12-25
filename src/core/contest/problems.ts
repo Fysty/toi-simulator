@@ -4,13 +4,14 @@ import { PROBLEM_NAME_THEMES } from '../../data/problemNames.ts';
 import { nextFloat, normal, randInt, weightedPick, chance, pick } from '../rng.ts';
 import { clamp, round2 } from '../util.ts';
 import { problemTopics } from './model.ts';
+import type { CompactProblem, Problem, ProblemSetDef, Rng, Text, TopicId, TopicWeight } from '../types.ts';
 
 // How far below the full problem's difficulty the easiest subtask sits.
 const SUBTASK_SPREAD = 24;
 
 // problemsPerDay is a number or an inclusive [min, max] range rolled per day.
 // A plain number consumes no randomness (keeps old seeds replaying the same).
-export function problemCount(def, rng) {
+export function problemCount(def: Pick<ProblemSetDef, 'problemsPerDay'>, rng: Rng) {
   const p = def.problemsPerDay;
   return Array.isArray(p) ? randInt(rng, p[0], p[1]) : p;
 }
@@ -19,18 +20,18 @@ export function problemCount(def, rng) {
 // a sweep line is geometry + ds…). Affinity multiplies a candidate topic's freq
 // when picking a problem's 2nd/3rd topic; unlisted pairs get PAIR_BASE.
 const PAIR_BASE = 0.25;
-const TOPIC_PAIRS = {
+const TOPIC_PAIRS: Record<string, number> = {
   'dp|graph': 3, 'ds|graph': 3, 'adhoc|math': 3, 'ds|string': 3, 'geometry|math': 3.5,
   'ds|greedy': 3, 'dp|math': 2.5, 'dp|ds': 2.5, 'graph|greedy': 2, 'dp|string': 2,
   'adhoc|greedy': 2.5, 'ds|geometry': 2.5, 'impl|ds': 1.5, 'impl|adhoc': 1.5, 'impl|greedy': 1.5,
   'graph|math': 1.5, 'dp|greedy': 1.5, 'adhoc|graph': 1.2, 'impl|math': 1.2, 'impl|string': 1.2,
   'impl|geometry': 1.2, 'math|string': 1,
 };
-export const topicAffinity = (a, b) => (a === b ? 0 : TOPIC_PAIRS[a < b ? `${a}|${b}` : `${b}|${a}`] ?? PAIR_BASE);
+export const topicAffinity = (a: TopicId, b: TopicId) => (a === b ? 0 : TOPIC_PAIRS[a < b ? `${a}|${b}` : `${b}|${a}`] ?? PAIR_BASE);
 
 // How many topics a problem mixes: about 25% / 50% / 25% for 1 / 2 / 3 at a
 // mid difficulty (~50); easier problems lean single-topic, harder ones mixed.
-export function topicCountOdds(difficulty) {
+export function topicCountOdds(difficulty: number): [one: number, two: number, three: number] {
   const h = clamp((difficulty - 10) / 80, 0, 1);
   const p1 = 0.45 - 0.4 * h;
   const p3 = 0.05 + 0.4 * h;
@@ -39,19 +40,19 @@ export function topicCountOdds(difficulty) {
 
 
 /** 1–3 distinct topics [{id, w}], weights sum to 1, sorted by weight (highest first). */
-export function rollTopics(rng, difficulty) {
+export function rollTopics(rng: Rng, difficulty: number): TopicWeight[] {
   const [p1, p2] = topicCountOdds(difficulty);
   const u = nextFloat(rng);
   const n = u < p1 ? 1 : u < p1 + p2 ? 2 : 3;
-  const ids = [weightedPick(rng, TOPICS.map((t) => [t.id, t.freq]))];
+  const ids = [weightedPick(rng, TOPICS.map((t): [TopicId, number] => [t.id, t.freq]))];
   while (ids.length < n) {
-    const cands = TOPICS.filter((t) => !ids.includes(t.id)).map((t) => [
+    const cands = TOPICS.filter((t) => !ids.includes(t.id)).map((t): [TopicId, number] => [
       t.id,
       t.freq * ids.reduce((a, id) => a + topicAffinity(id, t.id), 0),
     ]);
     ids.push(weightedPick(rng, cands));
   }
-  let ws;
+  let ws: number[];
   if (n === 1) ws = [1];
   else if (n === 2) {
     const a = round2(0.5 + 0.25 * nextFloat(rng));
@@ -73,8 +74,10 @@ export function rollTopics(rng, difficulty) {
 // has the fewest titles in `used` so far, then a free title in it. When the
 // pool runs out, a used title gets a " II" / " III" suffix.
 const SUFFIXES = [' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
-const asThemes = (pool) => (pool.length && !pool[0].names ? [{ names: pool }] : pool);
-export function pickProblemName(rng, _topics, used, pool = PROBLEM_NAME_THEMES) {
+type TitlePool = { names: Text[] }[] | Text[];
+const isFlat = (pool: TitlePool): pool is Text[] => pool.length > 0 && !('names' in pool[0]);
+const asThemes = (pool: TitlePool) => (isFlat(pool) ? [{ names: pool }] : pool);
+export function pickProblemName(rng: Rng, _topics: TopicWeight[], used: Set<string>, pool: TitlePool = PROBLEM_NAME_THEMES): Text {
   const themes = asThemes(pool)
     .map((t) => ({ taken: t.names.filter((n) => used.has(n.zh)).length, free: t.names.filter((n) => !used.has(n.zh)) }))
     .filter((t) => t.free.length);
@@ -105,11 +108,11 @@ export function pickProblemName(rng, _topics, used, pool = PROBLEM_NAME_THEMES) 
 // subtask never covers one that is harder.
 const CHAIN_ODDS = 0.6;
 const SPECIAL_IN_CHAIN = 0.35;
-export function subtaskCovers(rng, k) {
-  const covers = Array.from({ length: k }, () => new Set());
+export function subtaskCovers(rng: Rng, k: number) {
+  const covers = Array.from({ length: k }, () => new Set<number>());
   const chain = [0];
-  const special = [];
-  const absorb = (j, c) => {
+  const special: number[] = [];
+  const absorb = (j: number, c: number) => {
     covers[j].add(c);
     for (const x of covers[c]) covers[j].add(x);
   };
@@ -132,7 +135,12 @@ export function subtaskCovers(rng, k) {
  *   updated in place when a Set is passed. opts.names: title pool override
  *   (themed groups or a flat list, see pickProblemName).
  */
-export function generateProblems(def, rng, day = 0, opts = {}) {
+export function generateProblems(
+  def: ProblemSetDef,
+  rng: Rng,
+  day = 0,
+  opts: { used?: Set<string> | string[]; names?: TitlePool } = {},
+) {
   const [lo, hi] = def.difficulty;
   const n = problemCount(def, rng);
   const used = opts.used instanceof Set ? opts.used : new Set(opts.used ?? []);
@@ -140,7 +148,7 @@ export function generateProblems(def, rng, day = 0, opts = {}) {
   // Never a single 100-point subtask: at least 2 per problem.
   const smin = Math.max(2, def.subtasks?.[0] ?? 2);
   const smax = Math.max(smin, def.subtasks?.[1] ?? smin);
-  const problems = [];
+  const problems: Problem[] = [];
   for (let i = 0; i < n; i++) {
     const difficulty = lo + ((hi - lo) * (i + 0.5)) / n + normal(rng, 0, 3);
     const topics = rollTopics(rng, difficulty);
@@ -152,7 +160,7 @@ export function generateProblems(def, rng, day = 0, opts = {}) {
     const covers = subtaskCovers(rng, k);
     // Only successive non-brute main-chain solutions share an idea.
     // A special case may be covered for points without helping the next step.
-    let previous = null;
+    let previous: number | null = null;
     const dependencies = covers.map((covered, j) => {
       if (!covered.includes(0)) return [];
       const links = previous === null ? [] : [{ from: previous, insight: j === k - 1 ? 4 : 6 }];
@@ -179,7 +187,7 @@ export function generateProblems(def, rng, day = 0, opts = {}) {
   return problems;
 }
 
-export const compactProblem = (pr) => ({
+export const compactProblem = (pr: Problem): CompactProblem => ({
   label: pr.label,
   name: pr.name,
   primary: pr.primary,

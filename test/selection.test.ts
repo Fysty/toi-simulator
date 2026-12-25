@@ -1,4 +1,4 @@
-// TOI 國手遴選 (see src/core/selection.js): the 一階 cohort carries on to 二階
+// TOI 國手遴選 (see src/core/selection.ts): the 一階 cohort carries on to 二階
 // and APIO; 複選 = mocks 80% + 平時 20% (top 12), 第二階段 = mocks 75% +
 // 平時 15% + APIO 10% (80 / 20 without APIO), 決選 = 複選 40% + 第二階段 60%
 // (top 4 = 國手), decided after APIO.
@@ -95,7 +95,6 @@ test('平時成績: parts add up, practice in the plan counts', () => {
 test('一階: 複選 = 80/20 on a 30-camper cohort, top 12 go on; 二階 plays exactly those NPCs', () => {
   const seed = advancingSeed();
   let toi2Session = null;
-  let field = null;
   const s = campGame(seed);
   playTo(s, TOI1 + 2);
   const sel = s.selection;
@@ -126,7 +125,7 @@ test('一階: 複選 = 80/20 on a 30-camper cohort, top 12 go on; 二階 plays e
   assert.ok(selectionLines(x, 'zh')[0].includes('× 80%'));
 
   // 二階: the same NPC entities (after the month's growth), nobody else.
-  field = cohortField(s, CONTESTS.toi2, 0);
+  const field = cohortField(s, CONTESTS.toi2, 0);
   const ids = sel.advanced.filter((id) => id !== 'you');
   assert.deepEqual(field.cohort.ids, ids);
   assert.deepEqual(field.npcs, ids.map((id) => grown(sel.npcs[id].e, CONTESTS.toi2.cohortGrowth)));

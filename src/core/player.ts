@@ -2,7 +2,8 @@ import { TOPIC_IDS } from '../data/topics.ts';
 import { BACKGROUND_BY_ID } from '../data/backgrounds.ts';
 import { normal } from './rng.ts';
 import { clamp } from './util.ts';
-export { clamp }; // re-exported: many modules import clamp from player.js
+import type { BackgroundId, Player, Rng, Skills, TopicId } from './types.ts';
+export { clamp }; // re-exported: many modules import clamp from player.ts
 
 // Hidden talent: a learning-speed multiplier. Log-normal, so most students sit
 // near the median and true prodigies are rare. With these values roughly
@@ -12,16 +13,16 @@ export const TALENT_SIGMA = 0.22; // sd of ln(talent)
 export const TALENT_MIN = 0.6;
 export const TALENT_MAX = 1.6;
 
-export function rollTalent(rng) {
+export function rollTalent(rng: Rng) {
   return clamp(Math.exp(normal(rng, Math.log(TALENT_MEDIAN), TALENT_SIGMA)), TALENT_MIN, TALENT_MAX);
 }
 
-export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }) {
+export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }: { name?: string; backgroundId?: BackgroundId; rng: Rng }) {
   const bg = BACKGROUND_BY_ID[backgroundId] ?? BACKGROUND_BY_ID.ordinary;
-  const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 0]));
+  const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 0])) as Skills;
   skills.impl = 8;
   skills.math = 8;
-  const p = {
+  const p: Player = {
     name,
     backgroundId: bg.id,
     grade: 10,
@@ -43,16 +44,16 @@ export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }
     flags: {},
   };
   const m = bg.mods;
-  for (const [k, v] of Object.entries(m.skills ?? {})) p.skills[k] += v;
-  for (const k of ['speed', 'grades', 'stress', 'energy', 'motivation', 'talent']) {
-    if (m[k]) p[k] += m[k];
+  for (const [k, v] of Object.entries(m.skills ?? {})) p.skills[k as TopicId] += v;
+  for (const k of ['speed', 'grades', 'stress', 'energy', 'motivation', 'talent'] as const) {
+    p[k] += m[k] ?? 0;
   }
   p.talent = clamp(p.talent, TALENT_MIN, TALENT_MAX);
   Object.assign(p.flags, m.flags ?? {});
   return clampPlayer(p);
 }
 
-export function clampPlayer(p) {
+export function clampPlayer(p: Player) {
   p.energy = clamp(p.energy, 0, 100);
   p.stress = clamp(p.stress, 0, 100);
   p.motivation = clamp(p.motivation, 0, 100);
@@ -63,7 +64,7 @@ export function clampPlayer(p) {
   return p;
 }
 
-export const hasQual = (p, id, year) => p.qualifications.includes(`${id}@${year}`);
-export function addQual(p, id, year) {
+export const hasQual = (p: Player, id: string, year: number) => p.qualifications.includes(`${id}@${year}`);
+export function addQual(p: Player, id: string, year: number) {
   if (!hasQual(p, id, year)) p.qualifications.push(`${id}@${year}`);
 }

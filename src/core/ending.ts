@@ -1,15 +1,18 @@
 // Endings are checked in priority order; the first match wins.
-const hasAward = (p, contestId, tiers) =>
+import type { AwardTier, ContestId, Ending, GameState, Player } from './types.ts';
+const hasAward = (p: Player, contestId: ContestId, tiers?: AwardTier[]) =>
   p.awards.some((a) => a.contestId === contestId && (!tiers || tiers.includes(a.tier)));
-const everQualified = (p, id) => p.qualifications.some((q) => q.startsWith(`${id}@`));
-const qualYears = (p, id) =>
+const everQualified = (p: Player, id: ContestId) => p.qualifications.some((q) => q.startsWith(`${id}@`));
+const qualYears = (p: Player, id: ContestId) =>
   p.qualifications.filter((q) => q.startsWith(`${id}@`)).map((q) => Number(q.split('@')[1]));
 // Made the national team in a later school year than the first time you were
-// cut at a selection camp (flags.firstCutYear is set by hooks.js).
-const cameBack = (p) =>
-  p.flags.firstCutYear !== undefined && qualYears(p, 'ioi').some((y) => y > p.flags.firstCutYear);
+// cut at a selection camp (flags.firstCutYear is set by hooks.ts).
+const cameBack = (p: Player) => {
+  const cut = p.flags.firstCutYear;
+  return cut !== undefined && qualYears(p, 'ioi').some((y) => y > cut);
+};
 
-export const ENDINGS = [
+export const ENDINGS: (Ending & { test: (p: Player) => boolean })[] = [
   {
     id: 'ioi_gold',
     test: (p) => hasAward(p, 'ioi', ['gold']),
@@ -87,7 +90,7 @@ export const ENDINGS = [
   },
   {
     id: 'apcs_ace',
-    test: (p) => p.apcs && p.apcs.implLevel >= 5 && p.apcs.conceptLevel >= 5,
+    test: (p) => !!p.apcs && p.apcs.implLevel >= 5 && p.apcs.conceptLevel >= 5,
     zh: 'APCS 雙五級分',
     en: 'Perfect APCS',
     desc: { zh: '靠著 APCS 滿級分，你申請上了理想的資工系。', en: 'A perfect APCS score gets you into the CS program you wanted.' },
@@ -125,8 +128,8 @@ export const ENDINGS = [
   },
 ];
 
-export function evaluateEnding(state) {
+export function evaluateEnding(state: GameState): Ending {
   const p = state.player;
-  const e = ENDINGS.find((x) => x.test(p));
+  const e = ENDINGS.find((x) => x.test(p))!;
   return { id: e.id, zh: e.zh, en: e.en, desc: e.desc };
 }

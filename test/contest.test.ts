@@ -86,7 +86,7 @@ test('the session result has the runContest shape plus a review', () => {
 
 // Failed ideas no longer lock a whole problem and one solution can cover several
 // subtasks, so the session AI is somewhat stronger than the old one; field
-// means in contests.js are tuned for that.
+// means in contests.ts are tuned for that.
 test('the auto policy is in the same range as the old simulateRun', () => {
   for (const id of ['regional', 'nhspc', 'toi1', 'ioi']) {
     const def = CONTESTS[id];
@@ -135,7 +135,7 @@ test('stress-testing lowers the WA rate; TLE is fixed by optimizing', () => {
   p.debug = 0;
   p.stress = 60;
   const rng = createRng(3);
-  let wa = { plain: 0, tested: 0 };
+  const wa = { plain: 0, tested: 0 };
   let tle = 0;
   let fixed = 0;
   for (let i = 0; i < 300; i++) {

@@ -1,10 +1,11 @@
-// Run functions for scheduled events of type 'custom' (see schedule.js).
+// Run functions for scheduled events of type 'custom' (see schedule.ts).
 // run(state, info, ctx) is called every year in that week for every player,
 // so each one checks its own eligibility first.
 import { learn, grow } from '../core/learning.ts';
 import { hasQual } from '../core/player.ts';
 import { normal } from '../core/rng.ts';
 import { TOPIC_IDS } from './topics.ts';
+import type { Ctx, GameState, WeekInfo } from '../core/types.ts';
 
 // 國培: about three weeks of national team training between 二階 and the IOI,
 // only for players who made the team this school year.
@@ -23,8 +24,8 @@ const NATIONAL_TRAINING = [
   },
 ];
 
-export function nationalTraining(stage) {
-  return (state, info, ctx) => {
+export function nationalTraining(stage: number) {
+  return (state: GameState, info: WeekInfo, ctx: Ctx) => {
     const p = state.player;
     if (!hasQual(p, 'ioi', info.year)) return;
     p.flags.nationalTraining = (p.flags.nationalTraining ?? 0) + 1;
@@ -47,7 +48,7 @@ export function nationalTraining(stage) {
 }
 
 // 科學班 資格考. Representing Taiwan at the IOI exempts you from it.
-export function scienceQualExam(state, info, ctx) {
+export function scienceQualExam(state: GameState, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
   if (!p.flags.scienceClass || p.flags.qualExam) return;
   if (p.qualifications.some((q) => q.startsWith('ioi@'))) {

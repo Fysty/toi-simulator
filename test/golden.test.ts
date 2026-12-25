@@ -25,7 +25,7 @@ const CASES = [
   ['interactive', 'balanced', 'science_class', 4301, 6],
   ['interactive', 'grinder', 'gifted_math', 4307, 4],
   ['interactive', 'grinder', 'gifted_math', 4307, 0],
-  // Old saves loaded mid-contest and played out (src/core/contest/migrate.js),
+  // Old saves loaded mid-contest and played out (src/core/contest/migrate.ts),
   // and save/load at a day break and between the rounds of a staged camp.
   ['interactive', 'grinder', 'early_coder', 4300, 14, { oldSave: { shape: 'v1', at: 20 } }],
   ['interactive', 'grinder', 'gifted_math', 4307, 4, { oldSave: { shape: 'v1', at: 20 } }],

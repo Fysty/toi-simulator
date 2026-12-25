@@ -16,7 +16,7 @@ import { BACKGROUNDS } from '../src/data/backgrounds.ts';
 
 const bilingual = (x) => typeof x?.zh === 'string' && x.zh.length > 0 && typeof x?.en === 'string' && x.en.length > 0;
 
-// Collects say() output, like game.js does.
+// Collects say() output, like game.ts does.
 function makeCtx(state, focus = 'impl') {
   const messages = [];
   return { rng: state.rng, focus, state, messages, say: (zh, en, tone) => messages.push({ zh, en, tone }) };

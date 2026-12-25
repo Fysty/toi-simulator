@@ -1,11 +1,11 @@
-// Extension points so content can react to the game without editing game.js.
+// Extension points so content can react to the game without editing game.ts.
 //
 // afterContest(state, result, def, info, ctx): runs after a contest's result
 //   (score, rank, award, qualification) has been applied to the player.
 // endOfWeek(state, info, ctx): runs every week after activities, drift,
 //   random events and scheduled events, before the burnout check.
 //
-// Scheduled events of type 'custom' in schedule.js call ev.run(state, info, ctx).
+// Scheduled events of type 'custom' in schedule.ts call ev.run(state, info, ctx).
 // ctx = { rng, focus, say(zh, en, tone), state }
 //
 // All state these hooks keep lives in player.flags as plain numbers/booleans
@@ -13,16 +13,17 @@
 import { learn, grow } from '../core/learning.ts';
 import { chance, randInt, pick } from '../core/rng.ts';
 import { TOPIC_IDS, TOPIC_BY_ID } from './topics.ts';
+import type { ContestDef, ContestId, Ctx, FinalizedResult, GameState, Tone, WeekInfo } from '../core/types.ts';
 
 // Contests that are multi-day camps with a social life attached.
-export const CAMP_CONTESTS = new Set(['toi1', 'toi2', 'ioicamp']);
+export const CAMP_CONTESTS = new Set<ContestId>(['toi1', 'toi2', 'ioicamp']);
 // Selection camps where you can be cut.
-const SELECTION_CAMPS = new Set(['toi1', 'toi2']);
+const SELECTION_CAMPS = new Set<ContestId>(['toi1', 'toi2']);
 // 科學班 專題: weeks without working on it before the advisor steps in.
 export const PROJECT_GRACE_WEEKS = 8;
 
 // --- Camp social arc ---------------------------------------------------------
-function campSocial(state, r, def, info, ctx) {
+function campSocial(state: GameState, r: FinalizedResult, def: ContestDef, info: WeekInfo, ctx: Ctx) {
   if (!CAMP_CONTESTS.has(def.id)) return;
   const p = state.player;
   p.flags.campCount = (p.flags.campCount ?? 0) + 1;
@@ -79,12 +80,12 @@ function campSocial(state, r, def, info, ctx) {
   p.flags.bluesFrom = state.week + 1;
 
   // Elimination at a selection camp. After 二階 the team is only picked in the
-  // 決選 after APIO (r.pendingFinal); game.js calls selectionCut() then.
+  // 決選 after APIO (r.pendingFinal); game.ts calls selectionCut() then.
   if (SELECTION_CAMPS.has(def.id) && !r.qualified && !r.pendingFinal) selectionCut(state, info, ctx);
 }
 
 /** Cut from the TOI selection (一階, or the 決選 after 二階 and APIO). */
-export function selectionCut(state, info, ctx) {
+export function selectionCut(state: GameState, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
   p.motivation -= 8;
   p.stress += 6;
@@ -102,13 +103,13 @@ export function selectionCut(state, info, ctx) {
 }
 
 // Say one { zh, en } pair picked at random from a pool.
-function sayPick(ctx, pairs, tone, art) {
+function sayPick(ctx: Ctx, pairs: [zh: string, en: string][], tone: Tone, art?: string) {
   const [zh, en] = pick(ctx.rng, pairs);
   ctx.say(zh, en, tone, art);
 }
 
 // --- IOICamp: lectures and team contests --------------------------------------
-function ioicampLearning(state, r, def, info, ctx) {
+function ioicampLearning(state: GameState, r: FinalizedResult, def: ContestDef, info: WeekInfo, ctx: Ctx) {
   if (def.id !== 'ioicamp') return;
   const p = state.player;
   p.flags.ioicampCount = (p.flags.ioicampCount ?? 0) + 1;
@@ -143,7 +144,7 @@ function ioicampLearning(state, r, def, info, ctx) {
 }
 
 // --- Comeback: a bonus at the start of each school year after being cut ------
-function comebackBoost(state, info, ctx) {
+function comebackBoost(state: GameState, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
   if (!p.flags.comeback || info.weekOfYear !== 0) return;
   if (p.flags.comebackYear === info.year) return;
@@ -158,9 +159,10 @@ function comebackBoost(state, info, ctx) {
 }
 
 // --- 奧林匹亞回歸症候群 ------------------------------------------------------
-function olympiadBlues(state, info, ctx) {
+function olympiadBlues(state: GameState, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
-  if (!(p.flags.blues > 0) || state.week < (p.flags.bluesFrom ?? 0)) return;
+  const blues = p.flags.blues ?? 0;
+  if (!(blues > 0) || state.week < (p.flags.bluesFrom ?? 0)) return;
   p.motivation -= 5;
   p.grades -= 0.5;
   ctx.say(
@@ -168,7 +170,7 @@ function olympiadBlues(state, info, ctx) {
     'Olympiad return syndrome: back at school, everything feels hollow and the textbook words won’t go in.',
     'muted',
   );
-  p.flags.blues--;
+  p.flags.blues = blues - 1;
   if (p.flags.blues <= 0) {
     delete p.flags.blues;
     delete p.flags.bluesFrom;
@@ -176,11 +178,12 @@ function olympiadBlues(state, info, ctx) {
 }
 
 // --- 科學班 專題 ----------------------------------------------------------------
-function scienceProject(state, info, ctx) {
+function scienceProject(state: GameState, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
   if (!p.flags.scienceClass) return;
-  p.flags.projectIdle = (p.flags.projectIdle ?? 0) + 1;
-  if (p.flags.projectIdle <= PROJECT_GRACE_WEEKS || info.vacation) return;
+  const idle = (p.flags.projectIdle ?? 0) + 1;
+  p.flags.projectIdle = idle;
+  if (idle <= PROJECT_GRACE_WEEKS || info.vacation) return;
   p.flags.projectIdle = Math.floor(PROJECT_GRACE_WEEKS / 2);
   p.flags.projectWarnings = (p.flags.projectWarnings ?? 0) + 1;
   p.stress += 10;

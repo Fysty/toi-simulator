@@ -4,9 +4,10 @@ import { playerEntity } from './model.ts';
 import { generateProblems } from './problems.ts';
 import { newRun, actRun, runSummary } from './run.ts';
 import { playerAutoAction } from './policy.ts';
+import type { Apcs, Player, ProblemSetDef, Rng, SeenSession } from '../types.ts';
 
 // APCS: 4 implementation problems (0–400 → level 1–5) plus a concept test.
-export const APCS_IMPL = { problemsPerDay: 4, difficulty: [6, 60], subtasks: [2, 3], duration: 150 };
+export const APCS_IMPL: ProblemSetDef & { duration: number } = { problemsPerDay: 4, difficulty: [6, 60], subtasks: [2, 3], duration: 150 };
 
 /**
  * The player's APCS 實作 exam as a session-like object (plain JSON): one day,
@@ -14,15 +15,15 @@ export const APCS_IMPL = { problemsPerDay: 4, difficulty: [6, 60], subtasks: [2,
  * play (playerAutoAction) judges it only by what the player can see, as in
  * every other player contest.
  */
-export function startApcs(player, rng) {
+export function startApcs(player: Player, rng: Rng) {
   const me = playerEntity(player);
   me.form = normal(rng, 0, 4);
   const problems = generateProblems(APCS_IMPL, rng);
   const noise = [problems.map(() => normal(rng, 0, 1))];
-  return { day: 0, noise, run: newRun(me, problems, APCS_IMPL.duration, 0, { track: true }) };
+  return { day: 0, noise, run: newRun(me, problems, APCS_IMPL.duration, 0, { track: true }) } satisfies SeenSession;
 }
 
-export function runApcs(player, rng) {
+export function runApcs(player: Player, rng: Rng): Apcs {
   const sess = startApcs(player, rng);
   while (!sess.run.over) actRun(sess.run, playerAutoAction(sess), rng);
   const s = runSummary(sess.run).score;

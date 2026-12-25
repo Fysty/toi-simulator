@@ -5,15 +5,16 @@
 // Titles are pure flavour, like a real contest where the title gives nothing
 // away: nothing ties a title to the problem's topics (user's notes:
 // 「tags 不應該是hardcoded」). The generator spreads a contest's titles over
-// the themes (src/core/contest/problems.js, pickProblemName).
+// the themes (src/core/contest/problems.ts, pickProblemName).
 // Titles must be unique (zh and en) across all themes.
 //
 // Style: Taiwanese daily life, places, food, school life, transport,
 // festivals and competitive-programming in-jokes, the way real problem sets
 // sometimes use playful titles. No real people, no brands.
 // Expanded from 24 to 120+ titles after the user's notes (「題目名稱多樣性不夠」).
-// Checked by test/problem-data.test.js and test/problem-names.test.js.
-export const PROBLEM_NAME_THEMES = [
+// Checked by test/problem-data.test.ts and test/problem-names.test.ts.
+import type { ProblemNameTheme } from '../core/types.ts';
+export const PROBLEM_NAME_THEMES: ProblemNameTheme[] = [
   {
     id: 'food',
     label: { zh: '吃的', en: 'Food' },

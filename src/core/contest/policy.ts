@@ -5,6 +5,7 @@ import { isDone } from './rules.ts';
 import { setInfo, trueView, actionInfo } from './sets.ts';
 import { newRun, actRun, runSummary } from './run.ts';
 import { perceivedView } from './view.ts';
+import type { Action, Entity, PerceivedProblem, Problem, Rng, Run, RunSummary, SeenSession, SubtaskCost } from '../types.ts';
 
 // ---------- the greedy policy ----------
 /**
@@ -16,15 +17,15 @@ import { perceivedView } from './view.ts';
  * viewOf(i): the view problem i is judged under (default: the true one, for
  * NPCs).
  */
-export function autoAction(run, viewOf = (i) => trueView(run.problems[i])) {
+export function autoAction(run: Run, viewOf: (i: number) => PerceivedProblem = (i) => trueView(run.problems[i])): Action | null {
   if (run.over) return null;
   if (run.progress.some((p) => !p.read)) return { type: 'read' };
-  let best = null;
+  let best = null as { i: number; set: number[]; value: number; p: number } | null;
   for (let i = 0; i < run.problems.length; i++) {
     const st = run.progress[i];
     if (isDone(st)) continue;
     if (st.status === 'wa' || st.status === 'tle') {
-      const info = actionInfo(run, i, undefined, viewOf(i));
+      const info = actionInfo(run, i, undefined, viewOf(i))!;
       if (run.t + info.minutes > run.duration) continue;
       // A broken submission gets exactly one fix attempt, right away.
       if (st.status === 'wa' && st.debugTries === 0) return { type: 'attempt', problem: i };
@@ -34,7 +35,7 @@ export function autoAction(run, viewOf = (i) => trueView(run.problems[i])) {
     const pr = run.problems[i];
     if (st.hacked) continue;
     const view = viewOf(i);
-    const costs = [];
+    const costs: SubtaskCost[] = [];
     for (let j = 0; j < pr.subtasks.length; j++) {
       if (st.solved[j]) continue;
       const info = setInfo(run, i, [j], view, costs);
@@ -52,16 +53,16 @@ export function autoAction(run, viewOf = (i) => trueView(run.problems[i])) {
  * on session s, judged only by what the player can see (problemView's
  * believed topics and estimated difficulty, never the true ones).
  */
-export function playerAutoAction(s) {
-  return autoAction(s.run, (i) => perceivedView(s, i));
+export function playerAutoAction(s: SeenSession) {
+  return autoAction(s.run!, (i) => perceivedView(s, i));
 }
 
-export function finishRunAuto(run, rng) {
+export function finishRunAuto(run: Run, rng: Rng) {
   while (!run.over) actRun(run, autoAction(run), rng);
   return run;
 }
 
 /** One contestant's day, played by the greedy policy. */
-export function simulateRun(e, problems, duration, rng) {
+export function simulateRun(e: Entity, problems: Problem[], duration: number, rng: Rng): RunSummary {
   return runSummary(finishRunAuto(newRun(e, problems, duration), rng));
 }

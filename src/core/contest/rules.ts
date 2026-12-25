@@ -1,9 +1,10 @@
 // Contest rules: tuning constants and the small per-problem progress helpers
 // every other contest module builds on (no randomness here).
 // Everything is exported for the other contest/ modules; the public API is
-// only what ../contestSession.js re-exports (SUBMIT_GAP, FINAL_WINDOW,
+// only what ../contestSession.ts re-exports (SUBMIT_GAP, FINAL_WINDOW,
 // INSIGHT_*, FRESH_*, readMinutes, freshEyes, retryBonus).
 import { clamp } from '../util.ts';
+import type { Entity, Problem, Progress, Run } from '../types.ts';
 
 // ---------- tuning ----------
 export const SUBMIT_GAP = 3; // minutes between submissions
@@ -41,29 +42,29 @@ export const BELIEF_MAX = 4;
 export const OBS = { attempt: 1, stuck: 1.2, ac: 0.6, debug: 0.5, optimize: 0.4, test: 0.6, hack: 0.4 };
 
 // ---------- small helpers ----------
-export const fixMinutes = (me) => 8 + 30 * (1 - clamp(me.debug, 0, 100) / 100);
-export const fixChance = (me, tested) => clamp(0.45 + me.debug / 200 + (tested ? 0.4 : 0), 0, 0.95);
-export const optimizeMinutes = (me) => 10 + 18 * (1 - clamp(me.speed, 0, 100) / 100);
-export const optimizeChance = (me) => clamp(0.45 + me.speed / 200, 0, 0.95);
-export const testMinutes = (me) => 10 + 12 * (1 - clamp(me.speed, 0, 100) / 100);
-export const addStress = (me, d) => (me.stress = clamp(me.stress + d, 0, 100));
+export const fixMinutes = (me: Entity) => 8 + 30 * (1 - clamp(me.debug, 0, 100) / 100);
+export const fixChance = (me: Entity, tested: boolean) => clamp(0.45 + me.debug / 200 + (tested ? 0.4 : 0), 0, 0.95);
+export const optimizeMinutes = (me: Entity) => 10 + 18 * (1 - clamp(me.speed, 0, 100) / 100);
+export const optimizeChance = (me: Entity) => clamp(0.45 + me.speed / 200, 0, 0.95);
+export const testMinutes = (me: Entity) => 10 + 12 * (1 - clamp(me.speed, 0, 100) / 100);
+export const addStress = (me: Entity, d: number) => (me.stress = clamp(me.stress + d, 0, 100));
 
 /** Minutes to read problem i, or (i undefined) to read every unread problem at once. */
-export function readMinutes(run, i) {
+export function readMinutes(run: Run, i?: number | null) {
   if (i !== undefined && i !== null) return READ_ONE;
   const n = run.progress.filter((p) => !p.read).length;
   return n ? READ_BULK_BASE + READ_BULK_EACH * n : 0;
 }
 
-export function newProgress(pr) {
+export function newProgress(pr: Pick<Problem, 'subtasks'>): Progress {
   const k = pr.subtasks.length;
   return {
     read: false,
-    solved: new Array(k).fill(false),
-    implemented: new Array(k).fill(false),
-    failed: new Array(k).fill(false),
-    insight: new Array(k).fill(0), // skill bonus from failed tries (≤ INSIGHT_CAP)
-    failedAt: new Array(k).fill(null), // minute of the last fail on each subtask
+    solved: new Array<boolean>(k).fill(false),
+    implemented: new Array<boolean>(k).fill(false),
+    failed: new Array<boolean>(k).fill(false),
+    insight: new Array<number>(k).fill(0), // skill bonus from failed tries (≤ INSIGHT_CAP)
+    failedAt: new Array<number | null>(k).fill(null), // minute of the last fail on each subtask
     score: 0,
     stuck: false,
     status: 'idle',
@@ -79,19 +80,19 @@ export function newProgress(pr) {
   };
 }
 
-export const isDone = (st) => st.solved.every(Boolean);
-export const isOpen = (st, j) => !st.solved[j] && !st.failed[j];
+export const isDone = (st: Progress) => st.solved.every(Boolean);
+export const isOpen = (st: Progress, j: number) => !st.solved[j] && !st.failed[j];
 
 /** Fresh-eyes bonus on subtask j of progress st at minute t (0 if it never failed). */
-export function freshEyes(st, j, t) {
+export function freshEyes(st: Progress | undefined, j: number, t: number) {
   const at = st?.failedAt?.[j];
-  if (at === null || at === undefined || !st.failed?.[j]) return 0;
+  if (at === null || at === undefined || !st?.failed?.[j]) return 0;
   return clamp((t - at) / FRESH_RATE, 0, FRESH_CAP);
 }
 
 /** Total skill bonus on subtask j right now: insight + fresh eyes. */
-export const retryBonus = (st, j, t) => (Number(st?.insight?.[j]) || 0) + freshEyes(st, j, t);
+export const retryBonus = (st: Progress | undefined, j: number, t: number) => (Number(st?.insight?.[j]) || 0) + freshEyes(st, j, t);
 
-export const refreshStuck = (st) => {
+export const refreshStuck = (st: Progress) => {
   st.stuck = !isDone(st) && st.solved.every((x, j) => x || st.failed[j]);
 };

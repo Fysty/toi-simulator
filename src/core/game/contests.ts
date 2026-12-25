@@ -28,10 +28,11 @@ import { endGame } from './end.ts';
 import { sayInto } from './messages.ts';
 import { isEligible, isLaterRoundSlot } from './schedule.ts';
 import { announceFinal, finalizeWithSelection, fmt1 } from './selection.ts';
+import type { Action, ContestDef, ContestSlot, Ctx, FinalizedResult, GameState, InterimResult, Session, SessionMeta, WeekInfo } from '../types.ts';
 
 const MISS_SCHOOL_GRADES = 3; // grades lost to a multi-week camp (spread over the rounds if staged)
 
-export function handleContest(state, ev, info, ctx) {
+export function handleContest(state: GameState, ev: ContestSlot, info: WeekInfo, ctx: Ctx) {
   const p = state.player;
   const def = CONTESTS[ev.id];
   if (isLaterRoundSlot(ev) || alreadyRunning(state, def, ctx)) return;
@@ -54,7 +55,7 @@ export function handleContest(state, ev, info, ctx) {
     // The player plays it after this week resolves; see finishPendingContest().
     // entered: false until the player presses 進入比賽 (enterPendingContest), so
     // the week's log stays on screen first. pauseDays: stop at each day break.
-    const meta = { week: state.week, year: info.year, focus: ctx.focus ?? null, entered: false, pauseDays: true, ...field };
+    const meta: SessionMeta = { week: state.week, year: info.year, focus: ctx.focus ?? null, entered: false, pauseDays: true, ...field };
     state.pendingContest = startContest(def, p, state.rng, staged ? { ...meta, startWeek: state.week, staged: true } : meta);
     if (staged) {
       ctx.say(`🏁 ${def.zh}第 1 場開始了！`, `🏁 The ${def.en} begins: round 1!`, 'contest');
@@ -74,17 +75,17 @@ export function handleContest(state, ev, info, ctx) {
 
 // True when this scheduled contest is already running as a staged contest
 // (its later round is this week, or it is between rounds).
-function alreadyRunning(state, def, ctx) {
+function alreadyRunning(state: GameState, def: ContestDef, ctx: Ctx) {
   return ctx.roundContestId === def.id || state.roundContest?.contestId === def.id || state.pendingContest?.contestId === def.id;
 }
 
 // One week of a staged camp: the missSchool grades cost is spread over the
 // rounds, and the week's plan counts toward the camp's 平時成績.
-function campWeek(state, def, k, ctx, info) {
+function campWeek(state: GameState, def: ContestDef, k: number, ctx: Ctx, info: WeekInfo) {
   const p = state.player;
   if (ctx.plan) recordPractice(state, def.id, k, ctx.plan, info.year);
   if (!def.missSchool) return;
-  p.grades -= MISS_SCHOOL_GRADES / def.days;
+  p.grades -= MISS_SCHOOL_GRADES / (def.days ?? 1);
   ctx.say(
     `這週在${def.zh}（第 ${k + 1} 場），學校的課落後了。`,
     `A week at the ${def.en} (round ${k + 1}): you fell behind at school.`,
@@ -94,12 +95,12 @@ function campWeek(state, def, k, ctx, info) {
 
 // A round of a staged contest just ended (auto-played or by the player): either
 // wait for the next round, or finalize on the sum of all rounds.
-function afterRound(state, def, s, info, ctx) {
+function afterRound(state: GameState, def: ContestDef, s: Session, info: WeekInfo, ctx: Ctx) {
   if (!s.awaitingRound) {
     finishSession(state, def, s, info, ctx, s.week, s.startWeek ?? null);
-    return null;
+    return;
   }
-  s.nextWeek = s.week + s.dayGap;
+  s.nextWeek = info.week + (s.dayGap ?? 0);
   state.roundContest = s;
   const st = roundStanding(s, def);
   ctx.say(
@@ -107,18 +108,18 @@ function afterRound(state, def, s, info, ctx) {
     `📊 ${def.en}, round ${st.round}: ${st.roundScore} points. Total so far ${st.total} / ${st.maxSoFar}, roughly rank ${st.rank} / ${st.fieldSize}${st.cutoff !== null ? ` (current cutoff about ${st.cutoff})` : ''}.`,
     'contest',
   );
-  const n = s.dayGap;
+  const n = s.dayGap ?? 0;
   ctx.say(
     `第 ${st.round + 1} 場在 ${n} 週後。`,
     `Round ${st.round + 1} is in ${n} week${n === 1 ? '' : 's'}.`,
     'muted',
   );
-  return st;
 }
 
 // The next round of a staged contest is this week.
-export function playNextRound(state, info, ctx) {
+export function playNextRound(state: GameState, info: WeekInfo, ctx: Ctx) {
   const s = state.roundContest;
+  if (!s) return;
   const def = CONTESTS[s.contestId];
   const p = state.player;
   state.roundContest = null;
@@ -135,29 +136,29 @@ export function playNextRound(state, info, ctx) {
 }
 
 /** Whether the player has gone into the pending contest (pressed 進入比賽). */
-export const isContestEntered = (s) => s?.entered === true;
+export const isContestEntered = (s: Session | null | undefined) => s?.entered === true;
 
 /** The player pressed 進入比賽: show the contest screen from now on. */
-export function enterPendingContest(state) {
+export function enterPendingContest(state: GameState) {
   if (!state.pendingContest) throw new Error('No contest in progress');
   state.pendingContest.entered = true;
 }
 
 /** One action in the pending interactive contest (see contestSession.act). Acting enters it. */
-export function contestAction(state, action) {
+export function contestAction(state: GameState, action: Action) {
   if (!state.pendingContest) throw new Error('No contest in progress');
   state.pendingContest.entered = true;
   return act(state.pendingContest, action, state.rng);
 }
 
 /** 下一天: start the next day of a multi-day contest paused at a day break. */
-export function nextContestDay(state) {
+export function nextContestDay(state: GameState) {
   if (!state.pendingContest) throw new Error('No contest in progress');
   return nextDay(state.pendingContest, state.rng);
 }
 
 /** Let the greedy policy play the rest of the pending contest (through day breaks). */
-export function autoPlayPendingContest(state) {
+export function autoPlayPendingContest(state: GameState) {
   if (!state.pendingContest) throw new Error('No contest in progress');
   state.pendingContest.entered = true;
   autoFinish(state.pendingContest, state.rng);
@@ -172,22 +173,22 @@ export function autoPlayPendingContest(state) {
  *   staged contest { interim: true, contestId, week, round, rounds, roundScore,
  *   total, maxSoFar, rank, fieldSize, cutoff }
  */
-export function finishPendingContest(state) {
+export function finishPendingContest(state: GameState): FinalizedResult | InterimResult {
   const s = state.pendingContest;
   if (!s) throw new Error('No contest in progress');
   if (!s.finished && !s.awaitingRound) throw new Error('Contest is not finished');
   const def = CONTESTS[s.contestId];
-  const info = weekInfo(s.week);
+  const info = weekInfo(s.week!);
   const entry = state.log.find((w) => w.week === s.week);
   const messages = entry ? entry.messages : [];
   const say = sayInto(messages);
-  const ctx = { rng: state.rng, focus: s.focus, say, state };
+  const ctx: Ctx = { rng: state.rng, focus: s.focus ?? 'impl', say, state };
   state.pendingContest = null;
   if (s.awaitingRound) {
     // Between rounds of a staged contest: an interim standing, no result yet.
-    const st = afterRound(state, def, s, info, ctx);
+    afterRound(state, def, s, info, ctx);
     if (state.week >= TOTAL_WEEKS && !state.ending) endGame(state);
-    return { interim: true, contestId: def.id, week: s.week, ...st };
+    return { interim: true, contestId: def.id, week: info.week, ...roundStanding(s, def) };
   }
   const r = finishSession(state, def, s, info, ctx, s.week, s.startWeek ?? null);
   clampPlayer(state.player);
@@ -198,10 +199,18 @@ export function finishPendingContest(state) {
 
 // Apply a finished session: selection bookkeeping, the result, and the 決選
 // right after APIO for this year's 二階 members.
-function finishSession(state, def, s, info, ctx, week = state.week, startWeek = null) {
-  const { r, res } = finalizeWithSelection(state, s, def);
-  if (res && s.cohort.stage === 'toi1') commitPrelim(state, res);
-  if (res && s.cohort.stage === 'toi2') commitStage2(state, res);
+function finishSession(
+  state: GameState,
+  def: ContestDef,
+  s: Session,
+  info: WeekInfo,
+  ctx: Ctx,
+  week = state.week,
+  startWeek: number | null = null,
+) {
+  const { r, prelim, stage2 } = finalizeWithSelection(state, s, def);
+  if (prelim) commitPrelim(state, prelim);
+  if (stage2) commitStage2(state, stage2);
   applyContestResult(state, def, r, info, ctx, week, startWeek);
   if (def.id === 'apio' && finalPending(state, info.year)) {
     cohortApio(state, s, r.score, state.rng, CONTESTS.toi2.cohortGrowth ?? 0);
@@ -210,7 +219,15 @@ function finishSession(state, def, s, info, ctx, week = state.week, startWeek = 
   return r;
 }
 
-function applyContestResult(state, def, r, info, ctx, week = state.week, startWeek = null) {
+function applyContestResult(
+  state: GameState,
+  def: ContestDef,
+  r: FinalizedResult,
+  info: WeekInfo,
+  ctx: Ctx,
+  week: number,
+  startWeek: number | null,
+) {
   const p = state.player;
   r.week = week;
   r.year = info.year;
@@ -278,8 +295,8 @@ function applyContestResult(state, def, r, info, ctx, week = state.week, startWe
   if (sel?.stage === 'prelim' && !r.qualified) {
     p.motivation -= 6;
     ctx.say(
-      `差了一點⋯⋯複選錄取線是 ${fmt1(sel.cutoff)} 分，差 ${fmt1(sel.gap)} 分晉級。`,
-      `Not this time... the stage-1 line was ${fmt1(sel.cutoff)}: ${fmt1(sel.gap)} short.`,
+      `差了一點⋯⋯複選錄取線是 ${fmt1(sel.cutoff)} 分，差 ${fmt1(sel.gap ?? 0)} 分晉級。`,
+      `Not this time... the stage-1 line was ${fmt1(sel.cutoff)}: ${fmt1(sel.gap ?? 0)} short.`,
       'bad',
     );
   } else if (!r.award && !r.qualified && def.qualifies && !r.pendingFinal) {

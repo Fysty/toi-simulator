@@ -1,6 +1,6 @@
 // Contest model, problem generation and ranking: public entry point. The code
-// lives in src/core/contest/ (model.js, problems.js, ranking.js, apcs.js,
-// legacy.js); the engine itself is re-exported from contestSession.js.
+// lives in src/core/contest/ (model.ts, problems.ts, ranking.ts, apcs.ts,
+// legacy.ts); the engine itself is re-exported from contestSession.ts.
 export {
   problemTopics,
   effectiveSkill,

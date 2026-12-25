@@ -1,12 +1,17 @@
 // Old saves: bring runs and sessions saved by earlier versions up to the
-// current shape. Called once when a save is loaded (src/core/save.js); the
+// current shape. Called once when a save is loaded (src/core/save.ts); the
 // engine itself assumes the current shape.
 import { TOPIC_IDS } from '../../data/topics.ts';
 import { trueWeights, beliefList } from './beliefs.ts';
 import { refreshStuck } from './rules.ts';
+import type { Problem, Progress, Run, Session } from '../types.ts';
+
+// Progress as older versions wrote it: any field may be missing, and `next`
+// (the length of the solved prefix) stood for solved / failed.
+export type OldProgress = Progress & { next?: number };
 
 // Progress from before retries (no insight / failedAt): fill them in.
-function normalizeRetry(pr, st) {
+function normalizeRetry(pr: Problem, st: Progress) {
   const k = pr.subtasks.length;
   if (!Array.isArray(st.insight) || st.insight.length !== k) st.insight = Array.from({ length: k }, (_, j) => Number(st.insight?.[j]) || 0);
   if (!Array.isArray(st.failedAt) || st.failedAt.length !== k) {
@@ -16,13 +21,13 @@ function normalizeRetry(pr, st) {
 
 // Sessions saved before subtask sets / reading (progress had `next`): subtasks
 // become a chain, the solved prefix stays solved, every problem counts as read.
-export function normalizeProblem(pr) {
+export function normalizeProblem(pr: Problem) {
   pr.subtasks.forEach((x, j) => {
     if (!Array.isArray(x.covers)) x.covers = Array.from({ length: j }, (_, c) => c);
   });
 }
 
-export function normalizeRun(run) {
+export function normalizeRun(run: (Run & { readAll?: boolean }) | null) {
   if (!run) return run;
   if (run.v === 2) {
     run.progress.forEach((st, i) => normalizeRetry(run.problems[i], st));
@@ -30,7 +35,7 @@ export function normalizeRun(run) {
   }
   run.problems.forEach((pr, i) => {
     normalizeProblem(pr);
-    const st = run.progress[i];
+    const st: OldProgress = run.progress[i];
     if (Array.isArray(st.solved)) return;
     const k = pr.subtasks.length;
     const next = Number(st.next) || 0;
@@ -53,7 +58,7 @@ export function normalizeRun(run) {
   return run;
 }
 
-export function normalizeSession(s) {
+export function normalizeSession(s: Session) {
   if (!s || s.v === 2) return s;
   for (const ps of s.problemsByDay ?? []) ps.forEach(normalizeProblem);
   normalizeRun(s.run);

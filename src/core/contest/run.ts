@@ -28,13 +28,20 @@ import {
 } from './rules.ts';
 import { coverClosure, validSet, isRetry, hardestOf, attemptInfo } from './sets.ts';
 import { initBelief, observe } from './beliefs.ts';
+import type { Action, AttemptInfo, DayEvent, Entity, Problem, Rng, Run, RunEvent, RunEventKind, RunSummary } from '../types.ts';
 
 /**
  * A single contest day for one contestant.
  * opts.track: keep topic beliefs (the player; NPC runs skip them).
- * opts.event: a contest-day event that happens mid-contest, { at, … } (see contestDayEvents.js).
+ * opts.event: a contest-day event that happens mid-contest, { at, … } (see contestDayEvents.ts).
  */
-export function newRun(entity, problems, duration, t0 = 0, opts = {}) {
+export function newRun(
+  entity: Entity,
+  problems: Problem[],
+  duration: number,
+  t0 = 0,
+  opts: { track?: boolean; event?: DayEvent | null } = {},
+): Run {
   return {
     v: 2,
     me: { ...entity, skills: { ...entity.skills } },
@@ -50,26 +57,28 @@ export function newRun(entity, problems, duration, t0 = 0, opts = {}) {
   };
 }
 
-const remaining = (run) => run.duration - run.t;
+const remaining = (run: Run) => run.duration - run.t;
 
-function log(run, kind, extra = {}) {
+function log(run: Run, kind: RunEventKind, extra: Partial<RunEvent> = {}) {
   run.events.push({ t: Math.round(run.t * 10) / 10, kind, ...extra });
 }
 
 // A mid-contest day event whose minute has come: log it at that minute and
 // apply it. Returns the minutes it costs.
-function fireDue(run, until) {
+function fireDue(run: Run, until: number) {
   const ev = run.dayEvent;
-  if (!ev || ev.fired || ev.at > until) return 0;
+  // Only an event with a minute gets here (see beginDay).
+  const at = ev?.at ?? 0;
+  if (!ev || ev.fired || at > until) return 0;
   ev.fired = true;
-  run.events.push({ t: Math.round(ev.at * 10) / 10, kind: 'event', id: ev.id, zh: ev.zh, en: ev.en });
+  run.events.push({ t: Math.round(at * 10) / 10, kind: 'event', id: ev.id, zh: ev.zh, en: ev.en });
   addStress(run.me, Number(ev.stress) || 0);
   run.duration += Math.max(0, Number(ev.extraMinutes) || 0);
   return Math.max(0, Number(ev.minutesLost) || 0);
 }
 
 // Spend time; returns false (and ends the day) if the action can't finish in time.
-function spend(run, minutes, what) {
+function spend(run: Run, minutes: number, what: Partial<RunEvent>) {
   minutes += fireDue(run, run.t + minutes);
   if (run.t + minutes > run.duration) {
     run.t = run.duration;
@@ -82,14 +91,14 @@ function spend(run, minutes, what) {
 }
 
 // Let time pass, capped at the end of the day.
-function passTime(run, minutes) {
+function passTime(run: Run, minutes: number) {
   minutes += fireDue(run, run.t + minutes);
   run.t = Math.min(run.duration, run.t + minutes);
 }
 
 // Submission gate: submissions need a gap between them, except in the final
 // window, where the limit is lifted (so a wait never runs past the window's start).
-function submit(run, what) {
+function submit(run: Run, what: Partial<RunEvent>) {
   const free = run.duration - FINAL_WINDOW;
   if (run.lastSubmit !== null && run.t < free) {
     const wait = Math.min(run.lastSubmit + SUBMIT_GAP, free) - run.t;
@@ -103,18 +112,17 @@ function submit(run, what) {
 
 // ---------- what can be done right now ----------
 /** Which actions are legal (for buttons and validation). */
-export function canAct(run, action) {
+export function canAct(run: Run | null | undefined, action: Action | null | undefined): boolean {
   if (!run || run.over || !action) return false;
-  const i = action.problem;
-  const hasI = i !== undefined && i !== null;
-  const st = hasI ? run.progress[i] : undefined;
+  const i = action.problem ?? null;
+  const st = i === null ? undefined : run.progress[i];
   switch (action.type) {
     case 'attempt':
       if (!st || !st.read || isDone(st) || st.status === 'tle') return false;
       if (st.status === 'wa') return true;
       if (st.hacked) return false; // 唬爛 ends real work on the problem
       if (action.subtasks === undefined || action.subtasks === null) return true;
-      return !!validSet(run.problems[i], st, action.subtasks);
+      return !!validSet(run.problems[i!], st, action.subtasks);
     case 'optimize':
       return !!st && st.status === 'tle' && !isDone(st);
     case 'test':
@@ -123,7 +131,7 @@ export function canAct(run, action) {
       // Any read, unfinished problem: no need to be stuck first (user's notes: 「應該要能直接唬爛」).
       return !!st && st.read && !st.hacked && !isDone(st);
     case 'read':
-      return hasI ? !!st && !st.read : run.progress.some((p) => !p.read);
+      return i !== null ? !!st && !st.read : run.progress.some((p) => !p.read);
     case 'rest':
     case 'end':
       return true;
@@ -139,9 +147,10 @@ export function canAct(run, action) {
  *   {type:'optimize'|'test'|'hack', problem} | {type:'rest'|'end'}
  * Returns false if the action was not legal.
  */
-export function actRun(run, action, rng) {
-  if (!canAct(run, action)) return false;
-  const i = action.problem;
+export function actRun(run: Run, action: Action | null, rng: Rng) {
+  if (!action || !canAct(run, action)) return false;
+  // canAct made sure the actions on a problem name one; only read, rest and end go without.
+  const i = action.problem as number;
   const st = run.progress[i];
   const me = run.me;
   switch (action.type) {
@@ -150,7 +159,7 @@ export function actRun(run, action, rng) {
         fix(run, i, 'debug', rng);
         break;
       }
-      const info = attemptInfo(run, i, action.subtasks);
+      const info = attemptInfo(run, i, action.subtasks)!;
       const what = { problem: i, subtask: info.hardest, subtasks: info.set };
       // Going straight back to a subtask you just failed, with no fresh eyes yet.
       if (info.retry && info.set.some((j) => st.failed[j] && freshEyes(st, j, run.t) < 1)) addStress(me, TUNNEL_STRESS);
@@ -232,24 +241,24 @@ export function actRun(run, action, rng) {
 // the subtasks that failed on this try (already-failed ones in S included).
 // Insight: INSIGHT_FAIL on each subtask of S that failed, INSIGHT_NEAR on the
 // other unsolved subtasks related to them by coverage (once per try), capped.
-function failSet(run, i, info, rng) {
+function failSet(run: Run, i: number, info: AttemptInfo, rng: Rng) {
   const pr = run.problems[i];
   const st = run.progress[i];
-  const now = new Set();
-  const direct = new Set();
-  const mark = (j, tried) => {
+  const now = new Set<number>();
+  const direct = new Set<number>();
+  const mark = (j: number, tried: boolean) => {
     if (st.solved[j]) return;
     st.failed[j] = true;
     st.failedAt[j] = round2(run.t);
     now.add(j);
     if (tried) direct.add(j);
   };
-  mark(info.hardest, true);
-  for (const j of info.set) if (j !== info.hardest && !chance(rng, info.costs[j]?.p ?? 1)) mark(j, true);
+  mark(info.hardest!, true);
+  for (const j of info.set) if (j !== info.hardest && !chance(rng, info.costs?.[j]?.p ?? 1)) mark(j, true);
   pr.subtasks.forEach((sub, k) => {
     if (!now.has(k) && !st.solved[k] && (sub.covers ?? []).some((c) => now.has(c))) mark(k, false);
   });
-  const related = (a, b) => (pr.subtasks[a].covers ?? []).includes(b) || (pr.subtasks[b].covers ?? []).includes(a);
+  const related = (a: number, b: number) => (pr.subtasks[a].covers ?? []).includes(b) || (pr.subtasks[b].covers ?? []).includes(a);
   pr.subtasks.forEach((_, k) => {
     if (st.solved[k]) return;
     const gain = direct.has(k) ? INSIGHT_FAIL : [...direct].some((d) => related(d, k)) ? INSIGHT_NEAR : 0;
@@ -260,9 +269,9 @@ function failSet(run, i, info, rng) {
 }
 
 // Debug a WA or optimize a TLE, then resubmit the pending set.
-function fix(run, i, kind, rng) {
+function fix(run: Run, i: number, kind: 'debug' | 'optimize', rng: Rng) {
   const st = run.progress[i];
-  const info = attemptInfo(run, i);
+  const info = attemptInfo(run, i)!;
   const P = info.set;
   const what = { problem: i, subtask: info.hardest, subtasks: P };
   if (kind === 'debug') st.debugTries++;
@@ -284,9 +293,9 @@ function fix(run, i, kind, rng) {
 }
 
 // A correct idea, submitted: AC, WA (a real CP sin) or TLE/MLE (too slow).
-function judge(run, i, info, rng) {
+function judge(run: Run, i: number, info: AttemptInfo, rng: Rng) {
   const st = run.progress[i];
-  const sub = run.problems[i].subtasks[info.hardest];
+  const sub = run.problems[i].subtasks[info.hardest!];
   const what = { problem: i, subtask: info.hardest, subtasks: info.set };
   if (chance(rng, bugChance(run.me))) {
     if (!sub.brute && chance(rng, TLE_SHARE)) {
@@ -308,7 +317,7 @@ function judge(run, i, info, rng) {
   accept(run, i, info.set, rng);
 }
 
-function accept(run, i, S, rng) {
+function accept(run: Run, i: number, S: number[], rng: Rng) {
   const st = run.progress[i];
   const pr = run.problems[i];
   // Older saves have no record of which solutions were actually written.
@@ -332,11 +341,11 @@ function accept(run, i, S, rng) {
   st.debugTries = 0;
   st.optTries = 0;
   refreshStuck(st);
-  if (rng) observe(run, i, OBS.ac, rng);
+  observe(run, i, OBS.ac, rng);
   addStress(run.me, -1);
 }
 
-export const runSummary = (run) => ({
+export const runSummary = (run: Run): RunSummary => ({
   score: run.progress.reduce((s, x) => s + x.score, 0),
   perProblem: run.progress.map((x) => x.score),
   events: run.events,

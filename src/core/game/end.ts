@@ -1,10 +1,11 @@
 // The end of the game: the ending is evaluated, then waits for 看結局.
 import { CONTESTS } from '../../data/contests.ts';
 import { evaluateEnding } from '../ending.ts';
+import type { GameState } from '../types.ts';
 
 // The game is over. A staged contest whose later rounds fall after the last
 // week is abandoned (no result).
-export function endGame(state) {
+export function endGame(state: GameState) {
   const s = state.roundContest;
   if (s) {
     state.roundContest = null;
@@ -21,9 +22,9 @@ export function endGame(state) {
 }
 
 /** The player pressed 看結局: show the ending screen from now on. */
-export function seeEnding(state) {
+export function seeEnding(state: GameState) {
   if (state.ending) state.endingSeen = true;
 }
 
 /** Whether the ending screen is due (the player pressed 看結局). */
-export const endingShown = (state) => !!state.ending && state.endingSeen === true;
+export const endingShown = (state: GameState) => !!state.ending && state.endingSeen === true;

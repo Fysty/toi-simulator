@@ -3,8 +3,9 @@
 //   ~65 = TOI 2nd-stage camp, ~80+ = IOI medal territory.
 // `prereq`: learning a topic far past its prerequisites is slow.
 // `freq`: how often it appears as a problem's main topic.
+import type { Topic, TopicId } from '../core/types.ts';
 
-export const TOPICS = [
+export const TOPICS: Topic[] = [
   { id: 'impl', zh: '實作', en: 'Implementation', prereq: [], freq: 1.0 },
   { id: 'math', zh: '數學', en: 'Math', prereq: [], freq: 0.8 },
   { id: 'greedy', zh: '貪心', en: 'Greedy', prereq: ['impl'], freq: 1.0 },
@@ -17,4 +18,4 @@ export const TOPICS = [
 ];
 
 export const TOPIC_IDS = TOPICS.map((t) => t.id);
-export const TOPIC_BY_ID = Object.fromEntries(TOPICS.map((t) => [t.id, t]));
+export const TOPIC_BY_ID = Object.fromEntries(TOPICS.map((t) => [t.id, t])) as Record<TopicId, Topic>;

@@ -2,24 +2,41 @@
 // (personas) and report, per persona × background, skill growth, how often each
 // pipeline stage is reached, the ending distribution and burnouts.
 //
-//   node scripts/simulate.js [games] [--persona=a,b] [--bg=x,y] [--json] [--seed=1000] [--workers=N]
+//   node scripts/simulate.ts [games] [--persona=a,b] [--bg=x,y] [--json] [--seed=1000] [--workers=N]
 //
 // `games` is per persona × background (default 40, or 200 when a single
 // persona and background are selected). Seeds are shared across personas, so
 // each persona plays the same set of students. Games run in worker threads.
-import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { newGame, advanceWeek } from '../src/core/game.ts';
 import { makeAutoPlanner, PERSONAS, resolvePersona } from '../src/core/autoplay.ts';
 import { averageSkill } from '../src/core/learning.ts';
 import { BACKGROUNDS } from '../src/data/backgrounds.ts';
+import type { BackgroundId } from '../src/core/types.ts';
+
+type GameSummary = ReturnType<typeof playGame>;
+interface Job {
+  persona: string;
+  bg: BackgroundId;
+  seed: number;
+}
+type JobResult = Job & { r: GameSummary };
+interface Options {
+  games: number | null;
+  persona: string[] | null;
+  bg: BackgroundId[] | null;
+  json: boolean;
+  seed: number;
+  workers: number | null;
+}
 
 const STAGES = ['nhspc', 'toi1', 'toi2', 'ioi'];
 
-function playGame(persona, backgroundId, seed) {
+function playGame(persona: string, backgroundId: BackgroundId, seed: number) {
   const plan = makeAutoPlanner(persona);
   const s = newGame({ seed, backgroundId });
-  const skill = [];
+  const skill: number[] = [];
   while (!s.ending) {
     advanceWeek(s, plan(s));
     if (s.week % 52 === 0) skill.push(averageSkill(s.player));
@@ -35,22 +52,23 @@ function playGame(persona, backgroundId, seed) {
 }
 
 if (!isMainThread) {
-  parentPort.on('message', (jobs) => {
+  const port = parentPort!;
+  port.on('message', (jobs: Job[] | null) => {
     if (!jobs) process.exit(0);
-    parentPort.postMessage(jobs.map((j) => ({ ...j, r: playGame(j.persona, j.bg, j.seed) })));
+    port.postMessage(jobs.map((j) => ({ ...j, r: playGame(j.persona, j.bg, j.seed) })));
   });
 } else {
   await main();
 }
 
-function parseArgs(argv) {
-  const opts = { games: null, persona: null, bg: null, json: false, seed: 1000, workers: null };
+function parseArgs(argv: string[]): Options {
+  const opts: Options = { games: null, persona: null, bg: null, json: false, seed: 1000, workers: null };
   for (const a of argv) {
     const m = a.match(/^--([\w-]+)(?:=(.*))?$/);
     if (!m) opts.games = Number(a);
     else if (m[1] === 'json') opts.json = true;
     else if (m[1] === 'persona') opts.persona = m[2].split(',').map(resolvePersona);
-    else if (m[1] === 'bg') opts.bg = m[2].split(',');
+    else if (m[1] === 'bg') opts.bg = m[2].split(',') as BackgroundId[];
     else if (m[1] === 'seed') opts.seed = Number(m[2]);
     else if (m[1] === 'workers') opts.workers = Number(m[2]);
     else throw new Error(`Unknown option ${a}`);
@@ -58,14 +76,14 @@ function parseArgs(argv) {
   return opts;
 }
 
-async function runAll(jobs, nWorkers) {
+async function runAll(jobs: Job[], nWorkers: number): Promise<JobResult[]> {
   if (nWorkers <= 1) return jobs.map((j) => ({ ...j, r: playGame(j.persona, j.bg, j.seed) }));
   const CHUNK = 8;
-  const chunks = [];
+  const chunks: Job[][] = [];
   for (let i = 0; i < jobs.length; i += CHUNK) chunks.push(jobs.slice(i, i + CHUNK));
-  const out = [];
+  const out: JobResult[] = [];
   await Promise.all(
-    Array.from({ length: nWorkers }, () => new Promise((resolve, reject) => {
+    Array.from({ length: nWorkers }, () => new Promise<void>((resolve, reject) => {
       const w = new Worker(new URL(import.meta.url));
       const next = () => {
         const c = chunks.shift();
@@ -75,7 +93,7 @@ async function runAll(jobs, nWorkers) {
           resolve();
         }
       };
-      w.on('message', (res) => {
+      w.on('message', (res: JobResult[]) => {
         out.push(...res);
         next();
       });
@@ -86,12 +104,12 @@ async function runAll(jobs, nWorkers) {
   return out;
 }
 
-function summarize(rows) {
+function summarize(rows: JobResult[]) {
   const n = rows.length;
   const years = Math.max(...rows.map((r) => r.r.skill.length));
   const skill = Array.from({ length: years }, (_, y) => rows.reduce((s, r) => s + (r.r.skill[y] ?? 0), 0) / n);
   const reached = Object.fromEntries(STAGES.map((q) => [q, rows.filter((r) => r.r.reached.includes(q)).length / n]));
-  const endings = {};
+  const endings: Record<string, number> = {};
   for (const r of rows) endings[r.r.ending] = (endings[r.r.ending] ?? 0) + 1 / n;
   const burnouts = rows.reduce((s, r) => s + r.r.burnouts, 0) / n;
   const everBurnedOut = rows.filter((r) => r.r.burnouts > 0).length / n;
@@ -105,13 +123,13 @@ async function main() {
   for (const id of bgs) if (!BACKGROUNDS.some((b) => b.id === id)) throw new Error(`Unknown background ${id}`);
   const N = opts.games ?? (personas.length * bgs.length === 1 ? 200 : 40);
 
-  const jobs = [];
+  const jobs: Job[] = [];
   for (const persona of personas) for (const bg of bgs) for (let g = 0; g < N; g++) jobs.push({ persona, bg, seed: opts.seed + g });
   const nWorkers = opts.workers ?? Math.min(availableParallelism(), Math.ceil(jobs.length / 40));
   const t0 = Date.now();
   const results = await runAll(jobs, nWorkers);
 
-  const report = [];
+  const report: ({ persona: string; bg: string } & ReturnType<typeof summarize>)[] = [];
   for (const persona of personas) {
     const mine = results.filter((r) => r.persona === persona);
     for (const bg of bgs) report.push({ persona, bg, ...summarize(mine.filter((r) => r.bg === bg)) });
@@ -122,8 +140,8 @@ async function main() {
     console.log(JSON.stringify({ gamesPerCombo: N, report }, null, 2));
     return;
   }
-  const pct = (x) => `${(100 * x).toFixed(1)}%`.padStart(6);
-  const pad = (s, k) => String(s).padEnd(k);
+  const pct = (x: number) => `${(100 * x).toFixed(1)}%`.padStart(6);
+  const pad = (s: string, k: number) => String(s).padEnd(k);
   console.log(`${N} games per persona × background · ${jobs.length} games · ${((Date.now() - t0) / 1000).toFixed(1)}s on ${nWorkers} worker(s)\n`);
   console.log(`${pad('persona', 12)}${pad("background", 14)}${pad('skill y1/y2/y3', 17)}${STAGES.map((q) => q.padStart(7)).join('')}  burnouts  endings`);
   for (const r of report) {
