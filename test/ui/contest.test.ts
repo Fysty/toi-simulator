@@ -368,8 +368,8 @@ test('ending early asks first', () => {
 const VERDICT = /\b(AC|WA|TLE|MLE)\b/;
 /** Everything on the page that a result would change. */
 const known = () => [text('.side'), $$('.boxes i').map((x) => x.className).join(), text('.log'), text('.problems') || text('.page')].join('|');
-/** In a contest with animations on, submit something that gets judged. */
-function submit() {
+/** In a contest with animations on, write a program. Returns which problem, and what the page showed before. */
+function write() {
   store.setItem('toi-sim-anim', 'off'); // no waiting on the way in
   openContest(gameAt(weekOf('regional'), { skill: 95 }));
   click('anim');
@@ -381,18 +381,66 @@ function submit() {
     const picked = known();
     click(`contest:attempt:${chip.split(':')[2]}`);
     const added = saved().pendingContest!.run!.events.slice(before);
-    if (added.some((e) => ['ac', 'wa', 'tle'].includes(e.kind))) return { picked };
+    if (added.some((e) => e.kind === 'draft')) return { picked, problem: Number(chip.split(':')[2]) };
     key('x'); // no idea came: once more
   }
 }
+/** ... and submit it. */
+function submit() {
+  const { problem } = write();
+  key('x');
+  const picked = known();
+  click(`contest:attempt:${problem}`);
+  return { picked, problem };
+}
 
-test('a submission: saved at once, but the page gives nothing away until it is judged', async () => {
-  const { picked } = submit();
+test('writing: the draft only shows when it is written', async () => {
+  const { picked, problem } = write();
   assert.match(text('.verdict'), /寫程式中/);
   assert.equal($('[data-screen]')!.dataset.screen, 'write');
   assert.ok($('.hall.pinned'));
   assert.equal(known(), picked);
-  await sleep(1400);
+  await sleep(1700);
+  assert.match(text('.verdict'), /已寫完，尚未提交/);
+  assert.match(button(`contest:attempt:${problem}`)!.textContent, /直接提交/);
+});
+
+test('testing first: the dialog closes, the cases run, and only a clean program is judged', async () => {
+  const seen = { clean: 0, bug: 0 };
+  for (let i = 0; i < 40 && !(seen.clean && seen.bug); i++) {
+    const { problem } = write();
+    key('x');
+    // As if the program had this bug or none.
+    const game = saved();
+    const { draft } = game.pendingContest!.run!.progress[problem];
+    game.rng.state = i * 7919;
+    draft!.verdict = seen.bug ? { kind: 'ac' } : { kind: 'wa', reason: { zh: '錯', en: 'Wrong', failure: 'logic' } };
+    load(game);
+    click(`contest:test:${problem}`);
+    assert.ok($('dialog') && !$('.busy'), 'choosing takes no time');
+    const before = known();
+    const n = events();
+    click(`contest:verify:${problem}:thorough`);
+    assert.ok(!$('dialog'));
+    assert.match(text('.verdict'), /對拍中/);
+    assert.equal($('[data-screen]')!.dataset.screen, 'test');
+    assert.equal(known(), before);
+    const added = saved().pendingContest!.run!.events.slice(n);
+    const clean = added.some((e) => ['ac', 'wa', 'tle'].includes(e.kind));
+    if (clean ? !seen.clean : !seen.bug) {
+      await sleep(1700);
+      if (clean) assert.match(text('.verdict'), /評測中/);
+      else assert.match(text('.verdict'), /找到反例/);
+    }
+    seen[clean ? 'clean' : 'bug']++;
+    if (clean) key('x');
+  }
+  assert.ok(seen.clean && seen.bug);
+});
+
+test('a submission: saved at once, but the page gives nothing away until it is judged', async () => {
+  const { picked } = submit();
+  assert.ok($('.hall.pinned'));
   assert.match(text('.verdict'), /評測中/);
   assert.equal($('[data-screen]')!.dataset.screen, 'judge');
   assert.equal(known(), picked);
@@ -419,7 +467,7 @@ test('while judging, any input only skips; a reload keeps the result', () => {
   submit();
   const m = events();
   key('Enter', { repeat: true });
-  assert.match(text('.verdict'), /寫程式中/, 'a key held down does not skip');
+  assert.match(text('.verdict'), /評測中/, 'a key held down does not skip');
   key('B', { shiftKey: true });
   assert.ok(events() === m && VERDICT.test(text('.log')));
 
@@ -428,7 +476,7 @@ test('while judging, any input only skips; a reload keeps the result', () => {
   load();
   assert.equal(events(), k);
   assert.match(text('.log'), VERDICT);
-  assert.doesNotMatch(text('.verdict'), /寫程式中/);
+  assert.doesNotMatch(text('.verdict'), /評測中/);
 });
 
 test('with animations off the result is there right away, with the reaction', () => {

@@ -294,6 +294,9 @@ test('contest reactions follow the verdict alone; the screen says nothing while 
   assert.equal(to([{ kind: 'tle' }]), 'tle');
   assert.deepEqual([to([{ kind: 'hack', points: 7 }]), to([{ kind: 'hack', points: 0 }])], ['smirk', 'whistle']);
   assert.deepEqual([to([{ kind: 'stuck' }]), to([{ kind: 'debugfail' }]), to([])], ['stuck', 'stuck', null]);
+  assert.deepEqual([to([{ kind: 'draft' }]), to([{ kind: 'repair' }]), to([{ kind: 'test', mismatch: false }])], ['written', 'found', 'stuck']);
+  const tested = (status: string) => to([{ kind: 'test', problem: 0, mismatch: true }], { progress: [{ status }] } as never);
+  assert.deepEqual([tested('idle'), tested('wa')], ['bug', 'found']);
   const nervous = CLIPS.nervous.reduce((n, [ms]) => n + ms, 0);
   assert.ok(nervous >= 3200, 'lasts as long as judging can');
   for (const show of ['write', 'judge', 'test', 'tle'] as const) {

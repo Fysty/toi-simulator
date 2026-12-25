@@ -22,6 +22,8 @@ import s from './Live.module.css';
 import { Overview, ProblemPage } from './Problem.tsx';
 
 const VERDICTS = new Set<RunEvent['kind']>(['ac', 'wa', 'tle', 'hack', 'draft', 'repair', 'test', 'stuck', 'debugfail', 'optfail', 'blocked', 'timeout']);
+/** Nothing was submitted, and there is work left. */
+const UNSENT = new Set<RunEvent['kind']>(['draft', 'repair', 'test']);
 const lastVerdict = (run: Run) => run.events.findLast((e) => VERDICTS.has(e.kind));
 
 /** The contest hall: the character works, waits for the judge and takes the verdict. */
@@ -34,12 +36,12 @@ function Hall({ game, session }: { game: GameState; session: LiveSession }) {
   // The last verdict stays on the face until something else happens.
   const kind = !judging && e && run.t - e.t < 1 ? e.kind : null;
   const mood: ContestMood = kind === 'ac' ? 'ac' : kind === 'wa' || kind === 'tle' ? 'wa' : nerves;
-  const show: ScreenShow | null = judging ? judging.phase : kind === 'tle' ? 'tle' : act?.clip === 'type' ? 'test' : null;
+  const show: ScreenShow | null = judging ? (judging.job === 'test' && judging.phase === 'write' ? 'test' : judging.phase) : kind === 'tle' ? 'tle' : act?.clip === 'type' ? 'test' : null;
   return (
     <div class={cx(s.hall, (judging || ui.reacting) && s.pinned)}>
       <Scene
         picture={contestScene(session.contestId, {
-          look: lookOf(game.player), mood, left: left / run.duration, habits: kind ? [] : contestHabits(nerves),
+          look: lookOf(game.player), mood, left: left / run.duration, habits: kind && !UNSENT.has(kind) ? [] : contestHabits(nerves),
           screen: show && { show, since: judging?.since ?? act?.at ?? 0 },
         })}
         act={act}
@@ -180,7 +182,7 @@ function Verdict({ run, ended }: { run: Run; ended: boolean }) {
   const { judging } = ui;
   if (judging) {
     const what = judging.phase === 'judge' ? L('評測中⋯⋯', 'Judging...') : {
-      write: L('寫程式中⋯⋯', 'Writing code...'), debug: L('除錯中⋯⋯', 'Debugging...'),
+      write: L('寫程式中⋯⋯', 'Writing code...'), debug: L('除錯中⋯⋯', 'Debugging...'), test: L('對拍中⋯⋯', 'Stress-testing...'), submit: '',
       optimize: L('壓常中⋯⋯', 'Optimizing...'), hack: L('唬爛中⋯⋯', 'Hacking something together...'),
     }[judging.job];
     return (

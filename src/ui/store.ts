@@ -8,8 +8,8 @@ import type { Act } from './pixel/actor.ts';
 import { loadAnim, loadGame, loadLang, loadPrefs, wantedPlan, type Prefs } from './prefs.ts';
 
 export type DrawerId = 'rating';
-/** What the player is busy with before a submission. */
-export type Job = 'write' | 'debug' | 'optimize' | 'hack';
+/** What the player is busy with; a submit goes straight to the judge. */
+export type Job = 'write' | 'test' | 'debug' | 'optimize' | 'hack' | 'submit';
 export type Screen = 'start' | 'week' | 'contest' | 'history' | 'ending';
 
 /** An isolated contest supplied by a local playtest, never a career save. */
@@ -38,7 +38,7 @@ export interface UiState {
   timetable: boolean;
   contest: ContestUi;
   /**
-   * A submission on its way, like `playing`: `next` and its contest UI are already
+   * Work on a program or a submission on its way, like `playing`: `next` and its contest UI are already
    * decided and saved, but the screen stays as it was, so nothing gives the result away.
    */
   judging: { next: GameState; contest: ContestUi; job: Job; phase: 'write' | 'judge'; since: number; done: () => void; timer: ReturnType<typeof setTimeout> } | null;

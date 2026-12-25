@@ -16,7 +16,7 @@ import type { ClipId } from './pixel/clips.ts';
 import { randomLook } from './pixel/look.ts';
 import { deleteSave, saveAnim, saveGame, saveLang, savePrefs, wantedPlan } from './prefs.ts';
 import { bestTitle, titleIndex, TITLES } from './rating.ts';
-import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, type DrawerId } from './store.ts';
+import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, type DrawerId, type Job } from './store.ts';
 
 export type Command =
   | ContestCommand
@@ -48,7 +48,7 @@ const WEEK_ANIM_MS = 1000;
 const NEWS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
 
 // These take contest time too, but nobody waits for a verdict.
-const QUICK = new Set<ContestCommand['act']>(['read', 'rest', 'test']);
+const QUICK = new Set<ContestCommand['act']>(['read', 'rest']);
 
 const L = (zh: string, en: string) => localizer(ui.lang).L(zh, en);
 
@@ -274,11 +274,12 @@ export function skipAnimation(): boolean {
 
 // ---------- contests ----------
 const WRITE_MS = 1200;
-const THINK_MS = 1500; // nothing submitted in the end
+const THINK_MS = 1500; // nothing submitted in the end: a program written, a failing case, no idea
 const REACT_MS = 2000;
 /** Any time in between, whatever the result: waiting longer must not mean anything. */
 const judgeMs = () => 2000 + Math.random() * 1200;
-const SUBMITS = new Set<ContestCommand['act']>(['attempt', 'optimize', 'hack']);
+/** Work on a program; it may end in a submission. */
+const WORKS = new Set<ContestCommand['act']>(['attempt', 'verify', 'optimize', 'hack']);
 
 function playContest(game: GameState, c: ContestCommand) {
   if (!isEnabled(c)) return;
@@ -290,7 +291,7 @@ function playContest(game: GameState, c: ContestCommand) {
   ui.gain = null;
   ui.bell = false;
   const s = game.pendingContest && shownSession(ui.contest, game.pendingContest);
-  if (s && (SUBMITS.has(c.act) || QUICK.has(c.act))) return playAction(game, s, c);
+  if (s && (WORKS.has(c.act) || QUICK.has(c.act))) return playAction(game, s, c);
   const week = game.pendingContest?.week;
   const messages = () => game.log.find((w) => w.week === week)?.messages ?? [];
   const seen = messages().length;
@@ -307,15 +308,19 @@ function playContest(game: GameState, c: ContestCommand) {
 
 /** Something that takes contest time: the character does it, and reacts. */
 function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
-  const status = 'problem' in c && c.problem !== undefined ? s.run.progress[c.problem].status : 'idle';
+  const st = 'problem' in c && c.problem !== undefined ? s.run.progress[c.problem] : undefined;
+  // A draft without a failing case is only sent.
+  const job: Job = c.act === 'hack' || c.act === 'optimize' ? c.act : c.act === 'verify' ? 'test'
+    : st?.status === 'wa' || st?.draft?.evidence ? 'debug' : st?.draft ? 'submit' : 'write';
   const known = s.run.events.length;
   const early = s.run.duration - s.run.t > FINAL_WINDOW;
-  const wait = ui.anim && SUBMITS.has(c.act);
-  // Like a week, a submission is played on a copy, and shown when it is judged.
+  const wait = ui.anim && WORKS.has(c.act);
+  // Like a week, this is played on a copy, and shown when it is judged.
   const next = wait ? structuredClone(game) : game;
   const contest = wait ? structuredClone(ui.contest) : ui.contest;
   runContestCommand(contest, next, c);
-  saveGame(next);
+  if (!ui.preview) saveGame(next);
+  ui.contest.testing = null; // the choice is made, whatever comes of it
   const { run } = shownSession(contest, next.pendingContest!)!;
   const events = run.events.slice(known);
   const done = () => {
@@ -325,7 +330,7 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
     if (ui.anim && e?.points) ui.gain = { problem: e.problem!, solved: e.solved ?? [], points: e.points };
     ui.bell = ui.anim && early && run.duration - run.t <= FINAL_WINDOW;
     Object.assign(ui, { judging: null, game: next, contest, act: clip && { clip, at: clockNow() } });
-    if (SUBMITS.has(c.act)) {
+    if (WORKS.has(c.act)) {
       ui.reacting = setTimeout(() => {
         ui.reacting = null;
         update();
@@ -336,13 +341,14 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
   if (!wait) return done();
   const phase = (name: 'write' | 'judge', clip: ClipId, ms: number, then: () => void) => {
     const since = clockNow();
-    const job = c.act === 'hack' || c.act === 'optimize' ? c.act : status === 'wa' ? 'debug' : 'write';
     ui.act = { clip, at: since };
     ui.judging = { next, contest, job, phase: name, since, done, timer: setTimeout(then, ms) };
     update();
   };
   const judged = verdictIn(events);
-  phase('write', 'type', judged ? WRITE_MS : THINK_MS, judged ? () => phase('judge', 'nervous', judgeMs(), done) : done);
+  const judge = () => phase('judge', 'nervous', judgeMs(), done);
+  if (job === 'submit') return judge();
+  phase('write', 'type', judged ? WRITE_MS : THINK_MS, judged ? judge : done);
 }
 
 /** Scroll to the picked problem, wherever it is marked with data-current. */

@@ -20,8 +20,8 @@ export function reactionTo(run: Run, events: RunEvent[]): ClipId | null {
     case 'hack':
       return e.points ? 'smirk' : 'whistle';
   }
-  const last = events.findLast((x) => x.kind !== 'event' && x.kind !== 'wait')?.kind;
-  switch (last) {
+  const last = events.findLast((x) => x.kind !== 'event' && x.kind !== 'wait');
+  switch (last?.kind) {
     case 'stuck':
     case 'debugfail':
     case 'optfail':
@@ -30,8 +30,13 @@ export function reactionTo(run: Run, events: RunEvent[]): ClipId | null {
       return 'flip';
     case 'rest':
       return 'drink';
+    case 'draft':
+      return 'written';
+    case 'repair':
+      return 'found';
     case 'test':
-      return 'type';
+      if (!last.mismatch) return 'stuck'; // it was wrong, and still nobody knows why
+      return run.progress[last.problem!].status === 'wa' ? 'found' : 'bug';
     case 'timeout':
     case 'blocked':
       return 'fret';

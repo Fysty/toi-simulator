@@ -51,6 +51,12 @@ export const CLIPS = {
   wa: [[400, { eyes: 'wide', mouth: 'open' }], [1700, { arms: 'headHold', eyes: 'blink', mouth: 'wavy' }]],
   /** Slumped in the chair. */
   tle: [[400, { eyes: 'wide', mouth: 'open' }], [1800, { head: [0, 4], eyes: 'dizzy', mouth: 'open', fx: 'steam' }]],
+  /** Written, but not sent yet. */
+  written: [[200, { eyes: 'blink' }], [1700, { eyes: 'happy', mouth: 'smile' }]],
+  /** The bug that the judge complained about, or how to fix it. */
+  found: [[400, { eyes: 'wide', mouth: 'open' }], [1600, { eyes: 'wide', mouth: 'smile', fx: 'bulb' }]],
+  /** A failing case, luckily before the judge saw it. */
+  bug: [[500, { eyes: 'wide', mouth: 'open' }], [1500, { arms: 'chin', eyes: 'right', mouth: 'wavy', fx: 'sweat' }]],
   smirk: [[500, { eyes: 'left', mouth: 'smile' }], [500, { eyes: 'right', mouth: 'smile' }], [1100, { eyes: 'happy', mouth: 'smile' }]],
   whistle: turns(3, 350, { eyes: 'left', mouth: 'flat', fx: 'note' }, { eyes: 'left', mouth: 'flat' }),
   stuck: [[1100, { arms: 'chin', eyes: 'left', fx: 'question' }], [1000, { arms: 'headHold', eyes: 'blink', mouth: 'wavy', fx: 'question' }]],

@@ -19,7 +19,6 @@ import { ui } from '../../store.ts';
 import { withRegion } from '../../region.ts';
 import { lookOf } from '../../pixel/look.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
-import { ui } from '../../store.ts';
 import s from './Results.module.css';
 
 const FINISH = { type: 'contest', act: 'finish' } as const;
