@@ -13,7 +13,8 @@ const listeners = {};
 const app = { innerHTML: '', addEventListener: (t, f) => (listeners[t] = f) };
 const store = {};
 globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)), removeItem: k => delete store[k] };
-globalThis.window = { scrollTo() {} };
+let toTop = 0; // times the page was scrolled back to the top
+globalThis.window = { scrollTo() { toTop++; } };
 globalThis.confirm = () => true;
 const docListeners = {};
 const helpEl = { innerHTML: '', hidden: true, addEventListener: (t, f) => (helpListeners[t] = f) };
@@ -91,7 +92,10 @@ for (let i = 0; i < 400 && !over(); i++) {
   if (i === 30) click('lang');
   if (i === 90) click('lang');
   if (seeEnding('main')) break;
+  toTop = 0;
   click('next'); check('week ' + i);
+  // Only a contest or the ending goes back to the top; an ordinary week stays put.
+  if (toTop !== (/data-action="(enter|ending)"/.test(app.innerHTML) ? 1 : 0)) throw new Error('scroll position after week ' + i);
   if (seeEnding('main')) break;
   if (!checkBanner('week ' + i)) continue;
   click('enter'); check('enter week ' + i);

@@ -340,7 +340,11 @@ function finishWeek() {
   clearTimeout(playing);
   playing = null;
   ui.slot = 0;
-  showNew();
+  // An ordinary week keeps the scroll position, so on a phone the button stays
+  // under the thumb. A contest or the ending puts its button at the top.
+  if (state.pendingContest || state.ending) return showNew();
+  fresh = true;
+  render();
 }
 /** Render a different screen: entrance animations play, and it starts at the top. */
 function showNew() {
