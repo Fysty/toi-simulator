@@ -130,12 +130,23 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   can fill gaps left by the other. The generator reserves room for unseen
   topics as it draws each slot and keeps the original difficulty roll.
   Explicit papers and saved rounds keep their original questions.
-  IOICamp, APIO, IOI and APCS retain their existing draws.
+  IOICamp, IOI and APCS retain their existing draws.
+* APIO uses [past tasks and scoreboards](SOURCES.md#apio) as a guide.
+  Each year independently draws a host, two committee preferences and
+  a difficulty mix (15% friendlier, 40% regular, 30% hard, 15% severe).
+  The 48 problems cover six styles across four difficulty bands. Within
+  a band, primary and secondary preferences get weights 8 and 4, others 1.
+  A paper has three distinct input families, at least two main topics,
+  at most two scored constructions or protocols, and 16–24 subtasks.
+  Draw fresh titles across years and shuffle A–C. Only the host is public.
+  Query and communication budgets use discrete score thresholds. Input
+  restrictions determine which tiny tests an existing solution can check.
+  A solution for a shared special case earns its points only once.
 * Subtask counts (user's notes, 2026-12: 「題目不該有只有 100 分一個子題」,
   「TOI 的題目子題應該要相對多」): every problem has **at least 2** subtasks
   (no single all-or-nothing 100-point problem, APCS included). 區賽 2–3,
-  NHSPC and IOICamp 2–4, 初選 4, APIO and IOI 3–6, and **TOI 一階 / 二階 4–7**,
-  the most of any contest.
+  NHSPC and IOICamp 2–4, 初選 4, **TOI 一階 / 二階 4–7**, IOI 3–6 and
+  **APIO 3–9** (usually 6–8 on ordinary problems).
 * Procedurally generated titles come from `src/data/problemNames.ts` (140+ bilingual titles grouped
   into themes: food, transport, places, school life, festivals, everyday
   life, CP in-jokes). Titles are pure flavour, as in a real contest where the

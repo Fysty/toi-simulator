@@ -21,9 +21,8 @@
 // difficulty: [easiest, hardest] problem difficulty
 // subtasks:   [min, max] subtasks per problem (IOI-style partial scoring).
 //             Minimum is 2 everywhere: no single 100-point all-or-nothing
-//             problem (user's notes: 「題目不該有只有 100 分一個子題」). TOI
-//             (初選, 一階, 二階) uses [4, 7], more than any other contest
-//             (「TOI 的題目子題應該要相對多」).
+//             problem). Authored banks define their own subtask counts.
+//             APIO has 3–9 groups, with the old 3–6 retained for comparisons.
 // awards:     best first; each tier reaches down to a cumulative place:
 //             `top`, a fraction of the field (round(top × size), at least 1), or
 //             `count`, a fixed number of places (wins over `top`). E.g. NHSPC
@@ -185,6 +184,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     qualifies: { id: 'ioi', topK: 4 },
   },
   apio: {
+    problemBank: 'apio',
     zh: '亞太資訊奧林匹亞（APIO）',
     en: 'Asia-Pacific Informatics Olympiad (APIO)',
     entry: 'toi2',

@@ -1,6 +1,7 @@
 // The contest screens: rounds, days, the TOI selection, keyboard and mouse.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { startApio } from '../../demo/apio/paper.ts';
 import { nextMock, startCamp } from '../../demo/toi-camp/paper.ts';
 import { autoPlan } from '../../src/core/autoplay.ts';
 import { weekInfo } from '../../src/core/calendar.ts';
@@ -303,6 +304,30 @@ test('an isolated contest shows generated limits after reading and leaves the ca
   click('contest:finish');
   assert.ok(restarted);
   assert.deepEqual(saved(), career);
+});
+
+test('the APIO preview hides the draw, supports nine subtasks and leaves the career alone', () => {
+  const original = gameAt(3);
+  const game = startApio(3, 74);
+  const host = game.pendingContest!.apio!.host;
+  let replay = false;
+  load(original, { game, restart: () => { replay = true; } });
+  assert.ok(text('header').includes(host.zh));
+  assert.doesNotMatch(text(), /整題範圍|重實作|年度難度/);
+  click('contest:read');
+  click('contest:open:0');
+  assert.equal($$('[data-subtask]').length, 9);
+  key('9');
+  assert.match(text('.planLine'), /\+100/);
+  click('lang');
+  assert.ok(text('header').includes(host.en));
+  click('lang');
+  click('contest:auto');
+  assert.match(text(), /共 301 人/);
+  assert.doesNotMatch(text(), /公布 TOI 決選結果/);
+  click('contest:finish');
+  assert.ok(replay);
+  assert.deepEqual(saved(), original);
 });
 
 test('both camp previews keep the first result and never write a career save', () => {

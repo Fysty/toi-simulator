@@ -85,7 +85,8 @@ function Header({ game, session }: { game: GameState; session: LiveSession }) {
     <header class={cx('top', s.top)}>
       <div>
         <h1>{tr(withRegion(def, def.id, game, true))}</h1>
-        <span>{session.nDays > 1 && `${roundLabel(def, session.day, L)} / ${session.nDays}`}{prev && `　${prev}`}</span>
+        <span>{session.apio && L(`主辦地 · ${session.apio.host.zh}`, `Hosted by ${session.apio.host.en}`)}
+          {session.nDays > 1 && `${roundLabel(def, session.day, L)} / ${session.nDays}`}{prev && `　${prev}`}</span>
       </div>
       <div class="row"><span>{L('考生', 'Contestant')} <strong>{game.player.name}</strong></span><Toggles /></div>
     </header>
