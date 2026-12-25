@@ -14,3 +14,7 @@ button.slot.playing { outline: 0; }
 .hop { display: inline-block; }
 :global(.anim) .hop { animation: hop 0.18s steps(4); }
 @keyframes hop { from { transform: translateY(16px); } 70% { transform: translateY(-2px); } }
+
+/* A slot that a granted 公假 just added. */
+:global(.anim) .gained { animation: gained 0.4s steps(8); }
+@keyframes gained { 0% { transform: scale(0.3); } 55% { transform: scale(1.12); } 80% { transform: scale(0.96); } }

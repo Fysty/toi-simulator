@@ -7,7 +7,7 @@ import { ACTIVITIES, isAvailable } from '../core/activities.ts';
 import { FINAL_WINDOW } from '../core/contestSession.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
 import type { ActivityId, BackgroundId, GameState, HeadId, LiveSession, Look, Message, OutfitId, TopicId } from '../core/types.ts';
-import { calendarEvents, placeOf, shownWeek } from './calendarModel.ts';
+import { calendarEvents, placeOf, shownWeek, slotTimes } from './calendarModel.ts';
 import { isCard } from './cards.ts';
 import { clockNow } from './clock.ts';
 import { reactionTo, verdictIn } from './contest/reaction.ts';
@@ -112,9 +112,7 @@ export function dispatch(c: Command) {
       return playWeek(game);
     case 'leave':
       if (leaveChance(game) === null) return;
-      requestLeave(game); // granted: this week has the extra slots
-      saveGame(game);
-      return update();
+      return askForLeave(game);
     case 'slot':
       ui.slot = c.slot;
       return update();
@@ -242,6 +240,17 @@ function playWeek(game: GameState) {
   ui.playing = { next, cards, step, timer: setTimeout(finishWeek, ui.anim ? WEEK_ANIM_MS : 0) };
   if (ui.anim) update();
   else finishWeek();
+}
+
+/** 請公假: granted, this week has extra slots, which pop in. */
+function askForLeave(game: GameState) {
+  const events = calendarEvents(game).filter((e) => e.week === game.week);
+  const before = slotTimes(game, events);
+  const { granted } = requestLeave(game);
+  saveGame(game);
+  ui.gained = slotTimes(game, events).flatMap((t, i) => (before.some((b) => b.day === t.day && b.from === t.from) ? [] : [i]));
+  ui.act = { clip: granted ? 'fist' : 'wa', at: clockNow() };
+  update();
 }
 
 /** The activities there are now and were not before. */

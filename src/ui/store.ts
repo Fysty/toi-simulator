@@ -52,6 +52,8 @@ export interface UiState {
   news: boolean;
   /** The slot that was just filled; n makes each time different. */
   picked: { slot: number; n: number } | null;
+  /** Slots of this week that a granted 公假 just added. */
+  gained: number[];
   /** What the last submission brought, while animations are on. */
   gain: { problem: number; solved: number[]; points: number } | null;
   /** On the way into the contest hall (Queue.tsx). */
@@ -91,6 +93,7 @@ const initial = (preview?: ContestPreview): UiState => ({
   reacting: null,
   news: false,
   picked: null,
+  gained: [],
   gain: null,
   entering: null,
   bell: false,
@@ -163,6 +166,7 @@ export function update({ fresh = false, top = false } = {}) {
   if (fresh) {
     ui.epoch++;
     ui.picked = null;
+    ui.gained = [];
   }
   if (currentScreen() === 'week') {
     ui.newFrom = journalMark().week === read.week ? read.n : 0;

@@ -80,11 +80,14 @@ test('granted: 6 slots this week, saved; 4 again the next week', () => {
   click('leave');
   assert.deepEqual(saved().leave, { week: g.week, granted: true });
   assert.equal(slotCount(), 6);
+  assert.equal($$('.slots .gained').length, 2, 'the new ones pop in');
+  assert.equal($$('.grid .gained').length, 2);
   assert.equal($$('.grid button').length, 6, 'the timetable shows them too');
   assert.match(note().textContent, /公假准了/);
   assert.ok(button('leave')!.disabled, 'once a week');
   load();
   assert.equal(slotCount(), 6, 'kept on reload');
+  assert.ok(!$('.gained'), 'only once');
   key('6');
   key('Enter');
   closeCards();
@@ -99,6 +102,7 @@ test('refused, by the keyboard: school as usual, and no second try', () => {
   key('P');
   assert.deepEqual(saved().leave, { week: g.week, granted: false });
   assert.equal(slotCount(), 4);
+  assert.ok(!$('.gained'));
   assert.match(note().textContent, /公假沒有准/);
   assert.ok(button('leave')!.disabled);
   key('p');

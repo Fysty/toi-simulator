@@ -92,7 +92,7 @@ function SlotRow({ times, plan, slot }: SlotProps) {
   return (
     <div class={s.slots} style={{ '--n': String(times.length) }}>
       {times.map((t, i) => (
-        <SlotButton key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.slot, i === slot && s.on)}>
+        <SlotButton key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.slot, i === slot && s.on, ui.gained.includes(i) && colours.gained)}>
           <span class={s.when}><Kbd>{i + 1}</Kbd> {L('週', '')}{DAY_NAMES[lang][t.day]} {clock(t.from)}</span>
           <span key={`icon${hop(i)}`} class={cx(s.picture, hop(i) > 0 && colours.hop)}><Icon id={plan[i]} /></span>
           <span key={`name${hop(i)}`} class={hop(i) ? colours.hop : ''}>{tr(ACTIVITIES[plan[i]])}</span>
