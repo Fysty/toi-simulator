@@ -55,7 +55,7 @@ export function handleContest(state: GameState, ev: ContestSlot, info: WeekInfo,
   if (def.id === 'toi1') createCohort(state, def, info.year);
   const field = {
     ...cohortField(state, def, info.year),
-    ...((staged || def.id === 'apio') && { pastTitles: state.results.filter(r => r.contestId === def.id)
+    ...((staged || def.id === 'apio' || def.id === 'ioi') && { pastTitles: state.results.filter(r => r.contestId === def.id)
       .flatMap(r => (r.days ?? []).flatMap(d => d.problems.map(p => p.name.zh))) }),
   };
   if (staged) campWeek(state, def, 0, ctx, info);

@@ -12,6 +12,7 @@ import { describeImplementation } from './implementation.ts';
 import { generateProblems, compactProblem, planPapers } from './problems.ts';
 import { drawPrelim } from './prelim.ts';
 import { drawSchool } from './school.ts';
+import { drawIoi, makeIoiNpc } from './ioi.ts';
 import { drawApio } from './apio.ts';
 import { drawCamp } from './camp.ts';
 import { rankContest, cutoffGap } from './ranking.ts';
@@ -26,6 +27,14 @@ import type {
 /** Weeks between rounds for a contest def (0 = all rounds in one week). */
 export const roundGap = (def: Pick<ContestDef, 'days' | 'dayGap'>) => ((def.days ?? 1) > 1 ? Math.max(0, Math.floor(Number(def.dayGap) || 0)) : 0);
 
+interface ContestOptions extends SessionMeta {
+  npcs?: Entity[];
+  papers?: Problem[][];
+  pastTitles?: string[];
+  /** Balance studies can observe individual scores without growing a save. */
+  onNpcDay?: (day: number, npc: number, scores: readonly number[]) => void;
+}
+
 /**
  * Start a contest session for the player. NPC scores are simulated up front.
  * meta (optional) is copied onto the session, e.g. { week, year, focus }.
@@ -37,12 +46,12 @@ export const roundGap = (def: Pick<ContestDef, 'days' | 'dayGap'>) => ((def.days
  *   result; resume with nextDay(). Headless play never sets it, and the pause
  *   draws no randomness, so the rng sequence is the same either way.
  */
-export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: SessionMeta & { npcs?: Entity[]; papers?: Problem[][]; pastTitles?: string[] } = {}): Session {
+export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: ContestOptions = {}): Session {
   // meta.npcs (optional): the NPC entities to play against instead of sampling
   // def.field (a selection camp cohort, see selection.ts). Not stored on the
   // session; meta.cohort (stored) says who they are, and per-round 100-point
   // counts are kept for the tie-breaks.
-  const { npcs: given, papers: supplied, pastTitles, ...meta } = metaIn;
+  const { npcs: given, papers: supplied, pastTitles, onNpcDay, ...meta } = metaIn;
   const nDays = def.days ?? 1;
   const dayGap = meta.staged ? roundGap(def) : 0;
   let dayEvent: DayEvent | null = null;
@@ -54,9 +63,11 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   }
   const extra = Math.max(0, Number(dayEvent?.extraMinutes) || 0);
   const durations = Array.from({ length: nDays }, (_, d) => def.duration + (d === 0 ? extra : 0));
+  const bank = def.problemBank;
+  const sampleNpc = bank === 'ioi' ? makeIoiNpc : makeNpc;
   const npcs = given
     ? given.map((e) => ({ ...e, skills: { ...e.skills } }))
-    : Array.from({ length: def.field.size }, () => makeNpc(rng, def.field));
+    : Array.from({ length: def.field.size }, () => sampleNpc(rng, def.field));
   const npcTotals = new Array<number>(npcs.length).fill(0);
   const npcByDay: number[][] = []; // per-round NPC scores, kept only for staged contests (interim standings)
   const npcPerfect: number[][] = []; // per-round NPC counts of 100-point problems (cohort sessions only)
@@ -66,9 +77,14 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   const used = new Set(meta.usedNames ?? []);
   // Explicit papers (including historical demo codes) take precedence.
   let papers = supplied;
-  const bank = def.problemBank;
   if (bank === 'toi1' || bank === 'toi2') {
     if (!supplied?.some(Boolean)) papers = drawCamp(bank, def.topicRule!, rng, pastTitles);
+  } else if (bank === 'ioi') {
+    if (!supplied?.some(Boolean)) {
+      const { edition, days } = drawIoi(rng, pastTitles);
+      meta.ioi = edition;
+      papers = days;
+    }
   } else if (bank === 'apio') {
     if (!supplied?.[0]) {
       const { edition, problems } = drawApio(rng, pastTitles);
@@ -96,6 +112,7 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
     npcs.forEach((npc, k) => {
       npc.form = normal(rng, 0, 4);
       const sum = simulateRun(npc, field, durations[d], rng);
+      onNpcDay?.(d, k, sum.perProblem);
       npcTotals[k] += sum.score;
       day.push(sum.score);
       perfect.push(sum.perProblem.filter((x) => x >= 100).length);

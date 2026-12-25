@@ -130,7 +130,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   can fill gaps left by the other. The generator reserves room for unseen
   topics as it draws each slot and keeps the original difficulty roll.
   Explicit papers and saved rounds keep their original questions.
-  IOICamp, IOI and APCS retain their existing draws.
+  IOICamp and APCS retain their existing draws.
 * APIO uses [past tasks and scoreboards](SOURCES.md#apio) as a guide.
   Each year independently draws a host, two committee preferences and
   a difficulty mix (15% friendlier, 40% regular, 30% hard, 15% severe).
@@ -142,10 +142,27 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   Query and communication budgets use discrete score thresholds. Input
   restrictions determine which tiny tests an existing solution can check.
   A solution for a shared special case earns its points only once.
+* IOI draws both days together from 72 bilingual problems, using
+  [past tasks and results](SOURCES.md#ioi) as a guide. A year can be
+  friendly (15%), regular (55%), hard (25%) or severe (5%). Across the
+  six problems there are at least four primary topics, six distinct input
+  families and one to three special formats. Shuffle each day separately
+  and avoid titles already seen in the career. Each subtask has its own
+  skill requirement. At least one day-one problem takes at most five
+  minutes to read, starts at skill 27 or below and offers at least 40
+  points at skill requirements up to 68. In 85% of years this problem
+  has a full solution at 77 or below. Some years put the easiest full
+  solution on day two. In every friendly year and half of regular years,
+  the easiest of the six full solutions takes about 22% less time to
+  write. Its skill requirement drops to 60 or one above the preceding
+  subtask, whichever is higher. All partial solutions keep their original
+  requirements and costs. Output-only tasks use construction score tiers.
+  Only the final combined score counts for medals.
 * Subtask counts (user's notes, 2026-12: 「題目不該有只有 100 分一個子題」,
   「TOI 的題目子題應該要相對多」): every problem has **at least 2** subtasks
   (no single all-or-nothing 100-point problem, APCS included). 區賽 2–3,
-  NHSPC and IOICamp 2–4, 初選 4, **TOI 一階 / 二階 4–7**, IOI 3–6 and
+  NHSPC and IOICamp 2–4, 初選 4, **TOI 一階 / 二階 4–7**, **IOI 3–10**
+  (6–10 on ordinary problems) and
   **APIO 3–9** (usually 6–8 on ordinary problems).
 * Procedurally generated titles come from `src/data/problemNames.ts` (140+ bilingual titles grouped
   into themes: food, transport, places, school life, festivals, everyday
@@ -271,7 +288,11 @@ a bye in 63.8% of contests (76.7% before). Run `scripts/schoolBalance.ts`
 with and without `--generated` to compare single contests.
 
 Field means after retuning: 區賽 26 · NHSPC 51 · 初選 38 · 一階 63 (29 NPCs) ·
-二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62.
+二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62 before adjustment.
+For sampled IOI opponents whose eight topic skills average below 50, subtract
+1.35 times the gap to 50 from each topic and 90% of that adjustment from
+speed, implementation and debugging. Each stat has a floor of zero. This
+widens the spread at the bottom without changing stronger entrants.
 Field means are strengths on the game's scoring curve; they sit somewhat above
 the literal skill scale in §3.1 because more partial credit is now available.
 
