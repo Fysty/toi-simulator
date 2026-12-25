@@ -232,6 +232,34 @@ test('writing keeps one draft across reloads and choosing how to test costs no t
   assert.equal(after.lastSubmit === null, result.mismatch);
 });
 
+test('combined checks show the number of solutions, survive cancel and explain missing cases', () => {
+  openContest();
+  click('contest:read:0');
+  const game = saved();
+  const live = game.pendingContest!.run!;
+  const p = live.problems[0];
+  p.testCosts = { reference: 5, script: 2 };
+  for (const j of [0, 1]) {
+    p.subtasks[j].covers = [];
+    p.subtasks[j].checks = [{
+      id: 'basic', sources: [], generator: 2, execute: 2, rows: [{ input: String(j), expected: '0' }],
+    }];
+  }
+  live.progress[0].draft = { set: [0, 1], version: 1, verdict: { kind: 'ac' } };
+  load(game);
+  const written = run();
+  click('contest:test:0');
+  assert.match(text('dialog'), /抽查 2 個子題.*最多 3 筆.*涵蓋 2 個子題.*建置.*執行/s);
+  assert.doesNotMatch(text('dialog'), /basic|verdict|AC|WA/);
+  key('Escape');
+  load();
+  assert.deepEqual(run(), written);
+  delete p.subtasks[0].checks;
+  load(game);
+  assert.match(text(), /子題 1 缺少測資，無法對拍/);
+  assert.ok(!has('contest:test:0'));
+});
+
 test('an isolated contest shows generated limits after reading and leaves the career save untouched', () => {
   openContest();
   const career = saved();

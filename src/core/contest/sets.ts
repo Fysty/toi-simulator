@@ -34,6 +34,10 @@ export function validSet(pr: Problem, st: Progress, subtasks: number[] | null | 
   return S;
 }
 
+/** Solutions actually required by a valid set, excluding groups covered for points. */
+export const solutionTargets = (pr: Problem, set: number[]) =>
+  set.filter((j) => !set.some((k) => pr.subtasks[k].covers?.includes(j)));
+
 export const isRetry = (st: Progress, S: number[] | null | undefined) => (S ?? []).some((j) => st.failed[j]);
 
 // The true problem as a "view" (what the engine judges with).
@@ -68,7 +72,9 @@ export function setInfo(run: Run, i: number, S: number[], view: PerceivedProblem
   const hc = new Set(pr.subtasks[h].covers ?? []);
   let p = cost(h).p;
   for (const j of S) if (j !== h && !hc.has(j)) p *= (1 - EXTRA_IDEA) * (0.7 + 0.3 * cost(j).p);
-  const ms = closure.map((j) => cost(j).minutes).sort((a, b) => b - a);
+  // An authored time already includes the groups this solution covers.
+  const work = pr.subtasks[h].writeMinutes == null ? closure : solutionTargets(pr, S);
+  const ms = work.map((j) => cost(j).minutes).sort((a, b) => b - a);
   const minutes = ms[0] + SET_DISCOUNT * ms.slice(1).reduce((a, b) => a + b, 0);
   return { kind: 'attempt', minutes, p, gain, hardest: h, set: S, closure, costs, retry: isRetry(st, S), bonus: cost(h).bonus } satisfies AttemptInfo;
 }

@@ -1,7 +1,7 @@
 // The shapes of the game: the saved state, the contest engine and the content
 // tables. Types only, so this file disappears at run time.
 
-import type { Complexity, Draft, DraftView, Shape, TestKind, TestKit } from './contest/stressTypes.ts';
+import type { CheckBatch, Complexity, Draft, DraftView, Shape, TestKind, TestKit } from './contest/stressTypes.ts';
 
 // ---------- basics ----------
 export type Lang = 'zh' | 'en';
@@ -334,6 +334,9 @@ export interface Entity {
 }
 
 export interface Subtask {
+  /** Optional base cost for writing this solution, including covered groups. */
+  writeMinutes?: number;
+  checks?: CheckBatch[];
   rule?: Text;
   /** The small inputs this solution supports and how hard it is to implement. */
   shape?: Shape;
@@ -356,6 +359,8 @@ export interface TopicMix {
   secondary?: TopicId;
 }
 export interface Problem extends TopicMix {
+  readMinutes?: number;
+  testCosts?: { reference: number; script: number };
   limits?: Text;
   testKind?: TestKind;
   referenceSubtask?: number;

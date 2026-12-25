@@ -33,12 +33,12 @@ export const roundGap = (def: Pick<ContestDef, 'days' | 'dayGap'>) => ((def.days
  *   result; resume with nextDay(). Headless play never sets it, and the pause
  *   draws no randomness, so the rng sequence is the same either way.
  */
-export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: SessionMeta & { npcs?: Entity[] } = {}): Session {
+export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: SessionMeta & { npcs?: Entity[]; papers?: Problem[][] } = {}): Session {
   // meta.npcs (optional): the NPC entities to play against instead of sampling
   // def.field (a selection camp cohort, see selection.ts). Not stored on the
   // session; meta.cohort (stored) says who they are, and per-round 100-point
   // counts are kept for the tie-breaks.
-  const { npcs: given, ...meta } = metaIn;
+  const { npcs: given, papers, ...meta } = metaIn;
   const nDays = def.days ?? 1;
   const dayGap = meta.staged ? roundGap(def) : 0;
   let dayEvent: DayEvent | null = null;
@@ -61,20 +61,28 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   // 二模 included: every round's problems are generated here, up front).
   const used = new Set(meta.usedNames ?? []);
   for (let d = 0; d < nDays; d++) {
-    const problems = generateProblems(def, rng, d, { used });
+    // Optional supplied papers are shared by the field and the player.
+    const paper = papers?.[d];
+    const problems = paper ?? generateProblems(def, rng, d, { used });
+    if (paper) for (const p of paper) used.add(p.name.zh);
+    // As with generated problems, the player's debug modifiers only apply
+    // after the NPC simulation. Both use the same question and base times.
+    const field = paper?.map((p) => ({
+      ...p, subtasks: p.subtasks.map((sub) => ({ ...sub, complexity: undefined })),
+    })) ?? problems;
     problemsByDay.push(problems);
     const day: number[] = [];
     const perfect: number[] = [];
     npcs.forEach((npc, k) => {
       npc.form = normal(rng, 0, 4);
-      const sum = simulateRun(npc, problems, durations[d], rng);
+      const sum = simulateRun(npc, field, durations[d], rng);
       npcTotals[k] += sum.score;
       day.push(sum.score);
       perfect.push(sum.perProblem.filter((x) => x >= 100).length);
     });
     // Keep the NPC field and its random stream unchanged. Derive the player's
     // implementation costs and legal stress inputs from this same paper.
-    for (const problem of problems) describeImplementation(problem);
+    if (!paper) for (const problem of problems) describeImplementation(problem);
     npcByDay.push(day);
     npcPerfect.push(perfect);
   }

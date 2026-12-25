@@ -27,7 +27,7 @@ import {
   freshEyes,
   refreshStuck,
 } from './rules.ts';
-import { coverClosure, validSet, isRetry, attemptInfo } from './sets.ts';
+import { coverClosure, validSet, isRetry, attemptInfo, solutionTargets } from './sets.ts';
 import { compareDraft, selectedPlan, submissionReason, submittedDraft } from './stress.ts';
 import type { TestStep, Verdict } from './stressTypes.ts';
 import { initBelief, observe } from './beliefs.ts';
@@ -412,9 +412,7 @@ function accept(run: Run, i: number, S: number[], rng: Rng) {
   delete st.draft;
   // Older saves have no record of which solutions were actually written.
   st.implemented ??= st.solved.map(() => false);
-  for (const j of S) {
-    if (!S.some((k) => pr.subtasks[k].covers?.includes(j))) st.implemented[j] = true;
-  }
+  for (const j of solutionTargets(pr, S)) st.implemented[j] = true;
   const now = coverClosure(pr, S).filter((j) => !st.solved[j]);
   const retry = isRetry(st, S);
   let points = 0;

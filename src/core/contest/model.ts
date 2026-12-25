@@ -48,8 +48,8 @@ export const solveChance = (eff: number, req: number) => sigmoid((eff - req) / 5
 // clock where skill barely matters.
 export const pointsFactor = (points = 25) => clamp(Math.sqrt(points / 25), 0.5, 1.6);
 
-export function solveMinutes(e: Entity, subtask: Pick<Subtask, 'req' | 'points'>, eff: number) {
-  const base = (12 + subtask.req * 0.4) * pointsFactor(subtask.points);
+export function solveMinutes(e: Entity, subtask: Pick<Subtask, 'req' | 'points' | 'writeMinutes'>, eff: number) {
+  const base = subtask.writeMinutes ?? (12 + subtask.req * 0.4) * pointsFactor(subtask.points);
   const speedFactor = clamp(1.6 - e.speed / 100, 0.6, 1.6);
   return base * speedFactor * implTimeFactor(e) * (1 + Math.max(0, subtask.req - eff) / 25);
 }

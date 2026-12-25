@@ -71,7 +71,11 @@ export const addStress = (me: Entity, d: number) => (me.stress = clamp(me.stress
 
 /** Minutes to read problem i, or (i undefined) to read every unread problem at once. */
 export function readMinutes(run: Run, i?: number | null) {
-  if (i !== undefined && i !== null) return READ_ONE;
+  if (i !== undefined && i !== null) return run.problems?.[i]?.readMinutes ?? READ_ONE;
+  if (run.problems?.some((p) => p.readMinutes !== undefined)) {
+    const total = run.progress.reduce((sum, st, j) => sum + (st.read ? 0 : run.problems[j].readMinutes ?? READ_ONE), 0);
+    return Math.min(total, READ_BULK_BASE + Math.round(total * READ_BULK_EACH / READ_ONE));
+  }
   const n = run.progress.filter((p) => !p.read).length;
   return n ? READ_BULK_BASE + READ_BULK_EACH * n : 0;
 }
