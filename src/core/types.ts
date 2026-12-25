@@ -295,8 +295,8 @@ export interface ProblemSetDef {
 
 /** See data/contests.ts for what each field means. */
 export interface ContestDef extends ProblemSetDef, Text {
-  /** Optional fixed slot pools for new contest sessions. */
-  problemBank?: 'toiPrelim' | 'nhspc' | RegionalMix;
+  /** Optional authored problem pools for new contest sessions. */
+  problemBank?: 'toiPrelim' | 'nhspc' | 'toi1' | 'toi2' | RegionalMix;
   id: ContestId;
   entry: 'open' | ContestId | ((p: Player, year: number) => boolean);
   skipIf?: ContestId;

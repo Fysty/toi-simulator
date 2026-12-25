@@ -12,6 +12,7 @@ import { describeImplementation } from './implementation.ts';
 import { generateProblems, compactProblem, planPapers } from './problems.ts';
 import { drawPrelim } from './prelim.ts';
 import { drawSchool } from './school.ts';
+import { drawCamp } from './camp.ts';
 import { rankContest, cutoffGap } from './ranking.ts';
 import { DAY_EVENT_CHANCE } from './rules.ts';
 import { newRun, actRun, runSummary } from './run.ts';
@@ -35,12 +36,12 @@ export const roundGap = (def: Pick<ContestDef, 'days' | 'dayGap'>) => ((def.days
  *   result; resume with nextDay(). Headless play never sets it, and the pause
  *   draws no randomness, so the rng sequence is the same either way.
  */
-export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: SessionMeta & { npcs?: Entity[]; papers?: Problem[][] } = {}): Session {
+export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: SessionMeta & { npcs?: Entity[]; papers?: Problem[][]; pastTitles?: string[] } = {}): Session {
   // meta.npcs (optional): the NPC entities to play against instead of sampling
   // def.field (a selection camp cohort, see selection.ts). Not stored on the
   // session; meta.cohort (stored) says who they are, and per-round 100-point
   // counts are kept for the tie-breaks.
-  const { npcs: given, papers: supplied, ...meta } = metaIn;
+  const { npcs: given, papers: supplied, pastTitles, ...meta } = metaIn;
   const nDays = def.days ?? 1;
   const dayGap = meta.staged ? roundGap(def) : 0;
   let dayEvent: DayEvent | null = null;
@@ -64,8 +65,11 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   const used = new Set(meta.usedNames ?? []);
   // Explicit papers (including historical demo codes) take precedence.
   let papers = supplied;
-  if (def.problemBank && !supplied?.[0]) {
-    papers = [def.problemBank === 'toiPrelim' ? drawPrelim(rng) : drawSchool(def, rng)];
+  const bank = def.problemBank;
+  if (bank === 'toi1' || bank === 'toi2') {
+    if (!supplied?.some(Boolean)) papers = drawCamp(bank, def.topicRule!, rng, pastTitles);
+  } else if (bank && !supplied?.[0]) {
+    papers = [bank === 'toiPrelim' ? drawPrelim(rng) : drawSchool(def, rng)];
   }
   // Other contests retain their original day-by-day RNG order.
   const planned = planPapers(def, rng, used, papers);

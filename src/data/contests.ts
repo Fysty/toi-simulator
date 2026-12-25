@@ -134,6 +134,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     qualifies: { id: 'toi1', topK: 24 },
   },
   toi1: {
+    problemBank: 'toi1',
     topicRule: { minDistinct: 4, maxPerTopic: 3 },
     zh: 'TOI 一階選訓營',
     en: 'TOI Stage-1 Selection Camp',
@@ -156,6 +157,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     qualifies: { id: 'toi2', topK: 12 },
   },
   toi2: {
+    problemBank: 'toi2',
     topicRule: { minDistinct: 4, maxPerTopic: 3 },
     zh: 'TOI 二階選訓營',
     en: 'TOI Stage-2 Selection Camp',
