@@ -152,7 +152,35 @@ function render() {
   if (!fresh) for (const [name, top] of scrolls) { const el = app.querySelector(`[data-scroll="${name}"]`); if (el) el.scrollTop = top; }
   if (focusOn) app.querySelector(`[data-action="${focusOn}"]`)?.focus();
   fresh = false;
+  hoverHint();
 }
+
+// Mouse over a subtask: frame it and the ones it includes, and show what a click
+// would add, drop and cost. Only touches classes and text, so nothing re-renders under the mouse.
+let hovered = null; // data-action of the subtask under the mouse
+function hoverHint() {
+  const marks = ['pointed', 'included', 'adds', 'drops'];
+  for (const el of app.querySelectorAll?.(marks.map((m) => `.sub.${m}`).join()) ?? []) el.classList.remove(...marks);
+  for (const el of app.querySelectorAll?.('.plan-next') ?? []) el.textContent = '';
+  const chip = hovered && app.querySelector?.(`[data-action="${hovered}"][data-next]`);
+  if (!chip) return;
+  const i = hovered.split(':')[2];
+  const mark = (list, cls) => {
+    for (const j of list.split(',').filter(Boolean)) app.querySelector(`[data-action="c:sel:${i}:${j}"]`)?.classList.add(cls);
+  };
+  chip.classList.add('pointed');
+  mark(chip.dataset.covers, 'included');
+  mark(chip.dataset.adds, 'adds');
+  mark(chip.dataset.drops, 'drops');
+  const next = app.querySelector(`.plan-next[data-plan="${i}"]`);
+  if (next) next.textContent = ` → ${chip.dataset.next}`;
+}
+document.addEventListener('pointerover', (ev) => {
+  const now = ev.pointerType === 'mouse' ? (ev.target?.closest?.('[data-next]')?.dataset.action ?? null) : null;
+  if (now === hovered) return;
+  hovered = now;
+  hoverHint();
+});
 
 const kbd = (k) => `<kbd>${k}</kbd>`;
 
@@ -193,10 +221,11 @@ function renderHelp() {
       <tr><th colspan="2">${L('比賽中', 'During a contest')}</th></tr>
       ${row(['A', '…', 'K'], L('選題（用題號）', 'Pick a problem by its label'))}
       ${row(['↑', '↓'], L('上一題 / 下一題', 'Previous / next problem'))}
+      ${row(['↵'], L('進入單題頁', 'Open its page'))}
+      ${row(['Backspace'], L('回總覽', 'Back to the overview'))}
       ${row(['V'], L('切換總覽和單題頁', 'Switch between overview and problem page'))}
-      ${row(['R'], L('讀這一題', 'Read it'))}
       ${row(['1', '…', '9'], L('勾選 / 取消第 N 個子題', 'Tick / untick subtask N'))}
-      ${row(['↵', 'W'], L('寫選好的子題（或除錯、壓常）', 'Write the ticked subtasks (or debug / optimize)'))}
+      ${row(['W'], L('讀題；寫選好的子題（或除錯、壓常）', 'Read it; write the ticked subtasks (or debug / optimize)'))}
       ${row(['T'], L('對拍', 'Stress-test'))}
       ${row(['O'], L('壓常 / 除錯重交', 'Optimize / debug & resubmit'))}
       ${row(['⇧H'], L('唬爛', 'Hack it'))}

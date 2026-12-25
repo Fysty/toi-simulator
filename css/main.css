@@ -196,7 +196,7 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 }
 @media (max-width: 800px) {
   .main-screen { padding: 8px; }
-  .shell kbd, .shell [data-action="help"], .key-hint, .pslot svg.icon { display: none; }
+  .pslot svg.icon { display: none; }
   .desk { display: flex; flex-direction: column; }
   .plan.banner { order: -1; } /* the button to go on comes first */
   /* You: the room as a low banner (cut at the top and bottom), then stats and skills in two columns. */

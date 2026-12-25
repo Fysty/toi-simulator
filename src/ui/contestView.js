@@ -44,8 +44,8 @@ function statusOf(v, L) {
 const feel = (p, L) =>
   p >= 0.85 ? L('穩', 'easy') : p >= 0.55 ? L('應該可以', 'likely') : p >= 0.25 ? L('有機會', 'maybe') : p >= 0.08 ? L('很難', 'hard') : L('沒頭緒', 'no clue');
 
-const btn = (action, label, enabled, cls = '', title = '') =>
-  `<button data-action="${action}" ${enabled ? '' : 'disabled'} class="${cls}"${title ? ` title="${title}"` : ''}>${label}</button>`;
+const btn = (action, label, enabled, cls = '', title = '', attrs = '') =>
+  `<button data-action="${action}" ${enabled ? '' : 'disabled'} class="${cls}"${title ? ` title="${title}"` : ''}${attrs}>${label}</button>`;
 
 // ---------- subtask selection (UI-only, never saved) ----------
 // Which subtasks the player has ticked for the next attempt, per contest day and
@@ -58,40 +58,33 @@ const retryable = (s, i, j) => canAct(s.run, { type: 'attempt', problem: i, subt
 const openSubtasks = (v, s, i) =>
   (v.subtasks ?? []).map((x, j) => (x.solved || (x.failed && !(s && retryable(s, i, j))) ? -1 : j)).filter((j) => j >= 0);
 
-// Default: the fresh subtask that looks quickest to write; a stuck one only
-// when nothing fresh is left.
-function defaultSelection(s, i, v) {
-  let best = null;
-  for (const j of openSubtasks(v, s, i)) {
-    const info = perceivedAttempt(s, i, [j]);
-    const m = (v.subtasks[j].failed ? 1e6 : 0) + (Number.isFinite(info?.minutes) ? info.minutes : 1e5);
-    if (!best || m < best.m) best = { j, m };
-  }
-  return best ? [best.j] : [];
-}
-
-/** The current selection for problem i: the player's own picks, else the default. */
+/** The subtasks ticked for problem i. Nothing is ticked until the player does it. */
 function selectionFor(s, i, v = problemView(s, i)) {
   const open = new Set(openSubtasks(v, s, i));
-  const mine = selections.get(selKey(s, i));
-  if (mine) return mine.filter((j) => open.has(j));
-  return defaultSelection(s, i, v);
+  return (selections.get(selKey(s, i)) ?? []).filter((j) => open.has(j));
 }
 
 function toggleSelection(s, i, j) {
   const v = problemView(s, i);
   if (!v.read || !openSubtasks(v, s, i).includes(j)) return;
   const key = selKey(s, i);
-  // The first click replaces the default pick instead of adding to it.
-  let sel = selections.has(key) ? selectionFor(s, i, v) : [];
-  if (!selections.has(key) && selectionFor(s, i, v).includes(j)) sel = [j];
-  if (sel.includes(j)) sel = sel.filter((k) => k !== j);
-  else {
-    // A subtask this one already covers no longer needs its own pick.
-    const covers = new Set(v.subtasks[j].covers ?? []);
-    sel = [...sel.filter((k) => !covers.has(k)), j].sort((a, b) => a - b);
-  }
-  selections.set(key, sel);
+  selections.set(key, toggled(v, selectionFor(s, i, v), j));
+}
+
+/** The selection after clicking subtask j. */
+function toggled(v, sel, j) {
+  if (sel.includes(j)) return sel.filter((k) => k !== j);
+  // A subtask this one already covers no longer needs its own pick.
+  const covers = new Set(v.subtasks[j].covers ?? []);
+  return [...sel.filter((k) => !covers.has(k)), j].sort((a, b) => a - b);
+}
+
+/** What an action would take and give: 「約 24 分鐘・應該可以・+53 分」. */
+function planText(info, L) {
+  const minutes = L(`約 ${Math.round(info.minutes)} 分鐘`, `~${Math.round(info.minutes)} min`);
+  if (info.kind !== 'attempt') return minutes;
+  const bonus = Math.round(Number(info.bonus) || 0);
+  return [minutes, feel(info.p, L), L(`+${Math.round(info.gain)} 分`, `+${Math.round(info.gain)} pts`), bonus > 0 ? `💡+${bonus}` : ''].filter(Boolean).join(L('・', ' · '));
 }
 
 // ---------- keyboard focus (UI-only, never saved) ----------
@@ -103,8 +96,8 @@ function focusOf(s) {
   return focused.i < s.run.problems.length ? focused.i : null;
 }
 // Plain keys inside a contest. Letters a–k are problem labels; the per-problem
-// actions use r w t o (past k) or Shift, so they never clash with a label.
-const ACTION_KEYS = new Set(['r', 'w', 't', 'o', 'v']);
+// actions use w t o v (past k) or Shift, so they never clash with a label.
+const ACTION_KEYS = new Set(['w', 't', 'o', 'v']);
 
 // The open problem page, or null for the overview (how every contest day starts).
 let page = null; // dayKey
@@ -127,6 +120,11 @@ export function contestKey(state, key, shift = false) {
     if (i === null) return null;
     if (pageOf(s) !== null) page = null;
     else focused = null;
+    return 'render';
+  }
+  if (key === 'Backspace') {
+    if (pageOf(s) === null) return null;
+    page = null;
     return 'render';
   }
   if (key === 'ArrowDown' || key === 'ArrowUp') {
@@ -152,10 +150,10 @@ export function contestKey(state, key, shift = false) {
   if (i === null) return null;
   const v = problemView(s, i);
   if (k === 'v') return pageOf(s) === null ? `c:open:${i}` : 'c:over';
-  if (k === 'r') return `c:read:${i}`;
+  if (k === 'Enter') return pageOf(s) === null ? `c:open:${i}` : null;
   if (k === 't') return `c:test:${i}`;
   if (/^[0-9]$/.test(k)) return `c:sel:${i}:${k === '0' ? 9 : Number(k) - 1}`;
-  if (k === 'Enter' || k === 'w' || k === 'o') {
+  if (k === 'w' || k === 'o') {
     if (!v.read) return k === 'o' ? null : `c:read:${i}`;
     const info = perceivedAttempt(s, i, v.status === 'idle' ? selectionFor(s, i, v) : undefined);
     if (info?.kind === 'optimize') return `c:optimize:${i}`;
@@ -202,7 +200,7 @@ function problemParts(s, i, h) {
   const k = (key) => (isFocus && h.kbd ? h.kbd(key) : '');
   const base = { v, status, scls, isFocus };
   if (!v.read) {
-    return { ...base, main: btn(`c:read:${i}`, `📖 ${L('讀題', 'Read')} <small>~${Math.round(readMinutes(run, i))}′</small>${k('R')}`, canAct(run, { type: 'read', problem: i }), 'primary') };
+    return { ...base, main: btn(`c:read:${i}`, `📖 ${L('讀題', 'Read')} <small>~${Math.round(readMinutes(run, i))}′</small>${k('W')}`, canAct(run, { type: 'read', problem: i }), 'primary') };
   }
   // Stuck is not final: a problem whose open subtasks all failed can still be rethought.
   const editable = v.status === 'idle' && !v.hacked && !run.over;
@@ -230,31 +228,44 @@ function problemParts(s, i, h) {
         j < 10 ? L(`鍵 ${(j + 1) % 10}`, `key ${(j + 1) % 10}`) : '',
       ].filter(Boolean).join(L('；', '; '));
       const mark = !sub.failed || sub.solved ? '' : again || sub.insight > 0 ? insightDots(sub.insight) : '✗';
-      return btn(`c:sel:${i}:${j}`, `${sub.points}${mark}`, canPick, `sub ${state}`.trim(), esc(tip));
+      // For the mouse: what this subtask includes, and what clicking it would change (see hoverHint in app.js).
+      const next = canPick ? toggled(v, sel, j) : [];
+      const info = next.length ? perceivedAttempt(s, i, next) : null;
+      const after = closureOf(v, next);
+      const open = v.subtasks.map((_, k) => k).filter((k) => !v.subtasks[k].solved);
+      const list = (test) => open.filter(test).join(',');
+      const hint = canPick ? ` data-covers="${list((k) => also.includes(k))}" data-adds="${list((k) => after.has(k) && !cover.has(k))}" data-drops="${list((k) => cover.has(k) && !after.has(k))}" data-next="${esc(info ? planText(info, L) : L('不寫', 'nothing'))}"` : '';
+      return btn(`c:sel:${i}:${j}`, `${sub.points}${mark}`, canPick, `sub ${state}`.trim(), esc(tip), hint);
     });
   let main = '';
   const info = perceivedAttempt(s, i, v.status === 'idle' ? sel : undefined);
+  // What the main button would do goes next to it, so the button keeps its size.
+  let plan = '';
   if (info?.kind === 'optimize') {
-    main = btn(`c:optimize:${i}`, `${L('壓常', 'Optimize')} <small>~${Math.round(info.minutes)}′</small>${k('↵')}`, canAct(run, { type: 'optimize', problem: i }), 'primary');
+    plan = planText(info, L);
+    main = btn(`c:optimize:${i}`, `${L('壓常', 'Optimize')}${k('W')}`, canAct(run, { type: 'optimize', problem: i }), 'primary');
   } else if (info?.kind === 'debug') {
-    main = btn(`c:attempt:${i}`, `${L('除錯重交', 'Debug & resubmit')} <small>~${Math.round(info.minutes)}′</small>${k('↵')}`, canAct(run, { type: 'attempt', problem: i }), 'primary');
+    plan = planText(info, L);
+    main = btn(`c:attempt:${i}`, `${L('除錯重交', 'Debug & resubmit')}${k('W')}`, canAct(run, { type: 'attempt', problem: i }), 'primary');
   } else if (info?.kind === 'attempt' && sel.length) {
     const retry = info.retry ?? sel.some((j) => v.subtasks[j]?.failed);
-    const bonus = Math.round(Number(info.bonus) || 0);
+    plan = planText(info, L);
     main = btn(
       `c:attempt:${i}`,
-      `${retry ? L('換個角度再想', 'Rethink') : L('寫這些子題', 'Write these')} <small>~${Math.round(info.minutes)}′ · ${feel(info.p, L)} · +${Math.round(info.gain)}${bonus > 0 ? ` · 💡+${bonus}` : ''}</small>${k('↵')}`,
+      `${retry ? L('換個角度再想', 'Rethink') : L('寫這些子題', 'Write these')}${k('W')}`,
       canAct(run, { type: 'attempt', problem: i, subtasks: sel }),
       'primary',
       retry ? esc(L('之前卡住的子題：這次從別的角度想，累積的想法會加分', 'A subtask you got stuck on: think about it from another angle; the ideas you collected help')) : '',
     );
   } else if (editable && openSubtasks(v, s, i).length) {
-    main = btn(`c:attempt:${i}`, `${L('寫這些子題', 'Write these')} <small>${L('先選子題', 'pick subtasks')}</small>`, false, 'primary');
+    plan = `<span class="muted">${L('先選要寫的子題', 'Pick subtasks to write')}</span>`;
+    main = btn(`c:attempt:${i}`, `${L('寫這些子題', 'Write these')}${k('W')}`, false, 'primary');
   }
+  const planLine = `<div class="plan-line small">${plan}<span class="plan-next" data-plan="${i}"></span></div>`;
   const test = btn(`c:test:${i}`, `${L('對拍', 'Stress-test')}${k('T')}`, canAct(run, { type: 'test', problem: i }));
   const hack = btn(`c:hack:${i}`, `${L('唬爛', 'Hack it')}${k('⇧H')}`, canAct(run, { type: 'hack', problem: i }));
   const est = Number.isFinite(v.difficultyEst) ? `≈${Math.round(v.difficultyEst)}` : '?';
-  return { ...base, chipList, main, test, hack, est, cover, sel };
+  return { ...base, chipList, main, planLine, test, hack, est, cover, sel };
 }
 
 // The second button is for phones, which have no task list on the side.
@@ -262,7 +273,7 @@ const nameButton = (i, v, { L, tr, esc }) => `<button class="link" data-action="
 
 function liveRow(s, i, h) {
   const { L, esc } = h;
-  const { v, status, scls, isFocus, chipList, main, test, hack, est } = problemParts(s, i, h);
+  const { v, status, scls, isFocus, chipList, main, planLine, test, hack, est } = problemParts(s, i, h);
   const cls = [v.read ? '' : 'unread', isFocus ? 'focus' : ''].filter(Boolean).join(' ');
   if (!v.read) {
     return `<tr class="${cls}" data-problem="${i}">
@@ -277,7 +288,7 @@ function liveRow(s, i, h) {
   return `<tr${cls ? ` class="${cls}"` : ''} data-problem="${i}">
     <td><strong>${esc(v.label)}</strong></td>
     <td class="pcell">${nameButton(i, v, h)}${beliefLine(v, h)}
-      <div class="subs">${chipList.join('')}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div></td>
+      <div class="subs">${chipList.join('')}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div>${planLine}</td>
     <td class="num">${est}</td>
     <td class="${scls}"${v.stuck ? ` title="${esc(L('目前的子題都卡住了，但還能換個角度再想', 'Every open subtask is stuck for now, but you can still rethink them'))}"` : ''}>${status}</td>
     <td class="num"><strong>${v.score}</strong></td>
@@ -288,7 +299,7 @@ function liveRow(s, i, h) {
 // One problem, laid out like a judge's task page.
 function problemPage(s, i, h) {
   const { L, tr, esc } = h;
-  const { v, status, scls, chipList, main, test, hack, est, cover, sel } = problemParts(s, i, h);
+  const { v, status, scls, chipList, main, planLine, test, hack, est, cover, sel } = problemParts(s, i, h);
   const paper = `<div class="paper ${v.read ? '' : 'sealed'}" aria-hidden="true">${[92, 78, 85, 40].map((w) => `<i style="width:${w}%"></i>`).join('')}</div>`;
   const head = `<button class="back" data-action="c:over">‹ ${L('返回總覽', 'Back to overview')}</button><div class="task-head"><h2>${esc(v.label)}. ${esc(tr(v.name))}</h2><span class="${scls}">${status}</span><strong class="task-score">${v.score}</strong></div>`;
   if (!v.read) {
@@ -300,13 +311,13 @@ function problemPage(s, i, h) {
       : v.pending?.includes(j) ? L('待修正', 'needs a fix')
       : sel.includes(j) ? L('準備寫', 'picked')
       : cover.has(j) ? L('會一起通過', 'covered')
-      : x.failed ? L('卡住了，可以再想', 'stuck, can rethink') : '';
+      : x.failed ? L('卡住，可再想', 'can rethink') : '';
     return `<tr><td>${subLabel(j, L)}</td><td>${chipList[j]}</td><td class="muted">${also.length ? L(`包含子題 ${also.join('、')}`, `includes ${also.join(', ')}`) : ''}</td><td>${note}</td></tr>`;
   }).join('');
   return `<div class="task-page">${head}${paper}
     <p>${L('估計難度', 'Estimated difficulty')} <strong>${est}</strong>${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</p>${beliefLine(v, h)}
     <table class="subtasks"><tr><th>${L('子題', 'Subtask')}</th><th>${L('分數（點選要寫的）', 'Points (click to pick)')}</th><th></th><th></th></tr>${rows}</table>
-    <div class="c-actions">${main}${test}${hack}</div></div>`;
+    ${planLine}<div class="c-actions">${main}${test}${hack}</div></div>`;
 }
 
 // The judge's task list: always visible, shows only what you know.
@@ -318,7 +329,7 @@ function taskNav(s, h) {
     const boxes = v.read ? v.subtasks.map((x) => `<i class="${x.solved ? 'done' : x.failed ? 'failed' : ''}"></i>`).join('') : `<small>${L('未讀', 'unread')}</small>`;
     return `<button class="task ${open === i ? 'open' : ''} ${focusOf(s) === i ? 'focus' : ''}" data-action="c:open:${i}"><b>${esc(v.label)}</b><span class="t-name">${esc(tr(v.name))}</span><span class="t-score">${v.read ? v.score : ''}</span><span class="t-subs">${boxes}</span></button>`;
   }).join('');
-  return `<nav class="tasks"><button class="task over ${open === null ? 'open' : ''}" data-action="c:over"><b>≡</b><span class="t-name">${L('總覽', 'Overview')}</span></button>${items}</nav>`;
+  return `<nav class="tasks"><button class="task over ${open === null ? 'open' : ''}" data-action="c:over"><b>≡</b><span class="t-name">${L('總覽', 'Overview')}</span>${open !== null && h.kbd ? h.kbd('Backspace') : ''}</button>${items}</nav>`;
 }
 
 // The verdict strip right after a submission: 「評測中…」, then the result.
@@ -353,6 +364,21 @@ export function renderContestView(state, h) {
   if (s.awaitingRound) return renderInterim(state, h);
   if (s.dayOver) return renderDayEnd(state, h);
   return s.finished ? renderFinal(state, h) : renderLive(state, h);
+}
+
+// The most used keys, under the problems.
+function keyLine(run, onPage, { L, kbd }) {
+  if (!kbd) return '';
+  const labels = `${run.problems[0].label}</kbd>–<kbd>${run.problems.at(-1).label}`;
+  const items = [
+    [kbd('@').replace('@', labels), L('選題', 'pick a problem')],
+    onPage ? [kbd('Backspace'), L('回總覽', 'overview')] : [kbd('↵'), L('進入單題', 'open it')],
+    [`${kbd('1')}–${kbd('9')}`, L('選子題', 'tick subtasks')],
+    [kbd('W'), L('讀題、寫子題', 'read / write')],
+    [kbd('T'), L('對拍', 'stress-test')],
+    [kbd('?'), L('全部快捷鍵', 'all shortcuts')],
+  ];
+  return `<p class="key-line muted small">${items.map(([k, what]) => `<span>${k} ${what}</span>`).join('')}</p>`;
 }
 
 function renderLive(state, h, ended = null) {
@@ -415,12 +441,10 @@ function renderLive(state, h, ended = null) {
       ${verdictStrip(run, h, ended && L('查看結果', 'See the results'))}
       <section class="panel" data-scroll="task">${open === null ? overview : problemPage(s, open, h)}
         <details class="rules"><summary>${L('怎麼玩', 'How it works')}</summary><p>${L(
-        '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；按鈕上的感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
-        'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling on each button is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
-      )}</p><p class="keys">${L(
-        '按題號字母選題，V 打開單題頁，R 讀題、數字鍵勾子題、Enter 寫；按 ? 看全部快捷鍵。',
-        'Press a problem letter to pick it, V to open its page, R to read, digits to tick subtasks, Enter to write; ? lists every shortcut.',
-      )}</p></details></section>
+        '題目要先讀過才知道子題和難度。點子題可以選要寫哪些：寫出較難子題的解通常也會通過它包含的子題（淺色標示）；最後一個子題是滿分解。難度和類型都是你的猜測，可能看錯，做得越多猜得越準；「有機會」這類感覺只是直覺。對拍可以大幅降低下一次 WA 的機會；TLE 要靠壓常；卡住的題目可以唬爛拿一點部分分。卡住不是終點：先去寫別題或休息，回來再想通常比較容易；每次卡住也會累積想法。',
+        'Read a problem to see its subtasks and difficulty. Click subtasks to choose which to write: a solution to a harder subtask usually also passes the subtasks it contains (shown lighter); the last subtask is the full solution. Difficulty and type are your own guesses and may be wrong; they get better the more you work on a problem. The feeling (likely, maybe…) is just your gut. Stress-testing sharply lowers the next WA chance; TLE needs optimizing; a stuck problem can be hacked for a few partial points. Being stuck is not final: work on another problem or take a break, and a rethink later is usually easier; every time you get stuck you also collect ideas.',
+      )}</p></details>
+        ${keyLine(run, open !== null, h)}</section>
       <div class="cms-bottom">
         <section class="panel"><h2>${L('評測紀錄', 'Submissions')}</h2>
           <div class="timeline log" data-scroll="log">${log || `<div class="muted empty">${L('比賽開始！先決定要讀哪一題。', 'The contest begins! Pick a problem to read.')}</div>`}</div></section>
@@ -639,6 +663,7 @@ export function handleContestClick(state, action, L = (zh) => zh) {
     const v = problemView(s, i);
     const key = selKey(s, i); // before acting: the day may roll over
     const subtasks = v.status === 'idle' ? selectionFor(s, i, v) : undefined;
+    if (subtasks && !subtasks.length) return true; // nothing ticked
     contestAction(state, subtasks ? { type, problem: i, subtasks } : { type, problem: i });
     selections.delete(key);
   } else contestAction(state, { type, problem: i });

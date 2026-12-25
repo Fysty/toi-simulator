@@ -64,6 +64,24 @@ const checkTable = (where) => {
 };
 // Enabled chips of subtasks that got stuck before (selectable again for a rethink).
 const failedChips = () => [...app.innerHTML.matchAll(/<button data-action="(c:sel:(\d+):\d+)"  class="sub failed( sel)?/g)].map(m => ({ a: m[1], i: m[2], sel: !!m[3] }));
+// Nothing is ticked by default. With nothing else to write, tick a subtask
+// (a fresh one if there is one), like a player would. Returns the enabled actions.
+let picked = 0;
+const pickOne = () => {
+  const acts = enabled();
+  if (acts.some(a => /^c:(attempt|optimize)/.test(a))) return acts;
+  const stuck = new Set(failedChips().map(c => c.a));
+  const chips = acts.filter(a => a.startsWith('c:sel:'));
+  const chip = chips.find(a => !stuck.has(a)) ?? chips[0];
+  if (!chip) return acts;
+  const i = chip.split(':')[2];
+  const button = () => new RegExp(`data-action="c:attempt:${i}"[^>]*>([\\s\\S]*?)</button>`).exec(app.innerHTML)[1];
+  if (!/先選要寫的子題|Pick subtasks/.test(app.innerHTML)) throw new Error('no hint to pick subtasks');
+  click(chip); picked++; check('pick ' + chip);
+  if (/\d/.test(button())) throw new Error('numbers in the write button: ' + button());
+  if (!/<div class="plan-line small">(約 \d+ 分鐘・.+・\+\d+ 分|~\d+ min · .+ · \+\d+ pts)/.test(app.innerHTML)) throw new Error('no estimate next to the subtasks');
+  return enabled();
+};
 click('start');
 let timeOvers = 0, rethinks = 0, rethinkTries = 0;
 // The pre-contest screen: the week screen with its journal and a 進入比賽
@@ -127,7 +145,7 @@ for (let i = 0; i < 400 && !over(); i++) {
       }
       checkUnread('contest step ' + steps);
       checkTable('contest step ' + steps);
-      const acts = enabled();
+      const acts = pickOne();
       const stuckChip = steps % 3 === 1 ? failedChips()[0] : null;
       const single = acts.find(a => /^c:read:\d+$/.test(a));
       // Read one problem first, then sometimes read the rest in bulk.
@@ -152,7 +170,7 @@ for (let i = 0; i < 400 && !over(); i++) {
         const m = /^c:attempt:(\d+)$/.exec(pref);
         const chips = m ? acts.filter(a => a.startsWith(`c:sel:${m[1]}:`)) : [];
         if (chips.length >= 2 && steps % 2 === 0) {
-          // Build a set by hand: drop the default pick, add two others.
+          // Build a set by hand: toggle three chips.
           const before = app.innerHTML;
           for (const c of [chips[0], chips[chips.length - 1], chips[1]]) { click(c); chipClicks++; check('chip ' + c); }
           if (app.innerHTML === before) throw new Error('chip clicks did not re-render');
@@ -177,6 +195,7 @@ for (let i = 0; i < 400 && !over(); i++) {
 if (!over()) throw new Error('game did not reach its ending');
 if (!interactive || !auto) throw new Error('expected both interactive and auto contests');
 if (!singleReads || !bulkReads || !chipClicks || !multiSets || !unreadChecked) throw new Error('expected single reads, bulk reads, chip clicks, a multi-subtask set and unread rows');
+if (!picked) throw new Error('never had to tick a subtask');
 if (!tablesChecked) throw new Error('live table never checked');
 // Rethinking needs the engine to allow failed subtasks again; until then, warn.
 if (!rethinks) console.log('WARNING: no rethink happened (failed subtasks not selectable?)');
@@ -207,7 +226,7 @@ if (staged) {
   await reload();
   const playRound = () => {
     for (let steps = 0; !app.innerHTML.includes('c:finish'); steps++) {
-      const acts = enabled();
+      const acts = pickOne();
       checkUnread('staged step ' + steps);
       click((app.innerHTML.includes('c:results') ? 'c:results' : null) ?? acts.find(a => a === 'c:read') ?? acts.find(a => a.startsWith('c:attempt')) ?? acts.find(a => a.startsWith('c:optimize')) ?? acts.find(a => /^c:read:/.test(a)) ?? 'c:end');
       check('staged step ' + steps);
@@ -481,23 +500,26 @@ if (staged) {
   click('c:over'); key('Escape');
   key('a'); check('focus a');
   if (focusRow()?.i !== 0 || !focusRow().unread) fail('a did not pick problem A');
-  if (!/<kbd>R<\/kbd>/.test(focusRow().html)) fail('no key hint on the picked row');
+  if (!/<kbd>W<\/kbd>/.test(focusRow().html)) fail('no key hint on the picked row');
   key('t'); if (nEvents() !== ev0) fail('t on an unread problem acted (no enabled button)');
-  key('r'); check('key read'); stats.keyContestActs++;
-  if (focusRow()?.unread !== false || !run().events.some(e => e.kind === 'read' && e.problem === 0)) fail('r did not read A');
+  key('r'); if (nEvents() !== ev0) fail('r still reads');
+  key('w'); check('key read'); stats.keyContestActs++;
+  if (focusRow()?.unread !== false || !run().events.some(e => e.kind === 'read' && e.problem === 0)) fail('w did not read A');
   checkUnread('key read'); checkTable('key read');
   const chips = enabled().filter(a => a.startsWith('c:sel:0:')).map(a => Number(a.split(':')[3]));
   if (!chips.length) fail('no chips on A');
   const j = chips[chips.length - 1];
   const chipCls = () => new RegExp(`data-action="c:sel:0:${j}" [^>]*class="([^"]*)"`).exec(app.innerHTML)[1];
   const before = chipCls();
+  if (/class="sub (failed )?sel/.test(app.innerHTML)) fail('a subtask is ticked by default');
+  const idle = nEvents(); key('w'); if (nEvents() !== idle) fail('w wrote with nothing ticked');
   key(String(j + 1)); check('key chip');
   if (chipCls() === before) fail(`digit ${j + 1} did not toggle chip`);
   if (!/\bsel\b/.test(chipCls())) key(String(j + 1)); // make sure something is ticked
   const e0 = nEvents();
   if (enabled().includes('c:attempt:0')) {
-    key('Enter'); check('key write'); stats.keyContestActs++;
-    if (nEvents() <= e0) fail('Enter did not write A');
+    key('w'); check('key write'); stats.keyContestActs++;
+    if (nEvents() <= e0) fail('w did not write A');
   }
   key('R', { shift: true }); check('shift R'); stats.keyContestActs++;
   if (rows().some(r => r.unread)) fail('Shift+R did not read the rest');
@@ -505,12 +527,18 @@ if (staged) {
   key('B', { shift: true }); check('shift B');
   if (enabled().length && nEvents() <= e1 && !saved().pendingContest.finished) fail('Shift+B did not rest');
   key('b'); if (focusRow()?.i !== 1) fail('b did not pick problem B');
-  // Problem pages: the contest opens on the overview, V opens the picked problem.
+  // Problem pages: the contest opens on the overview, Enter opens the picked problem, Backspace goes back.
   if (!app.innerHTML.includes('class="problems"')) fail('the contest does not open on the overview');
   key('v'); check('problem page');
   if (app.innerHTML.includes('class="problems"') || !app.innerHTML.includes('task-page')) fail('v did not open the problem page');
   key('a'); if (!/<h2>A\. /.test(app.innerHTML)) fail('a letter did not switch the open problem');
-  key('b'); key('Escape');
+  key('b'); const e2 = nEvents(); key('Enter'); if (nEvents() !== e2 || !app.innerHTML.includes('task-page')) fail('Enter did something on a problem page');
+  if (!/class="task over [^>]*>.*?<kbd>Backspace<\/kbd><\/button>/.test(app.innerHTML)) fail('no key hint on 總覽');
+  key('Backspace'); check('key back');
+  if (!app.innerHTML.includes('class="problems"') || focusRow()?.i !== 1) fail('Backspace did not go back to the overview');
+  if (!/<p class="key-line/.test(app.innerHTML)) fail('no key line');
+  key('Enter'); if (!/<h2>B\. /.test(app.innerHTML)) fail('Enter did not open the picked problem');
+  key('Escape');
   if (!app.innerHTML.includes('class="problems"') || focusRow()?.i !== 1) fail('Esc did not go back to the overview');
   key('ArrowDown'); if (focusRow()?.i !== 2) fail('ArrowDown did not pick the next problem'); key('b');
   key('Escape'); if (focusRow()) fail('Esc did not unpick');

@@ -125,3 +125,8 @@ strong.r9::first-letter { color: var(--ink); }
 .small { font-size: 0.78rem; }
 .gap { font-size: 1.8rem; font-weight: 800; line-height: 1.2; margin: 6px 0; }
 .review { font-weight: 600; }
+
+/* No keyboard, no key hints: narrow screens and touch devices. */
+@media (max-width: 800px), (hover: none) and (pointer: coarse) {
+  kbd, .key-hint, .key-line, #help, [data-action="help"] { display: none !important; }
+}
