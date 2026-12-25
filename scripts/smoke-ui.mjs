@@ -64,6 +64,24 @@ const checkTable = (where) => {
 };
 // Enabled chips of subtasks that got stuck before (selectable again for a rethink).
 const failedChips = () => [...app.innerHTML.matchAll(/<button data-action="(c:sel:(\d+):\d+)"  class="sub failed( sel)?/g)].map(m => ({ a: m[1], i: m[2], sel: !!m[3] }));
+// Nothing is ticked by default. With nothing else to write, tick a subtask
+// (a fresh one if there is one), like a player would. Returns the enabled actions.
+let picked = 0;
+const pickOne = () => {
+  const acts = enabled();
+  if (acts.some(a => /^c:(attempt|optimize)/.test(a))) return acts;
+  const stuck = new Set(failedChips().map(c => c.a));
+  const chips = acts.filter(a => a.startsWith('c:sel:'));
+  const chip = chips.find(a => !stuck.has(a)) ?? chips[0];
+  if (!chip) return acts;
+  const i = chip.split(':')[2];
+  const button = () => new RegExp(`data-action="c:attempt:${i}"[^>]*>([\\s\\S]*?)</button>`).exec(app.innerHTML)[1];
+  if (!/先選要寫的子題|Pick subtasks/.test(app.innerHTML)) throw new Error('no hint to pick subtasks');
+  click(chip); picked++; check('pick ' + chip);
+  if (/\d/.test(button())) throw new Error('numbers in the write button: ' + button());
+  if (!/<div class="plan-line small">(約 \d+ 分鐘・.+・\+\d+ 分|~\d+ min · .+ · \+\d+ pts)/.test(app.innerHTML)) throw new Error('no estimate next to the subtasks');
+  return enabled();
+};
 click('start');
 let timeOvers = 0, rethinks = 0, rethinkTries = 0;
 // The pre-contest screen: the week screen with its journal and a 進入比賽
@@ -127,7 +145,7 @@ for (let i = 0; i < 400 && !over(); i++) {
       }
       checkUnread('contest step ' + steps);
       checkTable('contest step ' + steps);
-      const acts = enabled();
+      const acts = pickOne();
       const stuckChip = steps % 3 === 1 ? failedChips()[0] : null;
       const single = acts.find(a => /^c:read:\d+$/.test(a));
       // Read one problem first, then sometimes read the rest in bulk.
@@ -152,7 +170,7 @@ for (let i = 0; i < 400 && !over(); i++) {
         const m = /^c:attempt:(\d+)$/.exec(pref);
         const chips = m ? acts.filter(a => a.startsWith(`c:sel:${m[1]}:`)) : [];
         if (chips.length >= 2 && steps % 2 === 0) {
-          // Build a set by hand: drop the default pick, add two others.
+          // Build a set by hand: toggle three chips.
           const before = app.innerHTML;
           for (const c of [chips[0], chips[chips.length - 1], chips[1]]) { click(c); chipClicks++; check('chip ' + c); }
           if (app.innerHTML === before) throw new Error('chip clicks did not re-render');
@@ -177,6 +195,7 @@ for (let i = 0; i < 400 && !over(); i++) {
 if (!over()) throw new Error('game did not reach its ending');
 if (!interactive || !auto) throw new Error('expected both interactive and auto contests');
 if (!singleReads || !bulkReads || !chipClicks || !multiSets || !unreadChecked) throw new Error('expected single reads, bulk reads, chip clicks, a multi-subtask set and unread rows');
+if (!picked) throw new Error('never had to tick a subtask');
 if (!tablesChecked) throw new Error('live table never checked');
 // Rethinking needs the engine to allow failed subtasks again; until then, warn.
 if (!rethinks) console.log('WARNING: no rethink happened (failed subtasks not selectable?)');
@@ -207,7 +226,7 @@ if (staged) {
   await reload();
   const playRound = () => {
     for (let steps = 0; !app.innerHTML.includes('c:finish'); steps++) {
-      const acts = enabled();
+      const acts = pickOne();
       checkUnread('staged step ' + steps);
       click((app.innerHTML.includes('c:results') ? 'c:results' : null) ?? acts.find(a => a === 'c:read') ?? acts.find(a => a.startsWith('c:attempt')) ?? acts.find(a => a.startsWith('c:optimize')) ?? acts.find(a => /^c:read:/.test(a)) ?? 'c:end');
       check('staged step ' + steps);
@@ -491,6 +510,8 @@ if (staged) {
   const j = chips[chips.length - 1];
   const chipCls = () => new RegExp(`data-action="c:sel:0:${j}" [^>]*class="([^"]*)"`).exec(app.innerHTML)[1];
   const before = chipCls();
+  if (/class="sub (failed )?sel/.test(app.innerHTML)) fail('a subtask is ticked by default');
+  const idle = nEvents(); key('Enter'); if (nEvents() !== idle) fail('Enter wrote with nothing ticked');
   key(String(j + 1)); check('key chip');
   if (chipCls() === before) fail(`digit ${j + 1} did not toggle chip`);
   if (!/\bsel\b/.test(chipCls())) key(String(j + 1)); // make sure something is ticked

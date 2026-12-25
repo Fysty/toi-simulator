@@ -58,33 +58,17 @@ const retryable = (s, i, j) => canAct(s.run, { type: 'attempt', problem: i, subt
 const openSubtasks = (v, s, i) =>
   (v.subtasks ?? []).map((x, j) => (x.solved || (x.failed && !(s && retryable(s, i, j))) ? -1 : j)).filter((j) => j >= 0);
 
-// Default: the fresh subtask that looks quickest to write; a stuck one only
-// when nothing fresh is left.
-function defaultSelection(s, i, v) {
-  let best = null;
-  for (const j of openSubtasks(v, s, i)) {
-    const info = perceivedAttempt(s, i, [j]);
-    const m = (v.subtasks[j].failed ? 1e6 : 0) + (Number.isFinite(info?.minutes) ? info.minutes : 1e5);
-    if (!best || m < best.m) best = { j, m };
-  }
-  return best ? [best.j] : [];
-}
-
-/** The current selection for problem i: the player's own picks, else the default. */
+/** The subtasks ticked for problem i. Nothing is ticked until the player does it. */
 function selectionFor(s, i, v = problemView(s, i)) {
   const open = new Set(openSubtasks(v, s, i));
-  const mine = selections.get(selKey(s, i));
-  if (mine) return mine.filter((j) => open.has(j));
-  return defaultSelection(s, i, v);
+  return (selections.get(selKey(s, i)) ?? []).filter((j) => open.has(j));
 }
 
 function toggleSelection(s, i, j) {
   const v = problemView(s, i);
   if (!v.read || !openSubtasks(v, s, i).includes(j)) return;
   const key = selKey(s, i);
-  // The first click replaces the default pick instead of adding to it.
-  let sel = selections.has(key) ? selectionFor(s, i, v) : [];
-  if (!selections.has(key) && selectionFor(s, i, v).includes(j)) sel = [j];
+  let sel = selectionFor(s, i, v);
   if (sel.includes(j)) sel = sel.filter((k) => k !== j);
   else {
     // A subtask this one already covers no longer needs its own pick.
@@ -234,27 +218,36 @@ function problemParts(s, i, h) {
     });
   let main = '';
   const info = perceivedAttempt(s, i, v.status === 'idle' ? sel : undefined);
+  // What the main button would do goes next to it, so the button keeps its size.
+  let plan = '';
+  const minutes = (m) => L(`約 ${Math.round(m)} 分鐘`, `~${Math.round(m)} min`);
+  const dot = L('・', ' · ');
   if (info?.kind === 'optimize') {
-    main = btn(`c:optimize:${i}`, `${L('壓常', 'Optimize')} <small>~${Math.round(info.minutes)}′</small>${k('↵')}`, canAct(run, { type: 'optimize', problem: i }), 'primary');
+    plan = minutes(info.minutes);
+    main = btn(`c:optimize:${i}`, `${L('壓常', 'Optimize')}${k('↵')}`, canAct(run, { type: 'optimize', problem: i }), 'primary');
   } else if (info?.kind === 'debug') {
-    main = btn(`c:attempt:${i}`, `${L('除錯重交', 'Debug & resubmit')} <small>~${Math.round(info.minutes)}′</small>${k('↵')}`, canAct(run, { type: 'attempt', problem: i }), 'primary');
+    plan = minutes(info.minutes);
+    main = btn(`c:attempt:${i}`, `${L('除錯重交', 'Debug & resubmit')}${k('↵')}`, canAct(run, { type: 'attempt', problem: i }), 'primary');
   } else if (info?.kind === 'attempt' && sel.length) {
     const retry = info.retry ?? sel.some((j) => v.subtasks[j]?.failed);
     const bonus = Math.round(Number(info.bonus) || 0);
+    plan = [minutes(info.minutes), feel(info.p, L), L(`+${Math.round(info.gain)} 分`, `+${Math.round(info.gain)} pts`), bonus > 0 ? `💡+${bonus}` : ''].filter(Boolean).join(dot);
     main = btn(
       `c:attempt:${i}`,
-      `${retry ? L('換個角度再想', 'Rethink') : L('寫這些子題', 'Write these')} <small>~${Math.round(info.minutes)}′ · ${feel(info.p, L)} · +${Math.round(info.gain)}${bonus > 0 ? ` · 💡+${bonus}` : ''}</small>${k('↵')}`,
+      `${retry ? L('換個角度再想', 'Rethink') : L('寫這些子題', 'Write these')}${k('↵')}`,
       canAct(run, { type: 'attempt', problem: i, subtasks: sel }),
       'primary',
       retry ? esc(L('之前卡住的子題：這次從別的角度想，累積的想法會加分', 'A subtask you got stuck on: think about it from another angle; the ideas you collected help')) : '',
     );
   } else if (editable && openSubtasks(v, s, i).length) {
-    main = btn(`c:attempt:${i}`, `${L('寫這些子題', 'Write these')} <small>${L('先選子題', 'pick subtasks')}</small>`, false, 'primary');
+    plan = `<span class="muted">${L('先選要寫的子題', 'Pick subtasks to write')}</span>`;
+    main = btn(`c:attempt:${i}`, `${L('寫這些子題', 'Write these')}${k('↵')}`, false, 'primary');
   }
+  const planLine = `<div class="plan-line small">${plan}</div>`;
   const test = btn(`c:test:${i}`, `${L('對拍', 'Stress-test')}${k('T')}`, canAct(run, { type: 'test', problem: i }));
   const hack = btn(`c:hack:${i}`, `${L('唬爛', 'Hack it')}${k('⇧H')}`, canAct(run, { type: 'hack', problem: i }));
   const est = Number.isFinite(v.difficultyEst) ? `≈${Math.round(v.difficultyEst)}` : '?';
-  return { ...base, chipList, main, test, hack, est, cover, sel };
+  return { ...base, chipList, main, planLine, test, hack, est, cover, sel };
 }
 
 // The second button is for phones, which have no task list on the side.
@@ -262,7 +255,7 @@ const nameButton = (i, v, { L, tr, esc }) => `<button class="link" data-action="
 
 function liveRow(s, i, h) {
   const { L, esc } = h;
-  const { v, status, scls, isFocus, chipList, main, test, hack, est } = problemParts(s, i, h);
+  const { v, status, scls, isFocus, chipList, main, planLine, test, hack, est } = problemParts(s, i, h);
   const cls = [v.read ? '' : 'unread', isFocus ? 'focus' : ''].filter(Boolean).join(' ');
   if (!v.read) {
     return `<tr class="${cls}" data-problem="${i}">
@@ -277,7 +270,7 @@ function liveRow(s, i, h) {
   return `<tr${cls ? ` class="${cls}"` : ''} data-problem="${i}">
     <td><strong>${esc(v.label)}</strong></td>
     <td class="pcell">${nameButton(i, v, h)}${beliefLine(v, h)}
-      <div class="subs">${chipList.join('')}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div></td>
+      <div class="subs">${chipList.join('')}${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</div>${planLine}</td>
     <td class="num">${est}</td>
     <td class="${scls}"${v.stuck ? ` title="${esc(L('目前的子題都卡住了，但還能換個角度再想', 'Every open subtask is stuck for now, but you can still rethink them'))}"` : ''}>${status}</td>
     <td class="num"><strong>${v.score}</strong></td>
@@ -288,7 +281,7 @@ function liveRow(s, i, h) {
 // One problem, laid out like a judge's task page.
 function problemPage(s, i, h) {
   const { L, tr, esc } = h;
-  const { v, status, scls, chipList, main, test, hack, est, cover, sel } = problemParts(s, i, h);
+  const { v, status, scls, chipList, main, planLine, test, hack, est, cover, sel } = problemParts(s, i, h);
   const paper = `<div class="paper ${v.read ? '' : 'sealed'}" aria-hidden="true">${[92, 78, 85, 40].map((w) => `<i style="width:${w}%"></i>`).join('')}</div>`;
   const head = `<button class="back" data-action="c:over">‹ ${L('返回總覽', 'Back to overview')}</button><div class="task-head"><h2>${esc(v.label)}. ${esc(tr(v.name))}</h2><span class="${scls}">${status}</span><strong class="task-score">${v.score}</strong></div>`;
   if (!v.read) {
@@ -300,13 +293,13 @@ function problemPage(s, i, h) {
       : v.pending?.includes(j) ? L('待修正', 'needs a fix')
       : sel.includes(j) ? L('準備寫', 'picked')
       : cover.has(j) ? L('會一起通過', 'covered')
-      : x.failed ? L('卡住了，可以再想', 'stuck, can rethink') : '';
+      : x.failed ? L('卡住，可再想', 'can rethink') : '';
     return `<tr><td>${subLabel(j, L)}</td><td>${chipList[j]}</td><td class="muted">${also.length ? L(`包含子題 ${also.join('、')}`, `includes ${also.join(', ')}`) : ''}</td><td>${note}</td></tr>`;
   }).join('');
   return `<div class="task-page">${head}${paper}
     <p>${L('估計難度', 'Estimated difficulty')} <strong>${est}</strong>${v.tested ? ` <span class="tag">${L('已對拍', 'tested')}</span>` : ''}</p>${beliefLine(v, h)}
     <table class="subtasks"><tr><th>${L('子題', 'Subtask')}</th><th>${L('分數（點選要寫的）', 'Points (click to pick)')}</th><th></th><th></th></tr>${rows}</table>
-    <div class="c-actions">${main}${test}${hack}</div></div>`;
+    ${planLine}<div class="c-actions">${main}${test}${hack}</div></div>`;
 }
 
 // The judge's task list: always visible, shows only what you know.
@@ -639,6 +632,7 @@ export function handleContestClick(state, action, L = (zh) => zh) {
     const v = problemView(s, i);
     const key = selKey(s, i); // before acting: the day may roll over
     const subtasks = v.status === 'idle' ? selectionFor(s, i, v) : undefined;
+    if (subtasks && !subtasks.length) return true; // nothing ticked
     contestAction(state, subtasks ? { type, problem: i, subtasks } : { type, problem: i });
     selections.delete(key);
   } else contestAction(state, { type, problem: i });
