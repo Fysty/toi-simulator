@@ -294,6 +294,8 @@ From the user's notes 「爸媽不要一直不高興」 and 「請公假」.
   60–84: +2 / +2; < 60: teacher −6, parents −8 × upset (hands-off 0). 社課 +1
   teacher per slot; grades < 50: teacher −1 a school week. Each award or
   晉級: teacher +4, parents +3. National team +10 / +10.
+  The panel shows each week's change (from the history snapshots) and, right
+  after asking for 公假, what that cost.
 * **公假** (`game/leave.ts`): once a school week when both 好感 ≥ 50.
   `leaveBlock` says why it can't be asked, and the week screen shows it:
   `busy` (game over or a contest waiting), `vacation` (放假中), `asked`

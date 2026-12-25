@@ -119,7 +119,7 @@ button > kbd:first-child { margin-left: 0; }
    and what has become alarming blinks. */
 .anim .news .bar > i { animation: grow 0.35s steps(8); }
 .anim .news .bar.warn > i { animation: grow 0.35s steps(8), alarm 0.3s steps(1) 0.35s 2; }
-.anim .news .stat em { animation: float-up 0.35s steps(5); }
+.anim .news .stat em, .anim .stat.news em { animation: float-up 0.35s steps(5); }
 @keyframes grow { from { width: var(--from); } }
 @keyframes alarm { 50% { opacity: 0.2; } }
 @keyframes float-up { from { transform: translateY(14px); opacity: 0; } }

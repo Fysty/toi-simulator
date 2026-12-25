@@ -37,6 +37,7 @@ export function statsSnapshot(p: Player): Stats {
     grades: r1(p.grades),
     rating: p.rating ?? null,
   };
+  if (p.favour) s.favour = { ...p.favour };
   if (p.apcs) s.apcs = [p.apcs.conceptLevel, p.apcs.implLevel, p.apcs.implScore];
   if (p.gsat !== null && p.gsat !== undefined) s.gsat = p.gsat;
   return s;

@@ -96,6 +96,34 @@ test('granted: 6 slots this week, saved; 4 again the next week', () => {
   assert.equal(note().dataset.leave, 'open');
 });
 
+test('好感 shows what it lost, for a week and right after asking', () => {
+  const row = (label: string) => $$('.you > .stat').find((r) => r.textContent.includes(label))!;
+  const change = (label: string) => row(label).querySelector('em')!.textContent;
+  for (const granted of [true, false]) {
+    const g = gameWhere(granted);
+    g.startStats!.favour = { teacher: 100, parents: 100 };
+    load(g);
+    click('anim');
+    click('leave');
+    assert.deepEqual([change('老師好感'), change('家長好感')], granted ? ['−3', '−1'] : ['−6', '−3']);
+    assert.deepEqual($$('.stat.news'), [row('老師好感'), row('家長好感')], 'only these two move');
+    click('slot:0');
+    assert.ok(!$('.stat.news'), 'only once');
+    click('anim');
+  }
+
+  const g = game(school(), 63);
+  g.startStats!.favour = { ...g.player.favour };
+  load(g);
+  click('pick:club');
+  key('Enter');
+  closeCards();
+  const { log } = saved();
+  const d = Math.round(log.at(-1)!.stats!.favour!.teacher) - 63;
+  assert.ok(d !== 0);
+  assert.equal(change('老師好感'), `${d > 0 ? '+' : '−'}${Math.abs(d)}`);
+});
+
 test('refused, by the keyboard: school as usual, and no second try', () => {
   const g = gameWhere(false);
   load(g);

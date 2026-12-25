@@ -8,16 +8,18 @@ export const Bar = ({ value, warn = false, from = value }: { value: number; warn
 );
 
 /** One line of a stat: name, bar, number and what the last week changed. */
-export function StatRow({ label, value, warn, delta = 0, upIsBad = false }: {
+export function StatRow({ label, value, warn, delta = 0, upIsBad = false, news = false }: {
   label: string;
   value: number;
   warn?: boolean;
   delta?: number;
   upIsBad?: boolean;
+  /** Only this row just changed: it moves by itself (see .news in global.css). */
+  news?: boolean;
 }) {
   const d = Math.round(delta);
   return (
-    <div class="stat">
+    <div class={cx('stat', news && 'news')}>
       <span>{label}</span>
       <Bar value={value} warn={warn} from={value - d} />
       <span class="num">{Math.round(value)}</span>

@@ -271,6 +271,7 @@ function askForLeave(game: GameState) {
   const { granted } = requestLeave(game);
   if (!ui.preview) saveGame(game);
   ui.gained = slotTimes(game, events).flatMap((t, i) => (before.some((b) => b.day === t.day && b.from === t.from) ? [] : [i]));
+  ui.asked = ui.anim;
   ui.act = { clip: granted ? 'fist' : 'wa', at: clockNow() };
   update();
 }
