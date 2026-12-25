@@ -1,0 +1,31 @@
+.history > :global(.panel) { margin-bottom: 12px; }
+.summary p { margin: 2px 0; }
+
+.term > summary { cursor: pointer; list-style: none; }
+.term > summary::-webkit-details-marker { display: none; }
+.term > summary h2 { display: inline; margin: 0; }
+.term > summary h2::before { content: '▸ '; color: var(--muted); }
+.term[open] > summary h2::before { content: '▾ '; }
+.term[open] > summary { margin-bottom: 8px; }
+
+.week { border-top: 1px solid var(--line); padding: 4px 0; }
+.week > summary { cursor: pointer; font-size: 0.9rem; }
+.withContest { border-left: 3px solid var(--contest); padding-left: 8px; }
+.body { padding: 4px 0 6px 18px; font-size: 0.9rem; }
+
+.contest { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--contest) 6%, transparent); }
+.contest details > summary { cursor: pointer; color: var(--contest); font-size: 0.85rem; margin-top: 4px; }
+.contest table { margin: 6px 0; }
+
+/* ---------- trend: everything is drawn in its own colour ---------- */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px; }
+.key::before { content: ''; display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; background: currentColor; }
+.skill { color: var(--contest); }
+.stress { color: var(--bad); }
+.rating { color: var(--good); }
+.chart { display: block; width: 100%; height: 120px; border: 1px solid var(--line); margin-bottom: 8px; }
+.chart polyline { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.chart .stress { opacity: 0.7; }
+.chart line { stroke-width: 1; vector-effect: non-scaling-stroke; }
+.termLine { stroke: var(--line); }
+.contestLine { stroke: var(--muted); stroke-dasharray: 2 3; opacity: 0.5; }
