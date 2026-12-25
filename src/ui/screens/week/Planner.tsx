@@ -1,4 +1,5 @@
 // This week's plan: the timetable, the slots in a row, and what to do in them.
+import { useEffect, useState } from 'preact/hooks';
 import { ACTIVITIES, isAvailable } from '../../../core/activities.ts';
 import { leaveBlock, leaveChance, type LeaveBlock } from '../../../core/game.ts';
 import type { ActivityId, GameState } from '../../../core/types.ts';
@@ -18,10 +19,9 @@ import colours from './Slot.module.css';
 import { Timetable } from './Timetable.tsx';
 
 export function Planner({ game, events, class: cls }: { game: GameState; events: CalendarEvent[]; class: string }) {
-  const { L, tr } = useI18n();
+  const { L } = useI18n();
   const plan = currentPlan(game);
   const slot = currentSlot(game);
-  const picked = ACTIVITIES[plan[slot]];
   const thisWeek = events.filter((e) => e.week === game.week);
   const slots: SlotProps = { times: slotTimes(game, thisWeek), plan, slot };
   return (
@@ -34,23 +34,49 @@ export function Planner({ game, events, class: cls }: { game: GameState; events:
       )}
       <div>
         <SlotRow {...slots} />
-        <div class={s.activities}>
-          {(Object.keys(ACTIVITIES) as ActivityId[]).filter((id) => isAvailable(game.player, id)).map((id) => {
-            const on = id === plan[slot];
-            return (
-              <Button
-                key={id} command={{ type: 'pick', activity: id }} class={cx(s.activity, colours[GROUP[id]], id === 'virtual' && s.bold, on && s.on, ui.unlocked.includes(id) && s.unlocked)}
-                aria-pressed={on} title={tr(ACTIVITIES[id].desc)} data-activity={id}
-              >
-                <Icon id={id} /><span>{tr(ACTIVITIES[id])}</span>{ui.unlocked.includes(id) && <b class={s.badge}>{L('新', 'New')}</b>}
-              </Button>
-            );
-          })}
-        </div>
-        <p class={s.description}><strong>{tr(picked)}</strong>　{tr(picked.desc)}</p>
+        <Activities game={game} plan={plan} slot={slot} />
       </div>
       <Footer slots={plan.length} />
     </section>
+  );
+}
+
+/** The activities to pick from, and what the one under the mouse does (else the picked one). */
+function Activities({ game, plan, slot }: { game: GameState } & Pick<SlotProps, 'plan' | 'slot'>) {
+  const { L, tr } = useI18n();
+  const picked = plan[slot];
+  const [pointed, setPointed] = useState<ActivityId | null>(null);
+  // Someone who goes on with the keyboard wants to see what it picks, though the mouse still lies on a button.
+  useEffect(() => {
+    const forget = () => setPointed(null);
+    window.addEventListener('keydown', forget, true);
+    return () => window.removeEventListener('keydown', forget, true);
+  }, []);
+  const shown = ACTIVITIES[pointed ?? picked];
+  return (
+    <>
+      <div
+        class={s.activities}
+        onPointerOver={(ev) => {
+          const button = ev.pointerType === 'mouse' && (ev.target as Element).closest<HTMLElement>('[data-activity]');
+          if (button) setPointed(button.dataset.activity as ActivityId);
+        }}
+        onPointerLeave={() => setPointed(null)}
+      >
+        {(Object.keys(ACTIVITIES) as ActivityId[]).filter((id) => isAvailable(game.player, id)).map((id) => {
+          const on = id === picked;
+          return (
+            <Button
+              key={id} command={{ type: 'pick', activity: id }} class={cx(s.activity, colours[GROUP[id]], id === 'virtual' && s.bold, on && s.on, ui.unlocked.includes(id) && s.unlocked)}
+              aria-pressed={on} data-activity={id}
+            >
+              <Icon id={id} /><span>{tr(ACTIVITIES[id])}</span>{ui.unlocked.includes(id) && <b class={s.badge}>{L('新', 'New')}</b>}
+            </Button>
+          );
+        })}
+      </div>
+      <p class={s.description}><strong>{tr(shown)}</strong>　{tr(shown.desc)}</p>
+    </>
   );
 }
 
