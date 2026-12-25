@@ -13,7 +13,8 @@ import { clockNow } from './clock.ts';
 import { reactionTo, verdictIn } from './contest/reaction.ts';
 import { canRun, runContestCommand, shownSession, type ContestCommand } from './contest/state.ts';
 import type { ClipId } from './pixel/clips.ts';
-import { randomLook } from './pixel/look.ts';
+import { INTRO } from './screens/intro/lines.ts';
+import { randomGuide, randomLook } from './pixel/look.ts';
 import { deleteSave, saveAnim, saveGame, saveLang, savePrefs, wantedPlan } from './prefs.ts';
 import { bestTitle, titleIndex, TITLES } from './rating.ts';
 import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, type DrawerId, type Job } from './store.ts';
@@ -22,6 +23,8 @@ export type Command =
   | ContestCommand
   | { type: 'lang' | 'anim' | 'help' }
   | { type: 'start' | 'reset' }
+  /** The opening: the next line, or straight into the game. */
+  | { type: 'introNext' | 'introSkip' }
   | { type: 'background'; id: BackgroundId }
   | { type: 'head'; id: HeadId }
   | { type: 'outfit'; id: OutfitId }
@@ -78,6 +81,11 @@ export function dispatch(c: Command) {
     if (c.type === 'head') setLook({ ...ui.prefs.look, head: c.id });
     if (c.type === 'outfit') setLook({ ...ui.prefs.look, outfit: c.id });
     if (c.type === 'randomLook') setLook(randomLook(ui.prefs.look));
+    return;
+  }
+  if (screen === 'intro') {
+    if (c.type === 'introNext') nextLine();
+    if (c.type === 'introSkip') endIntro();
     return;
   }
   if (screen === 'contest') return c.type === 'contest' ? playContest(game, c) : undefined;
@@ -171,7 +179,20 @@ function startGame() {
   ui.game = newGame({ name: prefs.name, backgroundId: prefs.bg, look: prefs.look, seed: seed ? Number(seed) : undefined });
   saveGame(ui.game);
   Object.assign(ui, { seed: '', slot: 0, drawer: null, cards: [], history: false, unlocked: [] });
+  ui.intro = { step: 0, at: clockNow(), guide: randomGuide(prefs.look) };
   markJournalRead();
+  update({ fresh: true, top: true });
+}
+
+// ---------- the opening ----------
+function nextLine() {
+  if (!ui.intro) return;
+  if (ui.intro.step + 1 >= INTRO.length) return endIntro();
+  ui.intro = { ...ui.intro, step: ui.intro.step + 1, at: clockNow() };
+  update();
+}
+function endIntro() {
+  ui.intro = null;
   update({ fresh: true, top: true });
 }
 

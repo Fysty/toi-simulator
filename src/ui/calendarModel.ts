@@ -1,6 +1,6 @@
 // Dates and calendar content for the UI: pure functions, no DOM. The rules only
 // know which week something happens in; the day and hour are chosen here.
-import { weekInfo, TOTAL_WEEKS } from '../core/calendar.ts';
+import { weekInfo, TOTAL_WEEKS, WEEKS_PER_YEAR } from '../core/calendar.ts';
 import { slotsFor, upcomingEvents, roundName } from '../core/game.ts';
 import { roundGap } from '../core/contestSession.ts';
 import { hasQual } from '../core/player.ts';
@@ -164,6 +164,21 @@ function makeEvent(ev: ScheduleEvent, week: number, extra: Partial<Pick<Calendar
     ...extra,
   };
 }
+
+/** When a contest takes place in a school year (0 = 高一): its week, and its first and last day. */
+export function contestDates(id: ContestId, year: number) {
+  const ev = SCHEDULE.find((e) => e.type === 'contest' && e.id === id)!;
+  const week = year * WEEKS_PER_YEAR + ev.week;
+  const last = (CONTESTS[id].days ?? 1) - 1;
+  const later = roundGap(CONTESTS[id]) > 0 ? last : 0; // rounds in later weeks
+  const [a, b] = [makeEvent(ev, week), makeEvent(ev, week, { round: later })];
+  return { week, from: dateOf(week, a.from), to: dateOf(week + later * roundGap(CONTESTS[id]), b.to) };
+}
+/** The days of the APCS exams in a school year. */
+export const apcsDates = (year: number) => SCHEDULE.filter((e) => e.type === 'apcs').map((e) => {
+  const week = year * WEEKS_PER_YEAR + e.week;
+  return { week, day: dateOf(week, makeEvent(e, week).from) };
+});
 
 const byDay = (a: CalendarEvent, b: CalendarEvent) => a.week - b.week || a.on - b.on;
 

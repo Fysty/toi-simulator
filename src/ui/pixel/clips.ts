@@ -40,6 +40,8 @@ export const CLIPS = {
   talk: turns(4, 400, { eyes: 'left', mouth: 'open', fx: 'talk' }, { eyes: 'left', mouth: 'smile', fx: 'talk' }),
   /** Aaaah, into the fan on the right. */
   fan: [[600, { eyes: 'right' }], [2000, { eyes: 'right', mouth: 'open' }], [800, { eyes: 'happy', mouth: 'smile' }]],
+  /** Telling you something, face to face. */
+  say: turns(6, 170, { mouth: 'open' }, { mouth: 'smile' }),
   // ---------- in a contest ----------
   /** Waiting for the judge, longer than it can take. */
   nervous: [
