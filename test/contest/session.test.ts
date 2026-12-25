@@ -116,7 +116,7 @@ test('the cutoff gap is computed correctly', () => {
   assert.equal(cutoffGap(rankContest({ ...def, qualifies: undefined }, 10, [20])), null);
 });
 
-test('reading all problems reveals difficulty estimates and costs time', () => {
+test('reading all costs time but only thinking reveals a difficulty estimate', () => {
   const rng = createRng(8);
   const s = startContest(CONTESTS.nhspc, strongPlayer(), rng);
   s.run!.me.stress = 20;
@@ -124,7 +124,10 @@ test('reading all problems reveals difficulty estimates and costs time', () => {
   const t = s.run!.t;
   act(s, { type: 'read' }, rng);
   assert.ok(s.run!.t > t);
-  assert.ok(s.run!.problems.every((_, i) => typeof estimatedDifficulty(s, i) === 'number'));
+  assert.ok(s.run!.problems.every((_, i) => estimatedDifficulty(s, i) === null));
+  act(s, { type: 'think', problem: 0, subtasks: [0], budget: 5 }, rng);
+  assert.equal(typeof estimatedDifficulty(s, 0), 'number');
+  assert.equal(estimatedDifficulty(s, 1), null);
   assert.equal(canAct(s.run, { type: 'read' }), false);
 });
 

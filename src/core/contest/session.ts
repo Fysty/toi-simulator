@@ -264,7 +264,7 @@ export function act(s: Session, action: Action | null, rng: Rng) {
   return ok;
 }
 
-/** Let the greedy policy play the rest of the contest, on what the player can see. */
+/** Let auto-play finish the contest on what the player can see. */
 export function autoFinish(s: Session, rng: Rng) {
   while (!s.finished && !s.awaitingRound) {
     if (s.dayOver) nextDay(s, rng);

@@ -1,0 +1,33 @@
+.dialog {
+  color: var(--ink);
+  background: var(--panel);
+  border: 2px solid var(--edge);
+  box-shadow: 4px 4px var(--edge);
+  padding: 0;
+  width: min(450px, 94vw);
+  max-height: 92dvh;
+  font-variant-numeric: tabular-nums;
+}
+.dialog::backdrop { background: rgb(12 22 29 / 50%); }
+.dialog header {
+  background: var(--shade);
+  border-bottom: 2px solid var(--edge);
+  padding: 10px 18px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dialog header span { color: var(--contest); white-space: nowrap; font-weight: 600; }
+.body { display: grid; gap: 14px; padding: 16px 18px; }
+.body h2 { font-size: 1.15rem; margin-bottom: 4px; }
+.estimate { margin-top: 10px; font-size: 0.9rem; }
+.goal { padding: 4px 10px; border-left: 4px solid var(--mark); }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.body button:not(:global(.link)) { padding: 10px 6px; }
+.body button small { display: block; margin-top: 2px; opacity: 1; }
+.body button:global(.link) { justify-self: start; }
+@media (max-height: 600px) {
+  .body { gap: 9px; padding: 12px; }
+  .body button:not(:global(.link)) { padding: 6px; }
+}

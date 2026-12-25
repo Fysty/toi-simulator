@@ -56,7 +56,7 @@ test('a new topic never rerolls a slot, name, difficulty or point split', () => 
   assert.deepEqual(counts, new Set([9, 10, 11]));
 });
 
-test('replaying the old regional field preserves procedural papers, NPC scores and the post-contest RNG', () => {
+test('the old regional field keeps its papers and NPC scores before the player starts thinking', () => {
   for (const id of ['regional', 'ioicamp', 'apio', 'ioi'] as const) {
     const rng = createRng(977);
     assert.equal(planPapers(CONTESTS[id], rng, new Set()), undefined);
@@ -64,10 +64,13 @@ test('replaying the old regional field preserves procedural papers, NPC scores a
   }
   const g = newGame({ seed: 977 });
   const old = { ...CONTESTS.regional, field: { ...CONTESTS.regional.field, mean: 31 } };
-  const s = autoFinish(startContest(old, g.player, g.rng), g.rng);
+  const s = startContest(old, g.player, g.rng);
+  assert.equal(g.rng.state, 1456997293); // paper and NPC rolls
   assert.equal(hash(s.problemsByDay, (_, v) => typeof v === 'number' ? +v.toFixed(10) : v), '4f6a3c5fa123ca77');
   assert.equal(hash(s.npcTotals), '384afd8a8d745574'); // NPC nerves start at stress 45 (model.ts NERVES_FROM)
-  assert.equal(g.rng.state, 1938221669);
+  autoFinish(s, g.rng);
+  assert.ok(s.days[0].run.events.some(e => e.kind === 'think'));
+  assert.equal(g.rng.state, 723338926); // includes discovery rolls from player auto-play
 });
 
 test('both camp papers are fixed before NPC play and survive the break between rounds', () => {

@@ -2,19 +2,22 @@
 // attempt (believed topics, never the true ones) and the per-problem view.
 import { TOPIC_IDS } from '../../data/topics.ts';
 import { clamp, round2 } from '../util.ts';
+import { canCode, codingMinutes, consecutiveMinutes, ideaStage } from './ideas.ts';
 import { draftView } from './stress.ts';
 import { NOISE_READ, INSIGHT_CAP, debugInfo, hardestOf } from './rules.ts';
-import { actionInfo } from './sets.ts';
+import { actionInfo, isRetry, pendingGain, validSet } from './sets.ts';
 import type { PerceivedProblem, ProblemView, SeenSession, Session } from '../types.ts';
 
 /**
  * The player's (noisy) estimate of problem i's difficulty on the current day,
- * or null before the problem is read. It sharpens with work on the problem.
+ * or null before first work. APCS has no interactive thinking phase.
  */
 export function estimatedDifficulty(s: SeenSession, i: number): number | null {
   const run = s.run;
   const st = run?.progress[i];
   if (!run || !st?.read) return null;
+  // Also recognize work on an old save that predates explicit thinking.
+  if (!s.apcs && !st.thinking?.minutes && !st.obs && !st.draft && !st.score && st.status === 'idle') return null;
   const sd = NOISE_READ / Math.sqrt(1 + (st.obs ?? 0)) + Math.max(0, run.me.stress - 50) / 5;
   return run.problems[i].difficulty + (s.noise?.[s.day]?.[i] ?? 0) * sd;
 }
@@ -40,16 +43,29 @@ export function perceivedView(s: SeenSession, i: number): PerceivedProblem {
  * The player's gut feeling about attempting set `subtasks` on problem i (or,
  * with a broken submission, about fixing it): { kind, minutes, p, gain, set }.
  * Uses the estimated difficulty and the believed topics, never the true ones.
- * subtasks omitted: the subtask that looks quickest. null if not possible.
+ * Before thinking, only coverage and points are known. Default to the
+ * first unsolved group then, and the one that looks quickest afterwards.
  */
 export function perceivedAttempt(s: Session, i: number, subtasks?: number[] | null) {
   const run = s?.run;
   if (!run || run.over || !run.progress[i]?.read) return null;
+  if (estimatedDifficulty(s, i) === null) {
+    const st = run.progress[i];
+    const pr = run.problems[i];
+    const set = validSet(pr, st, subtasks ?? [st.solved.indexOf(false)]);
+    if (!set || st.hacked) return null;
+    return {
+      kind: 'attempt' as const, set, gain: pendingGain(pr, st, set), minutes: null, p: null,
+      retry: isRetry(st, set), bonus: 0, idea: undefined,
+    };
+  }
   const info = actionInfo(run, i, subtasks, perceivedView(s, i));
   if (!info) return null;
   return {
     kind: info.kind,
-    minutes: info.minutes,
+    // A human plans thinking separately. Show the coding part even before discovery.
+    minutes: info.kind === 'attempt' && !canCode(info.idea) ? codingMinutes(info.minutes) : info.minutes,
+    ...(info.idea && { idea: info.idea }),
     p: info.p,
     gain: info.gain,
     set: info.set,
@@ -58,12 +74,14 @@ export function perceivedAttempt(s: Session, i: number, subtasks?: number[] | nu
   };
 }
 
+export type PerceivedAttempt = NonNullable<ReturnType<typeof perceivedAttempt>>;
+
 /** perceivedAttempt for the default choice, plus the hardest subtask (old shape). */
 export function perceivedInfo(s: Session, i: number, subtasks?: number[] | null) {
   const info = perceivedAttempt(s, i, subtasks);
   if (!info) return null;
   const pr = s.run!.problems[i];
-  return { ...info, sub: info.set?.length ? pr.subtasks[hardestOf(pr, info.set)] : undefined };
+  return { ...info, sub: info.minutes !== null && info.set?.length ? pr.subtasks[hardestOf(pr, info.set)] : undefined };
 }
 
 /**
@@ -90,12 +108,16 @@ export function problemView(s: Session, i: number): ProblemView | null {
     stuck: !!st.stuck,
   };
   if (!st.read) return { ...base, read: false, subtasks: null, difficultyEst: null };
+  const difficulty = estimatedDifficulty(s, i);
   return {
     ...base,
     read: true,
+    consecutiveMinutes: consecutiveMinutes(run, i),
+    ...(st.thinking && { thoughtMinutes: st.thinking.minutes }),
     ...(pr.limits ? { limits: pr.limits } : {}),
     subtasks: pr.subtasks.map((x, j) => ({
       points: x.points,
+      ...(st.thinking?.ideas[j] && !st.solved[j] && { idea: ideaStage(st.thinking.ideas[j]) }),
       ...(x.rule ? { rule: x.rule } : {}),
       covers: [...(x.covers ?? [])],
       solved: !!st.solved[j],
@@ -104,6 +126,6 @@ export function problemView(s: Session, i: number): ProblemView | null {
       failed: !!st.failed[j],
       insight: round2(clamp((Number(st.insight?.[j]) || 0) / INSIGHT_CAP, 0, 1)),
     })),
-    difficultyEst: Math.round(estimatedDifficulty(s, i)!),
+    difficultyEst: difficulty === null ? null : Math.round(difficulty),
   };
 }

@@ -61,10 +61,6 @@ function play(game: GameState, initial: Session, level: number, strategy: Strate
     const problem = move.problem;
     const st = run.progress[problem];
     const wa = st.status === 'wa';
-    if (!wa) {
-      send({ ...move, type: 'write' });
-      if (run.over || !st.draft) continue;
-    }
     const submit = { type: 'attempt', problem } as const;
     const plan = choose(s, problem, strategy);
     if (!plan) {

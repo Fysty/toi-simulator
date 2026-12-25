@@ -22,7 +22,7 @@ const CASES: Case[] = [
   ...['grinder', 'balanced', 'casual', 'gradesFirst', 'reckless'].map((p, i): Case => ['headless', p, ['ordinary', 'early_coder', 'gifted_math', 'cram_kid', 'science_class'][i], 4100 + i]),
   ['headless', 'grinder', 'science_class', 4200],
   // Interactive: the 4th value is how many scripted actions start each contest
-  // day (the greedy policy plays the rest). 4326 reaches 二階, APIO and the
+  // day (auto-play handles the rest). 4361 reaches 二階, APIO and the
   // 決選, then the IOI with zero scripted actions, including reloads.
   ['interactive', 'grinder', 'early_coder', 4300, 14],
   ['interactive', 'balanced', 'science_class', 4301, 6],

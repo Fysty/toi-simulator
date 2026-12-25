@@ -1,14 +1,15 @@
 // What the contest screen shows about one problem, worked out from the session
 // and the ticked subtasks. No text and no DOM: components only put it on the page.
-import { coverClosure, perceivedAttempt, problemView } from '../../core/contestSession.ts';
-import type { AttemptInfo, LiveSession, ProblemView, ReadProblem } from '../../core/types.ts';
+import { BLIND_SPOT_MINUTES, canCode, type PerceivedAttempt, coverClosure, perceivedAttempt, problemView } from '../../core/contestSession.ts';
+import type { IdeaStage, LiveSession, ProblemView, ReadProblem } from '../../core/types.ts';
 import {
   canPick, canRethink, focusedProblem, isEditable, pickedSubtasks, toggled, type ContestCommand, type ContestUi,
 } from './state.ts';
 
-export type ProblemStatusId = 'unread' | 'draft' | 'counterexample' | 'full' | 'hacked' | 'stuck' | 'wa' | 'tle' | 'partial' | 'untouched';
+export type ProblemStatusId = 'unread' | 'blind' | 'thinking' | 'idea' | 'draft' | 'counterexample' | 'full' | 'hacked' | 'stuck' | 'wa' | 'tle' | 'partial' | 'untouched';
 
 export interface SubtaskChip {
+  idea?: IdeaStage;
   points: number;
   /** solved; pending: what a broken submission was for; picked: ticked; covered: passes along with those. */
   state: 'solved' | 'pending' | 'picked' | 'covered' | null;
@@ -25,16 +26,16 @@ export interface SubtaskChip {
   /** Solutions that make it easier: written already (ready), or worth writing first. */
   reuse: { from: number; ready: boolean }[];
   /** Writing this one alone; null when that is not the next step. */
-  solo: AttemptInfo | null;
+  solo: PerceivedAttempt | null;
   canPick: boolean;
 }
 
 /** The main button of a problem. pick: nothing is ticked yet. */
 export interface MainAction {
-  kind: 'read' | 'pick' | 'submit' | 'repair' | 'write' | 'rethink' | 'debug' | 'optimize';
+  kind: 'read' | 'pick' | 'submit' | 'repair' | 'think' | 'write' | 'rethink' | 'debug' | 'optimize';
   command: ContestCommand;
   /** What it would take and give. */
-  info: AttemptInfo | null;
+  info: PerceivedAttempt | null;
 }
 
 export interface ProblemModel {
@@ -55,8 +56,11 @@ function statusOf(v: ProblemView): ProblemStatusId {
   if (v.hacked) return 'hacked';
   if (v.draft?.counterexample) return 'counterexample';
   if (v.draft && v.status === 'idle') return 'draft';
-  if (v.stuck && v.status === 'idle') return 'stuck';
   if (v.status !== 'idle') return v.status;
+  if (v.consecutiveMinutes >= BLIND_SPOT_MINUTES) return 'blind';
+  if (v.subtasks.some(x => canCode(x.idea))) return 'idea';
+  if (v.subtasks.some(x => x.idea)) return 'thinking';
+  if (v.stuck) return 'stuck';
   return v.score > 0 ? 'partial' : 'untouched';
 }
 
@@ -81,11 +85,12 @@ function mainAction(s: LiveSession, i: number, v: ReadProblem, picked: number[],
   const info = perceivedAttempt(s, i, v.status === 'idle' ? picked : undefined);
   if (info?.kind === 'optimize') return { kind: 'optimize', command: { type: 'contest', act: 'optimize', problem: i }, info };
   if (info?.kind === 'debug') return { kind: 'debug', command: attempt, info };
+  const plan: ContestCommand = { type: 'contest', act: 'plan', problem: i };
   if (info && picked.length) {
-    const retry = info.retry ?? picked.some((j) => v.subtasks[j].failed);
-    return { kind: retry ? 'rethink' : 'write', command: attempt, info };
+    const kind = canCode(info.idea) ? 'write' : info.idea || info.retry ? 'rethink' : 'think';
+    return { kind, command: plan, info };
   }
-  return chips.some((c) => c.canPick) ? { kind: 'pick', command: attempt, info: null } : null;
+  return chips.some((c) => c.canPick) ? { kind: 'pick', command: plan, info: null } : null;
 }
 
 /** Null only if there is no such problem. */
@@ -100,6 +105,7 @@ export function problemModel(cu: ContestUi, s: LiveSession, i: number): ProblemM
     const failed = x.failed && !x.solved;
     return {
       points: x.points,
+      idea: x.idea,
       state: x.solved ? 'solved' : v.pending?.includes(j) ? 'pending' : picked.includes(j) ? 'picked' : covered.has(j) ? 'covered' : null,
       failed,
       retry: failed && canRethink(s, i, j),
@@ -122,7 +128,7 @@ export interface PickPreview {
   adds: number[];
   drops: number[];
   /** The attempt after the click; null: nothing left to write. */
-  info: AttemptInfo | null;
+  info: PerceivedAttempt | null;
 }
 export function pickPreview(cu: ContestUi, s: LiveSession, i: number, j: number): PickPreview | null {
   const v = problemView(s, i);

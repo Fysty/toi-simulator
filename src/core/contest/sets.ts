@@ -1,5 +1,6 @@
 // Subtask sets: coverage closure, what writing one solution for a set costs
 // (chance, minutes, gain), and what an attempt on a problem means right now.
+import { canCode, codingMinutes, planStage } from './ideas.ts';
 import { problemTopics, effectiveSkill, solveChance, solveMinutes } from './model.ts';
 import {
   SET_DISCOUNT,
@@ -73,10 +74,13 @@ export function setInfo(run: Run, i: number, S: number[], view: PerceivedProblem
   let p = cost(h).p;
   for (const j of S) if (j !== h && !hc.has(j)) p *= (1 - EXTRA_IDEA) * (0.7 + 0.3 * cost(j).p);
   // An authored time already includes the groups this solution covers.
-  const work = pr.subtasks[h].writeMinutes == null ? closure : solutionTargets(pr, S);
+  const targets = solutionTargets(pr, S);
+  const work = pr.subtasks[h].writeMinutes == null ? closure : targets;
   const ms = work.map((j) => cost(j).minutes).sort((a, b) => b - a);
-  const minutes = ms[0] + SET_DISCOUNT * ms.slice(1).reduce((a, b) => a + b, 0);
-  return { kind: 'attempt', minutes, p, gain, hardest: h, set: S, closure, costs, retry: isRetry(st, S), bonus: cost(h).bonus } satisfies AttemptInfo;
+  const idea = planStage(st, targets);
+  const bundled = ms[0] + SET_DISCOUNT * ms.slice(1).reduce((a, b) => a + b, 0);
+  const minutes = canCode(idea) ? codingMinutes(bundled, idea) : bundled;
+  return { kind: 'attempt', minutes, p: canCode(idea) ? 1 : p, ...(idea && { idea }), gain, hardest: h, set: S, closure, costs, retry: isRetry(st, S), bonus: cost(h).bonus } satisfies AttemptInfo;
 }
 
 // The cheapest single open subtask (by minutes, under a view); when every

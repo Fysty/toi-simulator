@@ -1,6 +1,6 @@
-// The greedy contest AI. NPCs play it on true values (the field model); the
-// player's auto play (自動打完, headless play) plays it on what the player can
-// see: believed topics and estimated difficulty (view.js perceivedView).
+// NPCs model the field with a greedy policy. The player's auto-play
+// rotates between problems and pays for the same thinking as a human.
+import { BLIND_SPOT_MINUTES, canCode, consecutiveMinutes, ideaStage } from './ideas.ts';
 import { isDone } from './rules.ts';
 import { setInfo, trueView, actionInfo } from './sets.ts';
 import { newRun, actRun, runSummary } from './run.ts';
@@ -48,13 +48,42 @@ export function autoAction(run: Run, viewOf: (i: number) => PerceivedProblem = (
   return { type: 'attempt', problem: best.i, subtasks: best.set };
 }
 
-/**
- * The player's auto play (自動打完, headless contests): the same greedy policy
- * on session s, judged only by what the player can see (problemView's
- * believed topics and estimated difficulty, never the true ones).
- */
-export function playerAutoAction(s: SeenSession) {
-  return autoAction(s.run!, (i) => perceivedView(s, i));
+// Cycle through the paper, try one new target per visit (full first) and
+// write what comes to mind, including partial solutions. Never compare
+// hidden difficulties or optimize points per minute. Try each fix once.
+export function playerAutoAction(s: SeenSession): Action | null {
+  const run = s.run!;
+  if (run.over) return null;
+  // APCS has no manual mode. Keep its separate exam and qualification balance.
+  if (s.apcs) return autoAction(run, i => perceivedView(s, i));
+  const draft = run.progress.findIndex(st => st.status === 'idle' && st.draft);
+  if (draft >= 0) return { type: 'attempt', problem: draft };
+  if (run.progress.some(st => !st.read)) return { type: 'read' };
+  const left = run.duration - run.t;
+  let next: Action = { type: 'end' };
+  let oldest = Infinity;
+  for (const [i, st] of run.progress.entries()) {
+    if (st.hacked || isDone(st)) continue;
+    if (st.status !== 'idle') {
+      const debug = st.status === 'wa';
+      if ((debug ? st.debugTries : st.optTries) === 0 && actionInfo(run, i, undefined, perceivedView(s, i))!.minutes <= left) {
+        return { type: debug ? 'attempt' : 'optimize', problem: i };
+      }
+      continue;
+    }
+    const j = st.thinking?.ideas.findLastIndex((idea, k) => !st.solved[k] && canCode(ideaStage(idea))) ?? -1;
+    if (j >= 0 && setInfo(run, i, [j], perceivedView(s, i)).minutes <= left) {
+      return { type: 'write', problem: i, subtasks: [j] };
+    }
+    if (consecutiveMinutes(run, i) >= BLIND_SPOT_MINUTES) continue;
+    const last = run.events.findLast(e => e.kind === 'think' && e.problem === i)?.t ?? -1;
+    const target = st.solved.findLastIndex((solved, k) => !solved && !st.thinking?.ideas[k]);
+    if (last < oldest && target >= 0) {
+      next = { type: 'think', problem: i, subtasks: [target], budget: 15 };
+      oldest = last;
+    }
+  }
+  return next;
 }
 
 export function finishRunAuto(run: Run, rng: Rng) {

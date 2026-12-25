@@ -164,7 +164,7 @@ export function nextContestDay(state: GameState) {
   return nextDay(state.pendingContest, state.rng);
 }
 
-/** Let the greedy policy play the rest of the pending contest (through day breaks). */
+/** Let auto-play finish the pending contest, including day breaks. */
 export function autoPlayPendingContest(state: GameState) {
   if (!state.pendingContest) throw new Error('No contest in progress');
   state.pendingContest.entered = true;

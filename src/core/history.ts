@@ -65,6 +65,8 @@ export function compactEvent(e: RunEvent): RunEvent {
     c.mismatch = e.mismatch;
     c.scope = e.scope;
   }
+  if (e.kind === 'think') c.idea = e.idea;
+  if (e.blindSpot) c.blindSpot = true;
   if (e.kind === 'repair') c.repaired = e.repaired;
   const { reason } = e;
   if (e.kind === 'wa' && typeof reason === 'object') {
@@ -150,6 +152,12 @@ export function formatEvent(e: RunEvent, problems: { label: string }[], L: Local
     ac: [`✅ AC${where}${pts}${again}`, 'good'],
     wa: [`❌ WA${where}${reason ? ` — ${tr(reason)}` : ''}`, 'bad'],
     tle: [`⏱ ${e.mle ? 'MLE' : 'TLE'}${where} — ${L('想法對了，但太慢 / 太肥', 'right idea, too slow / too big')}`, 'bad'],
+    think: [`💭${where} · ${e.minutes}′ · ` + (
+      e.idea === 'simplified' ? L('解法簡化了', 'Simpler solution')
+        : e.idea === 'ready' ? L('想到解法了', 'Found a solution')
+        : e.idea === 'close' ? L('快想通了', 'Almost there')
+        : e.idea === 'lead' ? L('有點方向了', 'Found a lead')
+        : L('還在摸索', 'Still exploring')) + (e.blindSpot ? L(' · 陷入盲點', ' · Tunnel vision') : ''), e.blindSpot ? 'bad' : 'muted'],
     stuck: [`🤔${where} ${L('想不出來，卡住了', 'no idea, stuck')}${again}`, 'muted'],
     gaveup: [`🏳️${where} ${L('放棄', 'gave up')}`, 'bad'],
     debugfail: [`🐛${where} ${L('找不到 bug⋯⋯', "can't find the bug...")}`, 'bad'],

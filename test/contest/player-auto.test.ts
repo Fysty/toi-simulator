@@ -84,17 +84,25 @@ test('the player policy never reads true topics or true difficulty', () => {
   assert.ok(npcDiffers > 10, `${npcDiffers}`);
 });
 
-test('the player policy uses the beliefs: changing them can change the decision', () => {
-  let differs = 0;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-    const rng = createRng(seed);
-    const s = startContest(CONTESTS.toi1, player(seed), rng);
-    act(s, { type: 'read' }, rng);
-    const t = structuredClone(s);
-    for (const st of t.run!.progress) st.belief = [{ id: TOPIC_IDS[seed % TOPIC_IDS.length], conf: 0.9 }];
-    if (JSON.stringify(playerAutoAction(t)) !== JSON.stringify(playerAutoAction(s))) differs++;
+test('auto-play tries the full solution first, rotates after a miss and never ranks untouched problems', () => {
+  const rng = createRng(5);
+  const s = startContest(CONTESTS.toi1, player(5, 0), rng);
+  act(s, { type: 'read' }, rng);
+  const run = s.run!;
+  const first = { type: 'think', problem: 0, subtasks: [run.problems[0].subtasks.length - 1], budget: 15 } as const;
+  assert.deepEqual(playerAutoAction(s), first);
+  for (const st of run.progress) st.belief = [{ id: 'dp', conf: 1 }];
+  assert.deepEqual(playerAutoAction(s), first);
+  for (const sub of run.problems[0].subtasks) sub.req = 100;
+  act(s, playerAutoAction(s), rng);
+  assert.deepEqual(playerAutoAction(s), {
+    type: 'think', problem: 1, subtasks: [run.problems[1].subtasks.length - 1], budget: 15,
+  });
+  autoFinish(s, rng);
+  for (const day of s.days) {
+    assert.ok(!day.run.events.some(e => ['hack', 'test', 'stuck'].includes(e.kind)));
+    assert.ok(day.run.events.filter(e => e.kind === 'think').every(e => e.minutes! <= 15));
   }
-  assert.ok(differs > 0);
 });
 
 test('autoFinish plays the player policy', () => {

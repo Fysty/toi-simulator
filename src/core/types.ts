@@ -410,7 +410,18 @@ export interface Belief {
 }
 
 export type ProblemStatus = 'idle' | 'wa' | 'tle';
+export type ThinkBudget = 5 | 15 | 30 | 'all';
+export type IdeaStage = 'search' | 'lead' | 'close' | 'ready' | 'simplified';
+export interface Idea {
+  /** Hidden work left. Sampled once for each solution, never per click. */
+  remaining: number;
+  total: number;
+  minutes: number;
+  simplified?: boolean;
+}
 export interface Progress {
+  /** Time on this problem and progress on each independent solution. */
+  thinking?: { minutes: number; ideas: (Idea | null)[] };
   draft?: Draft;
   kit?: TestKit;
   read: boolean;
@@ -438,7 +449,7 @@ export interface Progress {
 }
 
 export type RunEventKind =
-  | 'draft' | 'repair'
+  | 'think' | 'draft' | 'repair'
   | 'ac' | 'wa' | 'tle' | 'stuck' | 'gaveup' | 'debugfail' | 'optfail' | 'test' | 'hack' | 'read' | 'rest'
   | 'wait' | 'blocked' | 'timeout' | 'end' | 'event';
 /** One line of the verdict log. Which optional fields are there depends on `kind`. */
@@ -450,6 +461,8 @@ export interface RunEvent {
   repaired?: Draft['repaired'];
   t: number;
   kind: RunEventKind;
+  blindSpot?: boolean;
+  idea?: IdeaStage;
   problem?: number;
   problems?: number[];
   subtask?: number;
@@ -476,6 +489,8 @@ export interface Run {
   duration: number;
   t: number;
   lastSubmit: number | null;
+  /** Only actual work or rest interrupts consecutive thinking. */
+  thinkingStreak?: { problem: number; minutes: number };
   /** Keep topic beliefs (the player only). */
   track: boolean;
   dayEvent: (DayEvent & { fired: boolean }) | null;
@@ -484,8 +499,9 @@ export interface Run {
   over: boolean;
 }
 
-export type ActionType = 'read' | 'write' | 'repair' | 'attempt' | 'optimize' | 'test' | 'hack' | 'rest' | 'end';
+export type ActionType = 'think' | 'read' | 'write' | 'repair' | 'attempt' | 'optimize' | 'test' | 'hack' | 'rest' | 'end';
 export interface Action {
+  budget?: ThinkBudget;
   scope?: string;
   submitIfClean?: boolean;
   type: ActionType;
@@ -566,6 +582,7 @@ export type LiveSession = Session & { run: Run };
 /** What an action on a problem would take and give. */
 export interface AttemptInfo {
   kind: 'attempt' | 'debug' | 'optimize';
+  idea?: IdeaStage;
   minutes: number;
   p: number;
   gain: number;
@@ -582,7 +599,7 @@ export interface SubtaskCost {
   bonus: number;
 }
 /** The part of a session that says what the player can see of the day's problems. */
-export type SeenSession = Pick<Session, 'run' | 'day' | 'noise'>;
+export type SeenSession = Pick<Session, 'run' | 'day' | 'noise'> & { apcs?: true };
 /** A problem as somebody sees it: the truth, or the player's guess. */
 export interface PerceivedProblem {
   topics: TopicWeight[];
@@ -606,6 +623,7 @@ interface ProblemViewBase {
   stuck: boolean;
 }
 export interface SubtaskView {
+  idea?: IdeaStage;
   rule?: Text;
   points: number;
   covers: number[];
@@ -619,10 +637,12 @@ export interface SubtaskView {
   insight: number;
 }
 export interface ReadProblem extends ProblemViewBase {
+  thoughtMinutes?: number;
   limits?: Text;
   read: true;
   subtasks: SubtaskView[];
-  difficultyEst: number;
+  difficultyEst: number | null;
+  consecutiveMinutes: number;
 }
 export interface UnreadProblem extends ProblemViewBase {
   read: false;

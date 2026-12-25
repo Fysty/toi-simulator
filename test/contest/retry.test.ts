@@ -133,6 +133,7 @@ test('perceivedAttempt reports retries and their bonus', () => {
   const s = startContest(CONTESTS.toi1, { ...createPlayer({ rng: createRng(5) }), stress: 0 }, rng);
   act(s, { type: 'read' }, rng);
   const st = s.run!.progress[0];
+  act(s, { type: 'think', problem: 0, subtasks: [0], budget: 5 }, rng);
   const before = perceivedAttempt(s, 0, [0]);
   assert.equal(before!.retry, false);
   assert.equal(before!.bonus, 0);
@@ -142,7 +143,7 @@ test('perceivedAttempt reports retries and their bonus', () => {
   const after = perceivedAttempt(s, 0, [0]);
   assert.equal(after!.retry, true);
   assert.equal(after!.bonus, 8);
-  assert.ok(after!.p >= before!.p);
+  assert.ok(after!.p !== null && before!.p !== null && after!.p >= before!.p);
 });
 
 test('a successful retry logs ac with retry: true', () => {

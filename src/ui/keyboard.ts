@@ -1,6 +1,7 @@
 // Keyboard shortcuts: each key is turned into the command its button sends, so
 // a shortcut does exactly what the click does.
 import { ACTIVITIES, isAvailable } from '../core/activities.ts';
+import { THINK_BUDGETS } from '../core/contestSession.ts';
 import { slotsFor } from '../core/game.ts';
 import type { ActivityId, GameState } from '../core/types.ts';
 import { TOPICS } from '../data/topics.ts';
@@ -96,6 +97,21 @@ function keyAction(ev: KeyboardEvent, inSelect: boolean): KeyAction {
 export function onKeyDown(ev: KeyboardEvent) {
   if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.isComposing) return;
   const { key, target } = ev;
+  if (ui.contest.thinking) {
+    const { problem } = ui.contest.thinking;
+    const budget = THINK_BUDGETS[Number(key) - 1];
+    if (ev.repeat) {
+      if (key === 'Enter') ev.preventDefault();
+      return;
+    }
+    if (key === 'Escape' || key.toLowerCase() === 'w' || budget) {
+      ev.preventDefault();
+      if (budget) dispatch({ type: 'contest', act: 'think', problem, budget });
+      else if (key === 'Escape') dispatch({ type: 'contest', act: 'cancelPlan' });
+      else dispatch({ type: 'contest', act: 'write', problem });
+    }
+    return;
+  }
   if (ui.contest.testing !== null) {
     if (key === 'Escape') {
       ev.preventDefault();
