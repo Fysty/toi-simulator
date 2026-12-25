@@ -211,8 +211,9 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     days: 2,
     problemsPerDay: 3,
     duration: 300,
-    // Hardest 95, not 100: skills cap at 100, so a 100 subtask would be a coin
-    // flip even for a maxed contestant (solveChance = sigmoid((eff − req) / 5)).
+    // Only for generated papers (the fallback): the IOI draws from its bank,
+    // whose hardest subtasks go up to req 100. Capped at 95 because skills cap
+    // at 100 (solveChance = sigmoid((eff − req) / 5)).
     difficulty: [55, 95],
     subtasks: [3, 6],
     // A wide field (makeIoiNpc spreads out the weaker entrants); general 1:

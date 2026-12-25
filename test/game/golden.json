@@ -74,20 +74,20 @@
     "trace": "8161efaa1644b0b1"
   },
   "interactive:grinder:gifted_math:4326:0:reload": {
-    "state": "11ab586669bc3307",
-    "results": "573e140ef59db268",
-    "log": "dbadea028c3d8f8f",
-    "rng": "a032fb7662078423",
+    "state": "fbc0e99577c27079",
+    "results": "0b40aca0d8a4e644",
+    "log": "72af4da247e54f73",
+    "rng": "51e011f7494f0f39",
     "ending": "ioi_medal",
-    "trace": "2945ccc82645a201"
+    "trace": "d65ed0871bca759d"
   },
   "interactive:grinder:gifted_math:4361:0:reload": {
-    "state": "2121af73672cafe2",
-    "results": "f65ec623704f70c6",
-    "log": "95f19c68a6b115ca",
-    "rng": "5c71c0b594a9ee16",
+    "state": "42c2c038684c867f",
+    "results": "656e2735cab17081",
+    "log": "1de37b13f315a14c",
+    "rng": "22bc6ef7c67e8a15",
     "ending": "ioi_gold",
-    "trace": "d9bc1e2e40b18ff7"
+    "trace": "38a48efa48166db0"
   },
   "interactive:grinder:gifted_math:4326:4:reload": {
     "state": "65cdd6b3fc204752",
@@ -114,12 +114,12 @@
     "trace": "2b514103b643c7e6"
   },
   "interactive:grinder:gifted_math:4361:4:old-v2@30": {
-    "state": "cb5eabb941d56cbb",
-    "results": "3458b541c7e23016",
-    "log": "6022f77a9cb8d4da",
-    "rng": "8131a93d3d9fb559",
+    "state": "72a8f4ac5fa4ab39",
+    "results": "e8155380b61155a9",
+    "log": "d7b1a396c32c00bb",
+    "rng": "98727871fd9e62c4",
     "ending": "ioi_medal",
-    "trace": "58573bbb8c0bebad"
+    "trace": "9936ae777d39cb92"
   },
   "interactive:grinder:gifted_math:4307:4:reload": {
     "state": "77a5c4af220aa0bb",

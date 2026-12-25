@@ -3,7 +3,7 @@ import { TOPIC_IDS } from '../../data/topics.ts';
 import { shuffle, weightedPick } from '../rng.ts';
 import type { ContestDef, Rng } from '../types.ts';
 import { internationalProblem } from './internationalProblem.ts';
-import { makeNpc } from './model.ts';
+import { makeNpc, NPC_GENERAL } from './model.ts';
 
 export interface IoiEdition {
   level: 'friendly' | 'regular' | 'hard' | 'severe';
@@ -19,7 +19,9 @@ export function makeIoiNpc(rng: Rng, field: ContestDef['field']) {
   if (average >= 50) return npc;
   const gap = 1.35 * (50 - average);
   for (const id of TOPIC_IDS) npc.skills[id] = Math.max(0, npc.skills[id] - gap);
-  for (const stat of ['speed', 'impl', 'debug'] as const) npc[stat] = Math.max(0, npc[stat] - 0.9 * gap);
+  // Fundamentals drop by the field's general share of the gap, as they were drawn.
+  const share = field.general ?? NPC_GENERAL;
+  for (const stat of ['speed', 'impl', 'debug'] as const) npc[stat] = Math.max(0, npc[stat] - share * gap);
   return npc;
 }
 

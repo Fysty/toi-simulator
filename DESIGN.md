@@ -395,7 +395,8 @@ general 1) · 二階 = the 一階 cohort + 6 skill (`cohortGrowth`) · APIO 55
 (general 1) · IOI 62, sd 15 (general 1)
 before adjustment.
 For sampled IOI opponents whose eight topic skills average below 50, subtract
-1.35 times the gap to 50 from each topic and 90% of that adjustment from
+1.35 times the gap to 50 from each topic and the field's general share (1 at
+the IOI) of that adjustment from
 speed, implementation and debugging. Each stat has a floor of zero. This
 widens the spread at the bottom without changing stronger entrants.
 Field means are strengths on the game's scoring curve; they sit somewhat above
@@ -433,7 +434,8 @@ balanced persona now takes its break above 40 stress (was 45), goes to the
 club every other school week and rotates 線上比賽 / 練對拍 / 線上比賽 / 補題
 in its third slot. Retuned:
 一階 67 → 56, 初選 38 → 36, 二階 `cohortGrowth` 4 → 6, IOI 62 / sd 15 →
-69 / sd 8. Weak players reach the 全國賽 less often (casual 38% → 23%,
+69 / sd 8 (later reverted to the paper bank's 62 / sd 15, general 1; see
+the IOI paragraph in §3.3). Weak players reach the 全國賽 less often (casual 38% → 23%,
 gradesFirst 20% → 10%): 刷題 no longer brings speed and impl for free.
 The reckless persona (no breaks at all) now burns out about every 7 weeks
 (12.5 → 22 a game), which is the intended lesson of the new stress.

@@ -153,7 +153,8 @@ test('only the lower end of the IOI field changes, without extra draws', () => {
     adjusted++;
     const gap = 1.35 * (50 - average);
     for (const id of TOPIC_IDS) assert.equal(b.skills[id], Math.max(0, a.skills[id] - gap));
-    for (const k of ['speed', 'impl', 'debug'] as const) assert.equal(b[k], Math.max(0, a[k] - 0.9 * gap));
+    const share = field.general ?? 0.9;
+    for (const k of ['speed', 'impl', 'debug'] as const) assert.equal(b[k], Math.max(0, a[k] - share * gap));
     assert.equal(b.stress, a.stress);
   }
   assert.ok(adjusted > 150 && adjusted < 280);
