@@ -1,0 +1,229 @@
+// Everything the player can do, as data. A button and its keyboard shortcut
+// send the same command through dispatch().
+import {
+  advanceWeek, enterPendingContest, newGame, seeEnding, slotsFor,
+} from '../core/game.ts';
+import { isAvailable } from '../core/activities.ts';
+import { exportJson, exportText, localizer } from '../core/history.ts';
+import type { ActivityId, BackgroundId, GameState, Message, TopicId } from '../core/types.ts';
+import { isCard } from './cards.ts';
+import { canRun, runContestCommand, type ContestCommand } from './contest/state.ts';
+import { deleteSave, saveAnim, saveGame, saveLang, savePrefs, wantedPlan } from './prefs.ts';
+import { bestTitle, titleIndex, TITLES } from './rating.ts';
+import { currentPlan, currentScreen, currentSlot, markJournalRead, ui, update, type DrawerId } from './store.ts';
+
+export type Command =
+  | ContestCommand
+  | { type: 'lang' | 'anim' | 'help' }
+  | { type: 'start' | 'reset' }
+  | { type: 'background'; id: BackgroundId }
+  | { type: 'history' | 'historyBack' }
+  | { type: 'download'; format: 'text' | 'json' }
+  /** 過完這週, 進入比賽, 看結局. */
+  | { type: 'next' | 'enter' | 'ending' }
+  | { type: 'slot'; slot: number }
+  | { type: 'pick'; activity: ActivityId }
+  | { type: 'focus'; topic: TopicId }
+  | { type: 'timetable' }
+  | { type: 'drawer'; drawer: DrawerId }
+  /** Close the drawer / put the event card away. */
+  | { type: 'close' | 'card' };
+
+/** A command as a string, for the page (data-action) and the UI test. */
+export const commandId = ({ type, ...args }: Command) => [type, ...(Object.values(args) as (string | number | undefined)[])].filter((x) => x !== undefined).join(':');
+
+const WEEK_ANIM_MS = 1000;
+// Contest commands after which the screen shows something new.
+const NEWS = new Set<ContestCommand['act']>(['attempt', 'optimize', 'hack', 'finish', 'results', 'nextDay', 'auto', 'end']);
+
+const L = (zh: string, en: string) => localizer(ui.lang).L(zh, en);
+
+export function dispatch(c: Command) {
+  if (ui.playing) return finishWeek(); // any input skips the week animation
+  switch (c.type) {
+    case 'lang':
+      ui.lang = ui.lang === 'zh' ? 'en' : 'zh';
+      saveLang(ui.lang);
+      return update();
+    case 'anim':
+      ui.anim = !ui.anim;
+      saveAnim(ui.anim);
+      return update();
+    case 'help':
+      ui.help = !ui.help;
+      return update();
+  }
+  const { game } = ui;
+  const screen = currentScreen();
+  if (!game) {
+    if (c.type === 'start') startGame();
+    if (c.type === 'background') {
+      ui.prefs.bg = c.id;
+      update();
+    }
+    return;
+  }
+  if (screen === 'contest') return c.type === 'contest' ? playContest(game, c) : undefined;
+  switch (c.type) {
+    case 'history':
+    case 'historyBack':
+      ui.history = c.type === 'history' && !ui.history;
+      ui.drawer = null;
+      return update({ fresh: true, top: true });
+    case 'download':
+      if (c.format === 'text') return download(`toi-sim-${game.seed}-${ui.lang}.txt`, exportText(game, ui.lang), 'text/plain;charset=utf-8');
+      return download(`toi-sim-${game.seed}.json`, exportJson(game), 'application/json');
+    case 'reset':
+      if (!game.ending && !confirm(L('確定要放棄目前的進度嗎？', 'Abandon the current run?'))) return;
+      deleteSave();
+      ui.game = null;
+      ui.history = false;
+      return update({ fresh: true });
+  }
+  if (screen !== 'week') return;
+  switch (c.type) {
+    case 'enter':
+      if (!game.pendingContest) return;
+      enterPendingContest(game);
+      return leaveWeek(game);
+    case 'ending':
+      if (!game.ending) return;
+      seeEnding(game);
+      return leaveWeek(game);
+    case 'next':
+      return playWeek(game);
+    case 'slot':
+      ui.slot = c.slot;
+      return update();
+    case 'pick':
+      setSlot(game, c.activity);
+      ui.slot = Math.min(currentSlot(game) + 1, slotsFor(game) - 1); // on to the next slot
+      return update();
+    case 'focus':
+      ui.prefs.focus = c.topic;
+      savePrefs(ui.prefs);
+      return update();
+    case 'timetable':
+      ui.timetable = !ui.timetable;
+      return update();
+    case 'drawer':
+      ui.drawer = ui.drawer === c.drawer ? null : c.drawer;
+      return update();
+    case 'close':
+      ui.drawer = null;
+      return update();
+    case 'card':
+      ui.cards.shift();
+      return update({ fresh: true });
+  }
+}
+
+/** Whether a command would do something: a contest action can be out of reach. */
+export const isEnabled = (c: Command) => c.type !== 'contest' || canRun(ui.contest, ui.game?.pendingContest ?? null, c);
+
+// ---------- start ----------
+/** Remember the name as it is typed, so picking a background and later games keep it. */
+export function setName(name: string) {
+  ui.prefs.name = name;
+  savePrefs(ui.prefs);
+}
+
+function startGame() {
+  const { prefs } = ui;
+  prefs.name = prefs.name?.trim() || L('小明', 'Ming');
+  prefs.bg ??= 'ordinary';
+  savePrefs(prefs);
+  const seed = ui.seed.trim();
+  ui.game = newGame({ name: prefs.name, backgroundId: prefs.bg, seed: seed ? Number(seed) : undefined });
+  saveGame(ui.game);
+  Object.assign(ui, { seed: '', slot: 0, drawer: null, cards: [], history: false });
+  markJournalRead();
+  update({ fresh: true, top: true });
+}
+
+// ---------- the week ----------
+/** Plan an activity for the current slot, and remember it. */
+export function setSlot(game: GameState, id: ActivityId) {
+  if (!isAvailable(game.player, id)) return;
+  const n = slotsFor(game);
+  const want = wantedPlan(ui.prefs, n);
+  want[currentSlot(game)] = id;
+  ui.prefs.plans[n] = want;
+  savePrefs(ui.prefs);
+}
+
+/** Off to the contest or the ending. */
+function leaveWeek(game: GameState) {
+  ui.drawer = null;
+  saveGame(game);
+  update({ fresh: true, top: true });
+}
+
+const cardsIn = (messages: Message[]) => messages.filter((m) => isCard(m.art));
+
+/** A card for a rating title never held before. */
+function titleCard(before: GameState, after: GameState): Message[] {
+  const old = before.player.ratingHistory ?? [];
+  const now = (after.player.ratingHistory ?? []).slice(old.length);
+  if (!old.length || !now.length) return [];
+  const peak = Math.max(...now.map((x) => x.rating));
+  const { name } = TITLES[titleIndex(peak)];
+  if (titleIndex(peak) <= bestTitle(old)) return [];
+  return [{ art: 'rank_up', tone: 'good', zh: `Rating ${peak}，你現在是 ${name} 了！`, en: `Rating ${peak}: you are now ${name}!` }];
+}
+
+function playWeek(game: GameState) {
+  if (game.pendingContest || game.ending) return;
+  // Played on a copy, so the old week stays up while its slots get ticked off one by one.
+  const next = structuredClone(game);
+  advanceWeek(next, { plan: currentPlan(game), focus: ui.prefs.focus }, { interactiveContests: true });
+  saveGame(next);
+  const cards = [...cardsIn(next.log.at(-1)?.messages ?? []), ...titleCard(game, next)];
+  ui.drawer = null;
+  ui.playing = { next, cards, timer: setTimeout(finishWeek, ui.anim ? WEEK_ANIM_MS : 0) };
+  if (ui.anim) update();
+  else finishWeek();
+}
+
+/** Show the week that was just played. */
+export function finishWeek() {
+  if (!ui.playing) return;
+  const { next, cards, timer } = ui.playing;
+  clearTimeout(timer);
+  Object.assign(ui, { playing: null, game: next, cards, slot: 0 });
+  // An ordinary week keeps the scroll position, so on a phone the button stays
+  // under the thumb. A contest or the ending puts its button at the top.
+  update({ fresh: true, top: !!(next.pendingContest || next.ending) });
+}
+
+// ---------- contests ----------
+function playContest(game: GameState, c: ContestCommand) {
+  if (!isEnabled(c)) return;
+  if (c.act === 'end' && !confirm(L('確定要提早結束嗎？', 'End early?'))) return;
+  const week = game.pendingContest?.week;
+  const messages = () => game.log.find((w) => w.week === week)?.messages ?? [];
+  const seen = messages().length;
+  runContestCommand(ui.contest, game, c);
+  saveGame(game);
+  if (!game.pendingContest) ui.cards.push(...cardsIn(messages().slice(seen))); // the contest is over
+  update({ fresh: NEWS.has(c.act) });
+  // On a phone the page scrolls: opening a problem shows its top, going back shows its card again.
+  if (c.act === 'open' || c.act === 'overview') showCurrent('page', 'row');
+}
+
+/** Scroll to the picked problem, wherever it is marked with data-current. */
+export function showCurrent(...places: ('page' | 'row' | 'nav')[]) {
+  document.querySelector(places.map((p) => `[data-current="${p}"]`).join())?.scrollIntoView?.({ block: 'nearest' });
+}
+
+// ---------- downloads ----------
+function download(filename: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
