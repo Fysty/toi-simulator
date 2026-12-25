@@ -232,12 +232,18 @@ From the user's notes 「爸媽不要一直不高興」 and 「請公假」.
   (softer lines in between, supportive ones at 0), and never upset once on the
   national team (「我都當國手了還不高興」).
 * **好感** (`player.favour.teacher / parents`, 0–100): starts at 55 / 50
-  (hands-off parents 65) + (grades − 70) / 2. Exam ≥ 85: +6 / +6 (hands-off
-  +2); 60–84: +2 / +2 (+1); < 60: teacher −6, parents −8 × upset. 社課 +1
+  + (grades − 70) / 2 and grows the same for every parent type, so no number
+  on the player panel gives the type away; only the loss after a bad exam
+  differs (the intended clue, with the parents' lines). Exam ≥ 85: +6 / +6;
+  60–84: +2 / +2; < 60: teacher −6, parents −8 × upset (hands-off 0). 社課 +1
   teacher per slot; grades < 50: teacher −1 a school week. Each award or
-  晉級: teacher +4, parents +2 (warming +5). National team +10 / +10.
-* **公假** (`game/leave.ts`): once a school week (not vacations, not with a
-  contest waiting) when both 好感 ≥ 50. Chance = 0.10 + 0.60 × nearness +
+  晉級: teacher +4, parents +3. National team +10 / +10.
+* **公假** (`game/leave.ts`): once a school week when both 好感 ≥ 50.
+  `leaveBlock` says why it can't be asked, and the week screen shows it:
+  `busy` (game over or a contest waiting), `vacation` (放假中), `asked`
+  (這週已經請過了), `camp` (a missSchool camp the player is in, which already
+  costs grades: 這週本來就不用上課), `burnout` (every slot is rest: 先休息吧),
+  `favour` (老師和家長的好感不夠). Chance = 0.10 + 0.60 × nearness +
   0.25 × (lower 好感 − 50) / 50, clamped 5–95%; nearness is 1 in the week of
   the next contest the player is entered in or eligible for and 0 at 8 weeks
   or more (「任一周都可以請，但是越接近比賽成功率越高」). Granted: 6 slots that
@@ -415,7 +421,7 @@ mock, NPSC 2021, APIO 2020–22, IOI 2021–22. The best source so far for
 | 全國賽模擬賽 2020: a 5 h, 8-problem mock days before the final, with its own award-tier reference cutoffs | Settles §4's "practice day before NHSPC" question: yes (at least from 2020). Event `nhspc_mock` |
 | NHSPC 2020: Friday + Saturday, out-of-town contestants put up in a university guesthouse, games in one room at night; phones kept until results, so people ask each other's scores | A social night before the final. Event `guesthouse_night` |
 | NHSPC 2020 and 2021: 9 problems, OI-style, not sorted by difficulty; "read everything first" | Matches §4 (9–11). Supports the 讀題 action |
-| NHSPC 2021: about 5 h, no materials, organiser's ballpoint pens only, a signed log sheet for each water or restroom break; avoided a problem that "looked classic", solved it 10 s after the end; 4th place two years running | Restroom breaks could cost minutes. The 4th-place sting: event `fourth_again` |
+| NHSPC 2021: about 5 h, no materials, organiser's ballpoint pens only, a signed log sheet for each water or restroom break; avoided a problem that "looked classic", solved it 10 s after the end; 4th place two years running | Restroom breaks could cost minutes. The 4th-place sting: event `fourth_again` (NHSPC rank 4–5, just past the 3 一等獎; 「又」 only if an earlier final ended the same way) |
 | NHSPC 2020: one year without even a 三等獎, the next year 4th; nerves fall after harder contests | The comeback arc again (already a hook) |
 | NPSC 2021 (team, online, 9 problems): one teammate reads from the front, one from the back; a misleading scoreboard made a team skip an easy problem | Team contests (IOICamp) could use "follow the scoreboard" as a gamble. Event `team_read_order` |
 | APIO 2020 (online, 5 h × 3 problems, the country picks its window) in 高一; reference materials allowed; a debugger issue cost half an hour | Matches §4. APIO is open-book: impl matters less, ideas more |

@@ -33,21 +33,51 @@ export function weeksToContest(state: GameState): number | null {
   return null;
 }
 
+/** Why 公假 can't be asked this week (see leaveBlock). */
+export type LeaveBlock = 'busy' | 'vacation' | 'asked' | 'camp' | 'burnout' | 'favour';
+
+/**
+ * True when a contest the player takes part in this week already takes them
+ * out of school (a missSchool camp, or a later round of one they are in):
+ * that week costs MISS_SCHOOL_GRADES already (contests.ts campWeek / afterRound).
+ */
+export function campThisWeek(state: GameState): boolean {
+  const year = weekInfo(state.week).year;
+  return upcomingEvents(state, 1).some((u) => {
+    if (u.inWeeks !== 0 || u.ev.type !== 'contest' || !u.eligible) return false;
+    const def = CONTESTS[u.ev.id];
+    return !!def.missSchool && !(def.skipIf && hasQual(state.player, def.skipIf, year));
+  });
+}
+
+/**
+ * Why the player can't ask for 公假 this week, or null if they can:
+ * busy (the game is over or a contest is waiting), vacation, asked (already
+ * this week), camp (a camp already takes them out of school), burnout (every
+ * slot is rest, so leave would only cost grades), favour (either 好感 below
+ * LEAVE_MIN_FAVOUR).
+ */
+export function leaveBlock(state: GameState): LeaveBlock | null {
+  if (state.ending || state.pendingContest || state.week >= TOTAL_WEEKS) return 'busy';
+  if (weekInfo(state.week).vacation) return 'vacation';
+  if (state.leave?.week === state.week) return 'asked';
+  if (campThisWeek(state)) return 'camp';
+  if ((state.player.flags.burnout ?? 0) > 0) return 'burnout';
+  const f = state.player.favour;
+  if (Math.min(f.teacher, f.parents) < LEAVE_MIN_FAVOUR) return 'favour';
+  return null;
+}
+
 /**
  * The chance (0.05–0.95, rounded to 0.01) that a 公假 request this week is
- * granted, or null if the player can't ask: the game is over, a contest is
- * waiting, it's a vacation week, they already asked this week, or either 好感
- * is below LEAVE_MIN_FAVOUR.
+ * granted, or null if the player can't ask (leaveBlock).
  * 0.10 + 0.60 × nearness + 0.25 × (lower 好感 − 50) / 50, where nearness is 1
  * in a contest week and falls to 0 at LEAVE_HORIZON weeks.
  */
 export function leaveChance(state: GameState): number | null {
-  if (state.ending || state.pendingContest || state.week >= TOTAL_WEEKS) return null;
-  if (weekInfo(state.week).vacation) return null;
-  if (state.leave?.week === state.week) return null;
+  if (leaveBlock(state)) return null;
   const f = state.player.favour;
   const low = Math.min(f.teacher, f.parents);
-  if (low < LEAVE_MIN_FAVOUR) return null;
   const d = weeksToContest(state);
   const near = d === null ? 0 : Math.max(0, 1 - d / LEAVE_HORIZON);
   const p = 0.1 + 0.6 * near + 0.25 * ((low - LEAVE_MIN_FAVOUR) / (100 - LEAVE_MIN_FAVOUR));

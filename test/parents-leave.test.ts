@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { newGame, advanceWeek, migrateSave, slotsFor, leaveChance, requestLeave, LEAVE_MIN_FAVOUR, SAVE_VERSION } from '../src/core/game.ts';
+import { newGame, advanceWeek, migrateSave, slotsFor, leaveBlock, leaveChance, requestLeave, LEAVE_MIN_FAVOUR, SAVE_VERSION } from '../src/core/game.ts';
 import { makeAutoPlanner } from '../src/core/autoplay.ts';
 import { weekInfo, TOTAL_WEEKS } from '../src/core/calendar.ts';
 import { createRng } from '../src/core/rng.ts';
-import { PARENT_ODDS, WARMING_RESULTS, parentNag, parentReaction, parentUpset, parentsFromSeed, rollParents } from '../src/core/parents.ts';
+import { PARENT_ODDS, WARMING_RESULTS, favourAfterContest, favourAfterExam, initialFavour, parentNag, parentReaction, parentUpset, parentsFromSeed, rollParents } from '../src/core/parents.ts';
 import { SCHEDULE } from '../src/data/schedule.ts';
 import { loadFixture, play } from './support/games.ts';
 
@@ -39,9 +39,33 @@ test('the parents are rolled from the seed, with roughly the documented odds', (
   assert.notEqual(rng.state, 3);
   const fromSeed = new Set(Array.from({ length: 200 }, (_, i) => parentsFromSeed(i)));
   assert.deepEqual([...fromSeed].sort(), [...TYPES].sort());
-  // 好感 starts in range, hands-off parents a little warmer.
+  // 好感 starts in range.
   const p = newGame({ seed: 1 }).player;
   for (const v of Object.values(p.favour)) assert.ok(v >= 0 && v <= 100);
+});
+
+test('好感 starts and grows the same for every parent type (the type stays hidden)', () => {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    for (const backgroundId of ['ordinary', 'gifted_math', 'cram_kid']) {
+      const p = newGame({ seed, backgroundId }).player;
+      assert.deepEqual(initialFavour(p), p.favour);
+      for (const t of TYPES) assert.deepEqual(initialFavour({ ...p, parents: t }), p.favour, `${t}, seed ${seed}, ${backgroundId}`);
+    }
+  }
+  // Gains: the same for every type, from the same start.
+  const start = newGame({ seed: 1 }).player;
+  const after = (t, f) => {
+    const p = structuredClone({ ...start, parents: t, favour: { teacher: 50, parents: 50 } });
+    f(p);
+    return p.favour;
+  };
+  for (const f of [(p) => favourAfterExam(p, 90), (p) => favourAfterExam(p, 70), (p) => favourAfterContest(p, true, true), (p) => favourAfterContest(p, false, true)]) {
+    const want = after('strict', f);
+    assert.ok(want.parents > 50 && want.teacher > 50);
+    for (const t of TYPES) assert.deepEqual(after(t, f), want, t);
+  }
+  // Only a bad exam tells them apart: hands-off parents don't hold it against you.
+  assert.ok(after('handsOff', (p) => favourAfterExam(p, 30)).parents > after('strict', (p) => favourAfterExam(p, 30)).parents);
 });
 
 test('the parent type is never named in the messages', () => {
@@ -130,6 +154,32 @@ test('公假: who may ask, and when', () => {
   const waiting = at(school);
   waiting.pendingContest = {};
   assert.equal(leaveChance(waiting), null);
+  assert.equal(leaveBlock(waiting), 'busy');
+  assert.equal(leaveBlock(at(vacation)), 'vacation');
+  assert.equal(leaveBlock(s), 'asked');
+  assert.equal(leaveBlock(at(school, { teacher: 0, parents: 90 })), 'favour');
+  assert.equal(leaveBlock(at(school)), null);
+});
+
+test('no 公假 in a camp week (school is already missed) or while burned out', () => {
+  const toi1 = SCHEDULE.find((e) => e.type === 'contest' && e.id === 'toi1').week;
+  assert.ok(!weekInfo(toi1).vacation);
+  const outside = at(toi1);
+  assert.ok(leaveChance(outside) > 0, 'not in the camp: school as usual, so leave can be asked');
+  const camper = at(toi1);
+  camper.player.qualifications.push(`toi1@${weekInfo(toi1).year}`);
+  assert.equal(leaveChance(camper), null);
+  assert.equal(leaveBlock(camper), 'camp');
+  // The camp's second week, once 一模 is played.
+  advanceWeek(camper, { plan: ['judge', 'judge', 'judge', 'judge'], focus: 'dp' });
+  if (camper.pendingContest) delete camper.pendingContest;
+  assert.ok(camper.roundContest, 'the camp is running');
+  assert.equal(leaveBlock(camper), 'camp');
+  const tired = at(toi1 - 3);
+  assert.ok(leaveChance(tired) > 0);
+  tired.player.flags.burnout = 1;
+  assert.equal(leaveChance(tired), null);
+  assert.equal(leaveBlock(tired), 'burnout');
 });
 
 test('公假 is likelier right before a contest than far from one, and with more 好感', () => {

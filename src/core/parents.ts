@@ -10,13 +10,15 @@
 //
 // 好感 (player.favour, 0–100) is how much the teachers and the parents back
 // the player; both must be at least LEAVE_MIN_FAVOUR to ask for 公假
-// (game/leave.ts). What moves it:
-//   exam ≥ 85          teacher +6, parents +6 (hands-off +2)
-//   exam 60–84         teacher +2, parents +2 (hands-off +1)
+// (game/leave.ts). It starts and grows the same for every type, so no single
+// number gives the type away; only the losses after bad exams differ (the
+// intended clue, with the parents' lines). What moves it:
+//   exam ≥ 85          teacher +6, parents +6
+//   exam 60–84         teacher +2, parents +2
 //   exam < 60          teacher −6, parents −8 × upset (hands-off 0)
 //   社課, per slot      teacher +1
 //   grades < 50        teacher −1 a week (falling behind in class)
-//   award / 晉級        teacher +4 each; parents +2 each (warming +5)
+//   award / 晉級        teacher +4 each, parents +3 each
 //   national team      teacher +10, parents +10
 //   公假 granted        teacher −3, parents −1; denied: teacher −6, parents −3
 import { pick, weightedPick } from './rng.ts';
@@ -51,12 +53,15 @@ export function parentsFromSeed(seed: number): ParentType {
   return 'strict';
 }
 
-/** Starting 好感: around 55 / 50 (hands-off parents 65), plus half the grades above 70. */
-export function initialFavour(p: Pick<Player, 'grades' | 'parents'>): Favour {
+/**
+ * Starting 好感: 55 / 50 plus half the grades above 70, the same for every
+ * parent type (the type stays hidden).
+ */
+export function initialFavour(p: Pick<Player, 'grades'>): Favour {
   const g = (p.grades - 70) / 2;
   return {
     teacher: Math.round(clamp(55 + g, 0, 100)),
-    parents: Math.round(clamp((p.parents === 'handsOff' ? 65 : 50) + g, 0, 100)),
+    parents: Math.round(clamp(50 + g, 0, 100)),
   };
 }
 
@@ -81,16 +86,15 @@ export function addFavour(p: Player, teacher: number, parents: number) {
 
 /** After a scheduled exam: 好感 from the score. */
 export function favourAfterExam(p: Player, score: number) {
-  const easy = p.parents === 'handsOff';
-  if (score >= 85) addFavour(p, 6, easy ? 2 : 6);
-  else if (score >= 60) addFavour(p, 2, easy ? 1 : 2);
+  if (score >= 85) addFavour(p, 6, 6);
+  else if (score >= 60) addFavour(p, 2, 2);
   else addFavour(p, -6, -8 * parentUpset(p));
 }
 
-/** After a contest result: each award and each 晉級. */
+/** After a contest result: each award and each 晉級 (the same for every type). */
 export function favourAfterContest(p: Player, award: boolean, qualified: boolean) {
   const n = Number(award) + Number(qualified);
-  if (n) addFavour(p, 4 * n, (p.parents === 'warming' ? 5 : 2) * n);
+  if (n) addFavour(p, 4 * n, 3 * n);
 }
 
 export const favourForNationalTeam = (p: Player) => addFavour(p, 10, 10);

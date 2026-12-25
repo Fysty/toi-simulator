@@ -3,12 +3,15 @@
 // includes these: { id, weight, when?(state, info), apply(player, ctx) }.
 // Each entry cites the post it comes from in a comment. Everyone in them is
 // fictional; the posts only gave the situations.
+import { weekInfo } from '../core/calendar.ts';
 import { learn, grow } from '../core/learning.ts';
 import { hasQual } from '../core/player.ts';
 import type { GameState, RandomEvent, ResultId } from '../core/types.ts';
 
 /** This year's result for a contest, if the player sat it. */
 const resultOf = (s: GameState, id: ResultId, year: number) => s.results.find((r) => r.contestId === id && r.year === year);
+/** An NHSPC rank right after the 3 一等獎. */
+const justShort = (rank: number) => rank >= 4 && rank <= 5;
 
 export const BLOG_EVENTS: RandomEvent[] = [
   {
@@ -81,18 +84,26 @@ export const BLOG_EVENTS: RandomEvent[] = [
   {
     // 2021 全國賽 (/2021/12/19/nhspc2021/): fourth again, after avoiding a
     // problem that looked like a classic and solving it ten seconds later.
+    // Ranks 4–5: just past the 3 一等獎 (still 二等獎). 「又」 only when an
+    // earlier year's final ended the same way.
     id: 'fourth_again',
     weight: 6,
     when: (s, info) => {
       const r = resultOf(s, 'nhspc', info.year);
-      return info.weekOfYear >= 18 && info.weekOfYear <= 19 && !!r && r.rank >= 4 && r.rank <= 6;
+      return info.weekOfYear >= 18 && info.weekOfYear <= 19 && !!r && justShort(r.rank);
     },
     apply(p, c) {
       p.stress += 4;
       p.motivation += 5;
+      const { year } = weekInfo(c.state.week);
+      const again = c.state.results.some((r) => r.contestId === 'nhspc' && r.year < year && justShort(r.rank));
       c.say(
-        '全國賽又差一點點前三。那題你看起來像經典題就不敢碰，賽後十秒就想出來了。',
-        'Just short of the top three at the national final, again. You avoided the problem that looked like a classic, then solved it ten seconds after the contest.',
+        again
+          ? '全國賽又差一點點就一等獎了。那題你看起來像經典題就不敢碰，賽後十秒就想出來了。'
+          : '全國賽差一點點就一等獎。那題你看起來像經典題就不敢碰，賽後十秒就想出來了。',
+        again
+          ? 'Just short of a first prize at the national final, again. You avoided the problem that looked like a classic, then solved it ten seconds after the contest.'
+          : 'Just short of a first prize at the national final. You avoided the problem that looked like a classic, then solved it ten seconds after the contest.',
         'bad',
       );
     },
@@ -102,7 +113,7 @@ export const BLOG_EVENTS: RandomEvent[] = [
     // reading from the front and one from the back.
     id: 'team_read_order',
     weight: 2,
-    when: (s, info) => !info.vacation && s.player.grade >= 10,
+    when: (_s, info) => !info.vacation,
     apply(p, c) {
       p.stress -= 3;
       p.motivation += 3;

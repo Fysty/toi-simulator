@@ -2,10 +2,11 @@
 // parents' type never shows.
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { weekInfo } from '../../src/core/calendar.ts';
 import { requestLeave, slotsFor } from '../../src/core/game.ts';
 import type { GameState } from '../../src/core/types.ts';
 import { $, $$, button, click, closeCards, key, load, root, saved, store, text } from './harness.ts';
-import { gameAt } from './play.ts';
+import { gameAt, weekOf } from './play.ts';
 
 beforeEach(() => store.clear());
 
@@ -42,6 +43,26 @@ test('no 公假 in a vacation week or without enough 好感', () => {
   assert.match(note().textContent, /老師和家長的好感不夠/);
   key('l');
   assert.match(note().textContent, /do not back you enough/);
+});
+
+test('in a camp week or while burned out the note says why', () => {
+  const camp = game(weekOf('toi1'), 100);
+  camp.player.qualifications.push(`toi1@${weekInfo(camp.week).year}`);
+  load(camp);
+  assert.ok(button('leave')!.disabled);
+  assert.equal(note().dataset.leave, 'off');
+  assert.match(note().textContent, /這週本來就不用上課/);
+  key('l');
+  assert.match(note().textContent, /No school for you this week/);
+
+  const tired = game(school(), 100);
+  tired.player.flags.burnout = 1;
+  load(tired);
+  assert.ok(button('leave')!.disabled);
+  assert.match(note().textContent, /Rest first/, 'the language from before');
+  key('l');
+  assert.match(note().textContent, /先休息吧/);
+  assert.doesNotMatch(note().textContent, /好感/);
 });
 
 test('with enough 好感 on a school week the button is on, with a feeling for the chance', () => {

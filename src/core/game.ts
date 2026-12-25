@@ -22,6 +22,7 @@ export {
   autoPlayPendingContest,
   finishPendingContest,
 } from './game/contests.ts';
-export { leaveChance, requestLeave, weeksToContest, LEAVE_MIN_FAVOUR } from './game/leave.ts';
+export { campThisWeek, leaveBlock, leaveChance, requestLeave, weeksToContest, LEAVE_MIN_FAVOUR } from './game/leave.ts';
+export type { LeaveBlock } from './game/leave.ts';
 export { pendingResult } from './game/selection.ts';
 export { seeEnding, endingShown } from './game/end.ts';
