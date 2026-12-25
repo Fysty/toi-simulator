@@ -35,10 +35,10 @@
     "ending": "burned_out"
   },
   "headless:grinder:science_class:4200": {
-    "state": "2bd977302051729c",
-    "results": "596ca1c66d787bec",
-    "log": "561d11b471e6337b",
-    "rng": "69f69514502ac5aa",
+    "state": "176ab0627cfbbb7f",
+    "results": "9f6420a83787ae0a",
+    "log": "f5f3141d777b4eb9",
+    "rng": "69512bce842663dd",
     "ending": "toi_camp"
   },
   "interactive:grinder:early_coder:4300:14": {
@@ -58,44 +58,44 @@
     "trace": "61d93095c00386b1"
   },
   "interactive:grinder:gifted_math:4307:4": {
-    "state": "66fee69aafd3b6c5",
-    "results": "4640b8d55b56b3b8",
-    "log": "5d1618dee84ffad2",
-    "rng": "1b590599e83f2a40",
+    "state": "ad5737ac9b6e45ac",
+    "results": "9d702bd275b7d3f2",
+    "log": "eaaa05f295800a9d",
+    "rng": "08084ecdd959f8b1",
     "ending": "toi_camp",
-    "trace": "4af4b4393fa7ade6"
+    "trace": "ac9bea8c7c52ce5b"
   },
   "interactive:grinder:gifted_math:4307:0": {
-    "state": "90676eecdd7aac47",
-    "results": "b4a20dc64ce89ab0",
-    "log": "4ce4f6c4883ddd1f",
-    "rng": "8a6f3ff60230c31f",
+    "state": "32657155d344214d",
+    "results": "c711c2ddc13f9f11",
+    "log": "5599c2e64ebf0718",
+    "rng": "25fb0ab10af5927f",
     "ending": "toi_camp",
-    "trace": "a2a12f7154d90a7a"
+    "trace": "c7887229326212b1"
   },
   "interactive:grinder:gifted_math:4326:0:reload": {
-    "state": "ae5c37b023ba5970",
-    "results": "8c2d10f8d5ef7f17",
-    "log": "88ffc1fcbbc9af9b",
-    "rng": "09ce9b3fda05d9dc",
-    "ending": "ioi_gold",
-    "trace": "4dab0cda069dd7cb"
+    "state": "bd50e8a01f7a4b52",
+    "results": "12287bde23e7d415",
+    "log": "91a19b3e59c85130",
+    "rng": "19147aac17f2a3f2",
+    "ending": "ioi_medal",
+    "trace": "7faaea1e744e5bbc"
   },
   "interactive:grinder:gifted_math:4361:0:reload": {
-    "state": "47ff47431d6ae113",
-    "results": "d398642709350ea1",
-    "log": "e501044f8e8b3b02",
-    "rng": "3bf5d9380f279ddc",
-    "ending": "ioi_medal",
-    "trace": "32847701181f66f7"
+    "state": "dd7fd938348646c1",
+    "results": "183aad9efe6dbf5e",
+    "log": "f9efe86df7271453",
+    "rng": "b1c11f695e454d05",
+    "ending": "ioi_gold",
+    "trace": "3843b3099a65decb"
   },
   "interactive:grinder:gifted_math:4326:4:reload": {
-    "state": "14c703757094a130",
-    "results": "8a93f7c7efc08cca",
-    "log": "2c16372c85aab823",
-    "rng": "3dae9183f0374185",
-    "ending": "ioi_medal",
-    "trace": "8cf4ecca8cdde09e"
+    "state": "f2ac5201f9141807",
+    "results": "6a0db57fd157181b",
+    "log": "fc1e30792bce4a54",
+    "rng": "1a59069d5b9ca011",
+    "ending": "ioi_gold",
+    "trace": "89418029fd89b7cf"
   },
   "interactive:grinder:early_coder:4300:14:old-v1@20": {
     "state": "6f755173a6a57a97",
@@ -106,28 +106,28 @@
     "trace": "4b7d3a04fe6f14b5"
   },
   "interactive:grinder:gifted_math:4307:4:old-v1@20": {
-    "state": "866678d156f943ec",
-    "results": "41dc47585cbd7036",
-    "log": "2324e7de84e3373e",
-    "rng": "afc652b9f447b321",
+    "state": "03175cc59d73ab38",
+    "results": "555b80963e06f9e8",
+    "log": "bf74c62216305143",
+    "rng": "1e49f5be1541de16",
     "ending": "toi_camp",
-    "trace": "62f5029bc98abeca"
+    "trace": "8701135162ca7f83"
   },
   "interactive:grinder:gifted_math:4361:4:old-v2@30": {
-    "state": "50062dc414a6caf8",
-    "results": "77c465ae001fd819",
-    "log": "38f14974b9086d96",
-    "rng": "52b21a0f82e1b3c2",
+    "state": "90f7fb7f1f321c1e",
+    "results": "12f90ee2df6605d9",
+    "log": "fd6af400a79680af",
+    "rng": "a817f16278953076",
     "ending": "toi_camp",
-    "trace": "527fc6a317f162b8"
+    "trace": "38b4ebf24ad4aa06"
   },
   "interactive:grinder:gifted_math:4307:4:reload": {
-    "state": "66fee69aafd3b6c5",
-    "results": "4640b8d55b56b3b8",
-    "log": "5d1618dee84ffad2",
-    "rng": "1b590599e83f2a40",
+    "state": "ad5737ac9b6e45ac",
+    "results": "9d702bd275b7d3f2",
+    "log": "eaaa05f295800a9d",
+    "rng": "08084ecdd959f8b1",
     "ending": "toi_camp",
-    "trace": "4af4b4393fa7ade6"
+    "trace": "ac9bea8c7c52ce5b"
   },
   "save:61f9a49-mid-contest-wa:grinder:14": {
     "state": "aed1f337f7b74900",

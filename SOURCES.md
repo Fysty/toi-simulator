@@ -28,6 +28,21 @@ in a new career. The game keeps its existing lengths, quotas and rules.
 | 高屏 | The [regional guide](https://hackmd.io/@aacp/115nhspc_info) describes the format. Sorting, intervals and route planning are a fictional mix due to limited problem evidence. |
 | NHSPC | The official [2024](https://nhspc2024.twpca.org/editorial/editorial) and [2025](https://nhspc2025.twpca.org/editorial/editorial) editorials illustrate progression from special cases to mixed techniques. The bank includes quick openers, independent special cases and reusable intermediate solutions. |
 
+## APIO
+
+The game draws new problems each year. The examples below informed the
+number of subtasks, the use of special cases and the variation in medal
+cutoffs. The host and committee preferences are independent game draws.
+The [2025 rules](https://apio2025.uz/rules) rank the top six from each
+delegation. The game keeps its existing field of 300 opponents.
+
+| Year | Reference |
+|---|---|
+| 2020 | The [scientific report](https://apio2020.toki.id/assets/report_scientific.pdf) records 18 perfect scores and a gold cutoff of 266. |
+| 2021 | The [tasks](https://github.com/ia-toki/apio-2021) have 8, 7 and 7 subtasks. The [results](https://raw.githubusercontent.com/ia-toki/apio-2021-web/master/results.tsv) show many entrants earning the same small partial score. |
+| 2025 | The [tasks](https://github.com/apio2025/apio2025_tasks) and [ranking](https://apio2025.uz/ranking) show how a large final group can split the field. |
+| 2026 | The [tasks](https://github.com/apio2026/apio-2026) mix size and shape restrictions. The lowest gold score on the [ranking](https://www.apio2026.ntnu.tw/ranking) was 151.43. |
+
 ## Contestants' write-ups (心得文)
 
 ### 蛋餅的競程隨筆

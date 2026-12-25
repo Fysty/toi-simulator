@@ -12,6 +12,7 @@ import { describeImplementation } from './implementation.ts';
 import { generateProblems, compactProblem, planPapers } from './problems.ts';
 import { drawPrelim } from './prelim.ts';
 import { drawSchool } from './school.ts';
+import { drawApio } from './apio.ts';
 import { drawCamp } from './camp.ts';
 import { rankContest, cutoffGap } from './ranking.ts';
 import { DAY_EVENT_CHANCE } from './rules.ts';
@@ -68,6 +69,12 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
   const bank = def.problemBank;
   if (bank === 'toi1' || bank === 'toi2') {
     if (!supplied?.some(Boolean)) papers = drawCamp(bank, def.topicRule!, rng, pastTitles);
+  } else if (bank === 'apio') {
+    if (!supplied?.[0]) {
+      const { edition, problems } = drawApio(rng, pastTitles);
+      meta.apio = edition;
+      papers = [problems];
+    }
   } else if (bank && !supplied?.[0]) {
     papers = [bank === 'toiPrelim' ? drawPrelim(rng) : drawSchool(def, rng)];
   }
