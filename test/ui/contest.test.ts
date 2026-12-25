@@ -206,6 +206,48 @@ test('a contest from the keyboard', () => {
   assert.equal(saved().pendingContest, null, 'Enter continues past the results');
 });
 
+test('simplification shows only the current estimate until the player pays for it', () => {
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  key('a');
+  key('4');
+  key('w');
+  key('2');
+  assert.match(text('dialog'), /實作約 39 分鐘.*再想 5 分鐘，簡化解法.*有機會減少實作時間/s);
+  assert.doesNotMatch(text('dialog'), /31 分鐘|31′/);
+  assert.doesNotMatch(button('contest:think:0:5')!.textContent, /→|%|′/);
+  key('1');
+  assert.match(text('dialog'), /解法簡化好了.*實作約 31 分鐘/s);
+  assert.equal(enabled('contest:think').length, 0);
+  key('Escape');
+});
+
+test('an unfinished solution gives only a coding impression in both languages', () => {
+  load(startCamp('toi1', 19, 64));
+  click('contest:read');
+  key('b');
+  key('4');
+  key('w');
+  key('1');
+  assert.match(text('dialog'), /大概會很難寫/);
+  assert.doesNotMatch(text('dialog'), /實作約/);
+  key('Escape');
+  const line = 'tr[data-problem="1"] .planLine';
+  assert.match(text(line), /大概會很難寫/);
+  assert.doesNotMatch(text(line), /實作約/);
+  key('Enter');
+  assert.match(text('[data-solo="3"]'), /大概會很難寫/);
+  assert.doesNotMatch(text('.subtasks'), /~\d+′/);
+  click('lang');
+  key('w');
+  assert.match(text('dialog'), /Probably hard to code/);
+  assert.doesNotMatch(text('dialog'), /min to code/);
+  key('2');
+  assert.match(text('dialog'), /~51 min to code.*May reduce coding time/s);
+  key('Escape');
+  click('lang');
+});
+
 test('a partial idea can be banked, reloaded and improved into the original goal', () => {
   const game = startCamp('toi1', 19, 64);
   load(game);
@@ -216,6 +258,9 @@ test('a partial idea can be banked, reloaded and improved into the original goal
   key('2');
   assert.match(text('dialog'), /部分分解法.*這次想了 9 分鐘/s);
   assert.match(text('dialog'), /子題 1 · \+7 分.*子題 5 · \+100 分/s);
+  assert.match(text('dialog'), /子題 1 · \+7 分 · 實作約 10 分鐘/);
+  assert.match(text('dialog'), /子題 5 · \+100 分 · 大概會很難寫/);
+  assert.doesNotMatch(text('dialog'), /實作約 63 分鐘/);
   const savedIdea = run();
   key('Escape');
   key('b');
@@ -228,8 +273,9 @@ test('a partial idea can be banked, reloaded and improved into the original goal
   assert.match(text('dialog'), /部分分解法/);
   key('3');
   assert.match(text('dialog'), /好像會了.*這次想了 10 分鐘.*本題共想了 19 分鐘/s);
+  assert.match(text('dialog'), /實作約 63 分鐘/);
   key('1');
-  assert.match(text('dialog'), /解法簡化好了/);
+  assert.match(text('dialog'), /沒想到更簡單的寫法.*實作約 63 分鐘/s);
   assert.equal(enabled('contest:think').length, 0);
   key('w');
   assert.deepEqual(run().progress[2].draft?.set, [4]);
@@ -239,19 +285,28 @@ test('a partial idea can be banked, reloaded and improved into the original goal
 test('thinking reveals estimates, a blind spot survives changing tabs and rest clears it', () => {
   load(startCamp('toi1', 19, 64));
   click('contest:read');
+  assert.doesNotMatch(text(), /提早停下|盲點/);
   key('d');
   key('6');
   assert.match(text('tr[data-problem="3"] .planLine'), /還沒想過・\+100 分/);
+  click('lang');
+  key('w');
+  assert.match(text('dialog'), /Not explored/);
+  assert.doesNotMatch(text(), /stop early|tunnel vision/i);
+  key('Escape');
+  click('lang');
   key('Enter');
   assert.match(text('.page'), /估計難度.*還沒想過/s);
   assert.doesNotMatch(text('.page'), /實作約|~\d+′|≈\d/);
   key('w');
   assert.match(text('dialog'), /還沒想過/);
-  assert.doesNotMatch(text('dialog'), /實作約/);
+  assert.doesNotMatch(text('dialog'), /實作約|提早停下|盲點/);
   key('4');
   assert.match(text('dialog'), /這次想了 13 分鐘.*實作約/s);
+  assert.match(text('dialog'), /子題 6 · \+100 分 · 對實作會多複雜還沒有概念/);
+  assert.doesNotMatch(text('dialog'), /提早停下|盲點/);
   key('4');
-  assert.match(text('dialog'), /連續想了 45 分鐘，陷入盲點/);
+  assert.match(text('dialog'), /本題共想了 45 分鐘.*陷入盲點/s);
   assert.deepEqual(enabled('contest:think:'), []);
   assert.ok(enabled('contest:write:3').length);
   const blocked = run();
@@ -534,6 +589,9 @@ test('a written solution helps with the next subtask; points that came along do 
   // base writing time. Use a hard target so the time saving is visible.
   const i = harder;
   const j = problems[i].subtasks.length - 1;
+  // Only a discovered solution has a numeric coding estimate to compare.
+  progress[i].thinking!.ideas[j]!.remaining = 0;
+  load(game);
   const sources = problems[i].subtasks[j].dependencies!;
   const from = sources[0].from;
   const row = () => $(`tr[data-problem="${i}"] [data-reuse="${j}"]`)?.textContent;

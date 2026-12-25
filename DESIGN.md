@@ -240,8 +240,10 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 * **Hidden information** (user's notes, 「比賽機制」): before a problem is
   read you know only its label and title. 讀題 (5 min by default, or a
   cheaper bulk read of all unread problems) reveals the subtasks, their
-  coverage and a first guess at the topics. Difficulty, confidence in a
-  solution and coding estimates appear after thinking. The true topics stay hidden until
+  coverage and a first guess at the topics. Thinking reveals estimated
+  difficulty and confidence. Before a discovery, the player gets only a
+  rough impression of the coding effort. Estimated minutes appear for each
+  solution as it becomes ready to code. The true topics stay hidden until
   the results screen. Instead you hold a **topic guess with a confidence per
   topic**. It is noisy right after reading, may include wrong topics, and
   sharpens with every bit of work on the problem (attempts, failed ideas, AC,
@@ -267,9 +269,12 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     speed. A partial solution can be kept, written now or built on later.
     A discovery alone gives no points and unlocks no dependencies.
   * Coding requires ideas for all independent targets and takes 72% of the
-    bundled time. Spending 5 more minutes simplifying a complete plan cuts
-    coding time by another 20% once. A draft can still fail judging. The
-    player can test or submit it just as before.
+    bundled time. A player can spend 5 more minutes trying to simplify a
+    ready plan. Only then does the game draw a reduction of 0%, 10%, 20%,
+    30% or 40% with equal probability. Each new target in the plan gets
+    that result. Targets already tried keep their own reduction, even
+    when it was zero. A draft can still fail judging. The player can
+    test or submit it just as before.
 * **Subtask sets and coverage**: subtasks depend on each other. Each one
   `covers` the subtasks its solution also passes (chains like N ≤ 100 ⊂
   N ≤ 5000, plus independent special cases); the last subtask is the full

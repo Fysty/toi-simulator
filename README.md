@@ -28,13 +28,8 @@ ships in the production build. Preview pages run on the development server.
 
 Try [the first TOI camp mock](http://localhost:5173/demo/toi-camp/?mock=1&paper=000019&level=64)
 to practice thinking without touching your career save. Read all problems,
-pick the last subtask of A, open 思考解法 and allow 15 minutes. You can start
-coding early or spend another 5 minutes simplifying the solution. Restart,
-read all and try the last subtask of C first for a partial solution.
-Difficulty and coding time stay hidden until you think. On the same fresh
-paper, pick D's last subtask and use All in twice to reach tunnel vision.
-After 45 minutes on a problem, take a break, code a known solution or work
-on a different problem before thinking more.
+pick the last subtask of A, open Think and allow 15 minutes. Restart with
+the same paper to try a different problem or time limit.
 
 Try [APIO](http://localhost:5173/demo/apio/?paper=000041&level=74) for a
 five-hour, three-problem paper. Changing the skill level keeps the same

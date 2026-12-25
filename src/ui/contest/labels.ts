@@ -16,13 +16,25 @@ export const feeling = (p: number, L: Localize) =>
 const outlook = (info: PerceivedAttempt, L: Localize) => info.p === null
   ? L('還沒想過', 'Not explored') : canCode(info.idea) ? L('已有解法', 'ready') : feeling(info.p, L);
 
+export function codingHint(info: PerceivedAttempt, L: Localize) {
+  switch (info.effort) {
+    case 'simple': return L('肯定很好寫', 'Definitely easy to code');
+    case 'manageable': return L('大概不難寫', 'Probably straightforward to code');
+    case 'difficult': return L('大概會很難寫', 'Probably hard to code');
+    case 'unknown': return L('對實作會多複雜還沒有概念', 'No sense yet of how hard it’ll be to code');
+    default: return '';
+  }
+}
+
 /** The same for a narrow table cell: 「~24′ · 應該可以 · +53」. */
 export const shortAttempt = (info: PerceivedAttempt, L: Localize) =>
-  info.minutes === null ? outlook(info, L) : `~${Math.round(info.minutes)}′ · ${outlook(info, L)} · +${Math.round(info.gain)}`;
+  info.minutes === null ? codingHint(info, L) || outlook(info, L) : `~${Math.round(info.minutes)}′ · ${outlook(info, L)} · +${Math.round(info.gain)}`;
 
 /** What an action would take and give: 「約 24 分鐘・應該可以・+53 分」. */
 export function attemptText(info: PerceivedAttempt, L: Localize) {
-  if (info.minutes === null) return outlook(info, L) + L(`・+${info.gain} 分`, ` · +${info.gain} pts`);
+  if (info.minutes === null) {
+    return [codingHint(info, L), outlook(info, L), L(`+${info.gain} 分`, `+${info.gain} pts`)].filter(Boolean).join(L('・', ' · '));
+  }
   const minutes = L(`約 ${Math.round(info.minutes)} 分鐘`, `~${Math.round(info.minutes)} min`);
   if (info.kind !== 'attempt') return minutes;
   const bonus = Math.round(info.bonus ?? 0);

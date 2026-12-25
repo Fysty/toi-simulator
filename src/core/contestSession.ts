@@ -10,7 +10,7 @@
 //
 // Information: a problem shows only its label and title until it is read.
 // Reading reveals subtasks, coverage and a first guess at its topics.
-// Thinking reveals difficulty and coding estimates. The true topics stay
+// Thinking reveals difficulty. Coding estimates require a solution. The true topics stay
 // hidden until the contest ends. Work sharpens the guess.
 // The UI reads problems only through problemView() / perceivedAttempt(), which never expose true values.
 //
@@ -59,7 +59,7 @@ export {
   freshEyes,
   retryBonus,
 } from './contest/rules.ts';
-export { BLIND_SPOT_MINUTES, THINK_BUDGETS, SIMPLIFY_MINUTES, SIMPLIFY_FACTOR, canCode } from './contest/ideas.ts';
+export { BLIND_SPOT_MINUTES, THINK_BUDGETS, SIMPLIFY_MINUTES, canCode } from './contest/ideas.ts';
 export { newRun, canAct, actRun, runSummary } from './contest/run.ts';
 export { stressOptions, stressChoices, untestableTargets } from './contest/stress.ts';
 export { coverClosure, attemptInfo } from './contest/sets.ts';

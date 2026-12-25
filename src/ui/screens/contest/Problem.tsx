@@ -253,7 +253,7 @@ export function ProblemPage({ session, index }: ProblemProps) {
       <p>{L('估計難度', 'Estimated difficulty')} <strong>{difficulty(v, L)}</strong> <Tested view={v} /></p>
       <Beliefs view={v} />
       <table class={s.subtasks}>
-        <thead><tr><th>{L('子題', 'Subtask')}</th><th>{L('分數（點選要寫的）', 'Points (click to pick)')}</th><th>{v.limits ? L('限制與沿用', 'Limits & reuse') : L('涵蓋與沿用', 'Coverage & reuse')}</th><th>{L('實作預估', 'Coding time')}</th></tr></thead>
+        <thead><tr><th>{L('子題', 'Subtask')}</th><th>{L('分數（點選要寫的）', 'Points (click to pick)')}</th><th>{v.limits ? L('限制與沿用', 'Limits & reuse') : L('涵蓋與沿用', 'Coverage & reuse')}</th><th>{L('實作預估', 'Coding effort')}</th></tr></thead>
         <tbody>
           {model!.chips.map((c, j) => {
             const list = c.includes.map((k) => k + 1);

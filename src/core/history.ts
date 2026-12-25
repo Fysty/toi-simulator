@@ -154,6 +154,7 @@ export function formatEvent(e: RunEvent, problems: { label: string }[], L: Local
     tle: [`⏱ ${e.mle ? 'MLE' : 'TLE'}${where} — ${L('想法對了，但太慢 / 太肥', 'right idea, too slow / too big')}`, 'bad'],
     think: [`💭${where} · ${e.minutes}′ · ` + (
       e.idea === 'simplified' ? L('解法簡化了', 'Simpler solution')
+        : e.idea === 'unchanged' ? L('沒想到更簡單的寫法', 'No simpler solution found')
         : e.idea === 'ready' ? L('想到解法了', 'Found a solution')
         : e.idea === 'close' ? L('快想通了', 'Almost there')
         : e.idea === 'lead' ? L('有點方向了', 'Found a lead')

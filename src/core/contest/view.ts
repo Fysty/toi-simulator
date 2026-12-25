@@ -6,7 +6,7 @@ import { canCode, codingMinutes, consecutiveMinutes, ideaStage } from './ideas.t
 import { draftView } from './stress.ts';
 import { NOISE_READ, INSIGHT_CAP, debugInfo, hardestOf } from './rules.ts';
 import { actionInfo, isRetry, pendingGain, validSet } from './sets.ts';
-import type { PerceivedProblem, ProblemView, SeenSession, Session } from '../types.ts';
+import type { IdeaStage, PerceivedProblem, ProblemView, SeenSession, Session } from '../types.ts';
 
 /**
  * The player's (noisy) estimate of problem i's difficulty on the current day,
@@ -39,6 +39,13 @@ export function perceivedView(s: SeenSession, i: number): PerceivedProblem {
   return { topics, shift: est === null ? 0 : est - pr.difficulty };
 }
 
+// Until there is a plan, the player can only guess how hard it is to code.
+function codingEffort(idea: IdeaStage | undefined, minutes: number) {
+  if (!idea || idea === 'search') return 'unknown';
+  if (minutes <= 15) return 'simple';
+  return minutes <= 45 ? 'manageable' : 'difficult';
+}
+
 /**
  * The player's gut feeling about attempting set `subtasks` on problem i (or,
  * with a broken submission, about fixing it): { kind, minutes, p, gain, set }.
@@ -56,15 +63,16 @@ export function perceivedAttempt(s: Session, i: number, subtasks?: number[] | nu
     if (!set || st.hacked) return null;
     return {
       kind: 'attempt' as const, set, gain: pendingGain(pr, st, set), minutes: null, p: null,
-      retry: isRetry(st, set), bonus: 0, idea: undefined,
+      retry: isRetry(st, set), bonus: 0, idea: undefined, effort: undefined,
     };
   }
   const info = actionInfo(run, i, subtasks, perceivedView(s, i));
   if (!info) return null;
+  const exploring = info.kind === 'attempt' && !canCode(info.idea);
   return {
     kind: info.kind,
-    // A human plans thinking separately. Show the coding part even before discovery.
-    minutes: info.kind === 'attempt' && !canCode(info.idea) ? codingMinutes(info.minutes) : info.minutes,
+    minutes: exploring ? null : info.minutes,
+    effort: exploring ? codingEffort(info.idea, codingMinutes(info.minutes)) : undefined,
     ...(info.idea && { idea: info.idea }),
     p: info.p,
     gain: info.gain,

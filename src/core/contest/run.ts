@@ -28,13 +28,13 @@ import {
   refreshStuck,
 } from './rules.ts';
 import {
-  advanceIdea, BLIND_SPOT_MINUTES, canCode, consecutiveMinutes, ideaStage, planStage, SIMPLIFY_MINUTES, THINK_BUDGETS,
+  advanceIdea, BLIND_SPOT_MINUTES, canCode, consecutiveMinutes, ideaStage, planStage, simplify, SIMPLIFY_MINUTES, THINK_BUDGETS,
 } from './ideas.ts';
 import { coverClosure, validSet, isRetry, attemptInfo, solutionTargets, subCost, trueView } from './sets.ts';
 import { compareDraft, selectedPlan, submissionReason, submittedDraft } from './stress.ts';
 import type { TestStep, Verdict } from './stressTypes.ts';
 import { initBelief, observe } from './beliefs.ts';
-import type { Action, AttemptInfo, DayEvent, Entity, Problem, Rng, Run, RunEvent, RunEventKind, RunSummary } from '../types.ts';
+import type { Action, AttemptInfo, DayEvent, Entity, IdeaStage, Problem, Rng, Run, RunEvent, RunEventKind, RunSummary } from '../types.ts';
 
 /**
  * A single contest day for one contestant.
@@ -134,7 +134,7 @@ export function canAct(run: Run | null | undefined, action: Action | null | unde
       const room = Math.min(remaining(run), BLIND_SPOT_MINUTES - consecutiveMinutes(run, i!));
       if (room <= 0) return false;
       if (stage === 'ready') return action.budget === SIMPLIFY_MINUTES && room >= SIMPLIFY_MINUTES;
-      return stage !== 'simplified' && action.budget !== undefined && THINK_BUDGETS.includes(action.budget);
+      return !canCode(stage) && action.budget !== undefined && THINK_BUDGETS.includes(action.budget);
     }
     case 'attempt':
       if (!st || !st.read || isDone(st) || st.status === 'tle') return false;
@@ -292,19 +292,19 @@ function think(run: Run, i: number, action: Action, rng: Rng) {
   const what = { problem: i, subtasks: targets };
   const streak = { problem: i, minutes: consecutiveMinutes(run, i) };
   run.thinkingStreak = streak;
-  const report = (minutes: number, subtasks: number[], j: number) => {
+  const report = (minutes: number, subtasks: number[], idea: IdeaStage | undefined) => {
     log(run, 'think', {
-      problem: i, subtasks, minutes: Math.round(minutes * 10) / 10, idea: ideaStage(thinking.ideas[j]),
+      problem: i, subtasks, minutes: Math.round(minutes * 10) / 10, idea,
       ...(streak.minutes >= BLIND_SPOT_MINUTES && { blindSpot: true }),
     });
   };
   const active = targets.find(j => !canCode(ideaStage(thinking.ideas[j])));
   if (active === undefined) {
     if (!spend(run, SIMPLIFY_MINUTES, what)) return;
-    for (const j of targets) thinking.ideas[j]!.simplified = true;
+    const outcome = simplify(thinking.ideas, targets, rng);
     thinking.minutes += SIMPLIFY_MINUTES;
     streak.minutes += SIMPLIFY_MINUTES;
-    report(SIMPLIFY_MINUTES, targets, targets[0]);
+    report(SIMPLIFY_MINUTES, targets, outcome);
     return;
   }
   // A hard target can suggest one simpler solution along the way. Work on
@@ -335,7 +335,7 @@ function think(run: Run, i: number, action: Action, rng: Rng) {
     }
   }
   const j = found ?? active;
-  report(minutes, [j], j);
+  report(minutes, [j], ideaStage(thinking.ideas[j]));
 }
 
 // A failed idea: the hardest subtask of the set fails, each other one fails

@@ -36,10 +36,19 @@ test('direct solutions unlock the next step only, without modifying retry insigh
   for (const estimate of [(x: Session) => perceivedAttempt(x, 0, [3]), (x: Session) => attemptInfo(x.run!, 0, [3])]) {
     const a = estimate(s)!;
     const b = estimate(control)!;
-    assert.ok(a.minutes !== null && b.minutes !== null && a.minutes < b.minutes);
     assert.ok(a.p !== null && b.p !== null && a.p > b.p);
     assert.equal(estimate(s)!.gain, 20);
   }
+  assert.ok(attemptInfo(s.run, 0, [3])!.minutes < attemptInfo(control.run, 0, [3])!.minutes);
+  assert.equal(perceivedAttempt(s, 0, [3])!.minutes, null);
+  const readyEstimate = (game: LiveSession) => {
+    const copy = structuredClone(game);
+    assert.ok(actRun(copy.run, { type: 'think', problem: 0, subtasks: [3], budget: 'all' }, createRng(7)));
+    const minutes = perceivedAttempt(copy, 0, [3])!.minutes;
+    assert.ok(minutes !== null);
+    return minutes;
+  };
+  assert.ok(readyEstimate(s) < readyEstimate(control));
   assert.deepEqual(perceivedAttempt(s, 0, [2]), perceivedAttempt(control, 0, [2]));
   const before = JSON.stringify(s);
   assert.deepEqual(problemView(s, 0)!.subtasks![3].sources, [1]);

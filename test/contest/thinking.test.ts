@@ -76,6 +76,9 @@ test('an early partial solution survives a break and a reload. Coding it does no
   assert.equal(canAct(run, write), false);
   assert.ok(canAct(run, partial));
   assert.equal(perceivedAttempt(s, 0, [0])?.idea, 'ready');
+  assert.ok(perceivedAttempt(s, 0, [0])!.minutes! > 0);
+  assert.equal(perceivedAttempt(s, 0, [1])!.minutes, null);
+  assert.equal(perceivedAttempt(s, 0, [0, 1])!.minutes, null);
   assert.equal(run.events.at(-1)!.idea, 'ready');
   assert.ok(run.events.at(-1)!.minutes! < 30);
   assert.equal(st.score, 0);
@@ -117,8 +120,9 @@ test('skill changes the stopping time. A solution can be simplified once and nev
   const t = run.t;
   think(5, 1);
   assert.equal(run.t, t + 5);
-  assert.equal(attemptInfo(run, 0, [1])!.minutes, old * 0.8);
-  assert.equal(perceivedAttempt(s, 0, [1])!.minutes, estimate * 0.8);
+  assert.equal(st.thinking!.ideas[1]!.codingFactor, 0.9);
+  assert.ok(Math.abs(attemptInfo(run, 0, [1])!.minutes - old * 0.9) < 1e-9);
+  assert.ok(Math.abs(perceivedAttempt(s, 0, [1])!.minutes! - estimate * 0.9) < 1e-9);
   assert.equal(canAct(run, { ...write, type: 'think', budget: 5 }), false);
   assert.equal(st.score, 0);
   const e = compactEvent(run.events.at(-1)!);
@@ -140,6 +144,39 @@ test('skill changes the stopping time. A solution can be simplified once and nev
   assert.equal(st.status, 'wa');
   assert.deepEqual(rng, rngAtBell);
   assert.ok(run.over);
+});
+
+test('simplifying can save nothing and changing the plan never rerolls an earlier result', () => {
+  const { run, st, pr, play, think, rng, s } = example(10);
+  pr.subtasks[1].covers = [];
+  play(read);
+  think('all', 0);
+  think('all', 1);
+  const first: Action = { type: 'think', problem: 0, subtasks: [0], budget: 5 };
+  const before = structuredClone(run);
+  const factors = new Set<number>();
+  for (let seed = 0; seed < 50; seed++) {
+    const copy = structuredClone(before);
+    assert.ok(actRun(copy, first, createRng(seed)));
+    factors.add(copy.progress[0].thinking!.ideas[0]!.codingFactor!);
+  }
+  assert.deepEqual(factors, new Set([1, 0.9, 0.8, 0.7, 0.6]));
+  Object.assign(rng, createRng(8));
+  const original = perceivedAttempt(s, 0, [0])!.minutes;
+  think(5, 0);
+  assert.equal(run.events.at(-1)?.idea, 'unchanged');
+  assert.equal(perceivedAttempt(s, 0, [0])!.minutes, original);
+  assert.ok(canAct(run, { ...write, subtasks: [0] }));
+  const copy = JSON.parse(JSON.stringify({ run, rng }));
+  assert.equal(actRun(run, first, rng), false);
+  assert.deepEqual({ run, rng }, copy);
+  think(5, 0, 1);
+  assert.ok(actRun(copy.run, { ...first, subtasks: [0, 1] }, copy.rng));
+  assert.deepEqual({ run, rng }, copy);
+  assert.equal(st.thinking!.ideas[0]!.codingFactor, 1);
+  assert.ok(st.thinking!.ideas[1]!.codingFactor! < 1);
+  assert.equal(perceivedAttempt(s, 0, [0])!.minutes, original);
+  assert.equal(canAct(run, { ...first, subtasks: [0, 1] }), false);
 });
 
 test('all in with no solution stops at the bell, including a fractional last minute', () => {

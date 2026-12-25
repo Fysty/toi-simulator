@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { BLIND_SPOT_MINUTES, REST_MINUTES, SIMPLIFY_FACTOR, SIMPLIFY_MINUTES, THINK_BUDGETS } from '../../../core/contestSession.ts';
+import { BLIND_SPOT_MINUTES, REST_MINUTES, SIMPLIFY_MINUTES, THINK_BUDGETS } from '../../../core/contestSession.ts';
 import { fmtClock } from '../../../core/history.ts';
 import type { LiveSession } from '../../../core/types.ts';
 import { dispatch } from '../../commands.ts';
 import { Button, Kbd } from '../../components/controls.tsx';
-import { feeling } from '../../contest/labels.ts';
+import { codingHint, feeling } from '../../contest/labels.ts';
 import { thinkingPlan, type ContestUi } from '../../contest/state.ts';
 import { useI18n } from '../../i18n.ts';
 import { ui } from '../../store.ts';
@@ -36,9 +36,11 @@ export function ThinkDialog({ session, thinking }: { session: LiveSession; think
     : goal.idea === 'lead' ? L('有點方向', 'Found a lead')
     : goal.idea === 'search' ? L('還在摸索', 'Still exploring')
     : goal.p === null ? L('還沒想過', 'Not explored') : feeling(goal.p, L);
+  const outcome = spent !== undefined ? session.run.events.at(-1)?.idea : undefined;
   const title = blocked && !candidate ? L('好像一直在繞圈子⋯⋯', 'I’m going in circles…')
-    : ready ? (goal.idea === 'simplified' ? L('解法簡化好了！', 'Simpler solution ready!')
-      : L('好像會了，要直接開始寫嗎？', 'I think I’ve got it. Start coding?'))
+    : outcome === 'unchanged' ? L('沒想到更簡單的寫法，照原本的寫吧。', 'No simpler way came to mind. Let’s use the original plan.')
+    : outcome === 'simplified' ? L('解法簡化好了！', 'Simpler solution ready!')
+    : ready ? L('好像會了，要直接開始寫嗎？', 'I think I’ve got it. Start coding?')
     : candidate ? L('有部分分解法了，要先寫嗎？', 'Found a partial solution. Code it first?')
     : goal.idea === 'close' ? L('好像快想通了！', 'Almost there!')
     : goal.idea === 'lead' ? L('有點方向了，再想一下？', 'I’ve got a lead. Keep going?')
@@ -46,7 +48,10 @@ export function ThinkDialog({ session, thinking }: { session: LiveSession; think
     : L('這題要想多久？', 'How long should I think?');
   const summary = (info: typeof goal) => {
     const list = info.set.map(j => j + 1).join(', ');
-    if (info.minutes === null) return L(`子題 ${list} · +${info.gain} 分`, `Subtask ${list} · +${info.gain} pts`);
+    if (info.minutes === null) {
+      const points = L(`子題 ${list} · +${info.gain} 分`, `Subtask ${list} · +${info.gain} pts`);
+      return [points, codingHint(info, L)].filter(Boolean).join(' · ');
+    }
     const m = Math.round(info.minutes);
     return L(`子題 ${list} · +${info.gain} 分 · 實作約 ${m} 分鐘`, `Subtask ${list} · +${info.gain} pts · ~${m} min to code`);
   };
@@ -73,13 +78,12 @@ export function ThinkDialog({ session, thinking }: { session: LiveSession; think
           {candidate.minutes !== null && candidate.minutes > left && <strong class="small bad">{L('照目前的估計，可能寫不完。', 'You may run out of time while coding.')}</strong>}
         </>}
         {blocked ? <>
-          <strong class="bad">{L(`連續想了 ${BLIND_SPOT_MINUTES} 分鐘，陷入盲點了。`, `Tunnel vision after ${BLIND_SPOT_MINUTES} minutes on this problem.`)}</strong>
-          <div class="small">{L('先休息、讀別題、想別題或動手寫，再回來接著想。只切換畫面或子題沒用。', 'Rest, read or think about another problem, or start coding. Just switching pages or subtasks won’t help.')}</div>
+          <strong class="bad">{L('陷入盲點了。', 'Tunnel vision.')}</strong>
           <Button command={{ type: 'contest', act: 'rest' }}>{L('休息、喝飲料', 'Break & a drink')} · {REST_MINUTES}′</Button>
-        </> : ready ? goal.idea !== 'simplified' && goal.minutes !== null && room >= SIMPLIFY_MINUTES && (
+        </> : ready ? goal.idea === 'ready' && goal.minutes !== null && room >= SIMPLIFY_MINUTES && (
           <Button command={{ type: 'contest', act: 'think', problem, budget: SIMPLIFY_MINUTES }}>
-            {L(`再想 ${SIMPLIFY_MINUTES} 分鐘，簡化解法`, `Simplify it in ${SIMPLIFY_MINUTES} min`)} <Kbd>1</Kbd>
-            <small>{L('實作時間', 'Coding time')} {Math.round(goal.minutes)}′ → {Math.round(goal.minutes * SIMPLIFY_FACTOR)}′</small>
+            {L(`再想 ${SIMPLIFY_MINUTES} 分鐘，簡化解法`, `Try to simplify for ${SIMPLIFY_MINUTES} min`)} <Kbd>1</Kbd>
+            <small>{L('有機會減少實作時間', 'May reduce coding time')}</small>
           </Button>
         ) : <>
           <div class={s.goal}>
@@ -94,11 +98,6 @@ export function ThinkDialog({ session, thinking }: { session: LiveSession; think
                 <small>{budget === 'all' ? L('想到底', 'Keep going') : L(`最多 ${budget} 分鐘`, `Up to ${budget} min`)}</small>
               </Button>
             ))}
-          </div>
-          <div class="small muted">
-            {left <= room
-              ? L('想到解法會提早停下。小心用光時間，記得留時間寫程式。', 'Stop early on a discovery. Leave enough time to code.')
-              : L(`想到解法會提早停下。再連想 ${room} 分鐘就會陷入盲點。`, `Stop early on a discovery. Tunnel vision in ${room} more minutes on this problem.`)}
           </div>
         </>}
         <Button command={cancel} class="link" hint="Esc">{v.thoughtMinutes ? L('先換題，保留進度', 'Switch away and keep progress') : L('先不想', 'Cancel')}</Button>

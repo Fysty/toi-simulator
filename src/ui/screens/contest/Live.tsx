@@ -1,7 +1,7 @@
 // A contest day being played, laid out like a judge.
 import { ThinkDialog } from './ThinkDialog.tsx';
 import { StressDialog } from './StressDialog.tsx';
-import { BLIND_SPOT_MINUTES, currentScore, FINAL_WINDOW, problemView, readMinutes, roundGap } from '../../../core/contestSession.ts';
+import { currentScore, FINAL_WINDOW, problemView, readMinutes, roundGap } from '../../../core/contestSession.ts';
 import { fmtClock, formatEvent } from '../../../core/history.ts';
 import type { GameState, LiveSession, Run, RunEvent } from '../../../core/types.ts';
 import { CONTESTS } from '../../../data/contests.ts';
@@ -230,8 +230,8 @@ function Rules() {
       <summary>{L('怎麼玩', 'How it works')}</summary>
       <p>
         {L(
-          `讀題後勾選子題，最後一個是滿分解，淺色標示一起通過的子題。選擇最多想多久，想到解法會提早停下，也可能先想到部分分解法。換題會保留進度，圓點越多越接近想通，💡 表示可以寫了。想過才會顯示估計難度和實作時間。同題連想 ${BLIND_SPOT_MINUTES} 分鐘會陷入盲點，先休息或做點別的事再回來。記得留時間寫程式，寫完可直接提交或先對拍。WA 也能對拍，找到反例更容易除錯。TLE 要靠壓常。讀過的題目可以唬爛搶部分分，之後就不能再認真寫這題了。`,
-          `Read a problem and pick subtasks. The last is the full solution. Lighter marks show what it covers. Set a time limit for thinking. You stop early on a breakthrough, including a partial solution. Switching problems keeps your progress. More dots mean you are getting closer. A 💡 means you can code. Thinking reveals estimated difficulty and coding time. After ${BLIND_SPOT_MINUTES} minutes of consecutive thinking on one problem, take a break or do other work to clear tunnel vision. Leave time to code, then submit or test. You can also test after WA. Finding a failing case helps debugging. Optimize after TLE. Hacking a read problem for partial credit ends all work on it.`,
+          '讀題後勾選子題，最後一個是滿分解，淺色標示一起通過的子題。選擇最多想多久，換題會保留進度。圓點越多越接近想通，💡 表示可以寫了。想過才會顯示估計難度，想出解法後才知道大概要寫多久。記得留時間寫程式，寫完可直接提交或先對拍。WA 也能對拍，找到反例更容易除錯。TLE 要靠壓常。讀過的題目可以唬爛搶部分分，之後就不能再認真寫這題了。',
+          'Read a problem and pick subtasks. The last is the full solution. Lighter marks show what it covers. Set a time limit for thinking. Switching problems keeps your progress. More dots mean you are getting closer. A 💡 means you can code. Thinking gives you a sense of the difficulty. Once you have a solution, you can estimate the coding time. Leave time to code, then submit or test. You can also test after WA. Finding a failing case helps debugging. Optimize after TLE. Hacking a read problem for partial credit ends all work on it.',
         )}
       </p>
     </details>

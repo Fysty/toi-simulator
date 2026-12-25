@@ -411,12 +411,15 @@ export interface Belief {
 
 export type ProblemStatus = 'idle' | 'wa' | 'tle';
 export type ThinkBudget = 5 | 15 | 30 | 'all';
-export type IdeaStage = 'search' | 'lead' | 'close' | 'ready' | 'simplified';
+export type IdeaStage = 'search' | 'lead' | 'close' | 'ready' | 'simplified' | 'unchanged';
 export interface Idea {
   /** Hidden work left. Sampled once for each solution, never per click. */
   remaining: number;
   total: number;
   minutes: number;
+  /** Set once after trying to simplify. A factor of 1 means no improvement. */
+  codingFactor?: number;
+  /** The first preview saved only successful, fixed 20% reductions. */
   simplified?: boolean;
 }
 export interface Progress {
