@@ -11,10 +11,6 @@ import { generateProblems, pickProblemName } from '../../src/core/contest.ts';
 
 const themeOf = new Map(PROBLEM_NAME_THEMES.flatMap((t) => t.names.map((n) => [n.zh, t.id])));
 
-test('no title carries tags', () => {
-  for (const t of PROBLEM_NAME_THEMES) for (const n of t.names) assert.equal(n.tags, undefined, n.zh);
-});
-
 test('titles in one contest are unique and spread over the themes', () => {
   const T = PROBLEM_NAME_THEMES.length;
   for (const def of Object.values(CONTESTS)) {

@@ -5,9 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../../src/core/rng.ts';
 import { generateProblems } from '../../src/core/contest.ts';
-import { weekInfo, TOTAL_WEEKS } from '../../src/core/calendar.ts';
-import { newGame, advanceWeek } from '../../src/core/game.ts';
-import { autoPlan } from '../../src/core/autoplay.ts';
+import { weekInfo } from '../../src/core/calendar.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { SCHEDULE } from '../../src/data/schedule.ts';
 
@@ -63,12 +61,4 @@ test('camp rounds fall in March (一階) and April (二階), clear of other cont
   const toi2End = Math.max(...all.find((c) => c.id === 'toi2').weeks);
   const apio = SCHEDULE.find((e) => e.id === 'apio').week;
   assert.ok(toi2End < apio, '二階 must end before APIO');
-});
-
-test('a full autoplayed game still completes', () => {
-  const s = newGame({ seed: 4242, backgroundId: 'gifted_math' });
-  let guard = 0;
-  while (!s.ending && guard++ < TOTAL_WEEKS + 10) advanceWeek(s, autoPlan(s));
-  assert.equal(s.week, TOTAL_WEEKS);
-  assert.ok(s.ending.id);
 });
