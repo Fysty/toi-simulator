@@ -28,13 +28,35 @@ in a new career. The game keeps its existing lengths, quotas and rules.
 | 高屏 | The [regional guide](https://hackmd.io/@aacp/115nhspc_info) describes the format. Sorting, intervals and route planning are a fictional mix due to limited problem evidence. |
 | NHSPC | The official [2024](https://nhspc2024.twpca.org/editorial/editorial) and [2025](https://nhspc2025.twpca.org/editorial/editorial) editorials illustrate progression from special cases to mixed techniques. The bank includes quick openers, independent special cases and reusable intermediate solutions. |
 
+## Rank comparisons
+
+For NHSPC, take places 3, 10 and 20 in the nine-task finals from
+[2020](https://sorahisa-rank.github.io/nhspc-fin/2020/ranking/),
+[2021](https://sorahisa-rank.github.io/nhspc-fin/2021/ranking/),
+[2022](https://sorahisa-rank.github.io/nhspc-fin/2022/ranking/),
+[2023](https://sorahisa-rank.github.io/nhspc-fin/2023/ranking/),
+[2024](https://sorahisa-rank.github.io/nhspc-fin/2024/ranking/) and
+[2025](https://sorahisa-rank.github.io/nhspc-fin/2025/ranking/).
+For the TOI preliminary round, compare the score at the game's 24th
+place in [2019](https://sorahisa-rank.github.io/oi-toi/2019/ranking/),
+[2020](https://sorahisa-rank.github.io/oi-toi/2020/ranking/),
+[2021](https://sorahisa-rank.github.io/oi-toi/2021/ranking/),
+[2022](https://sorahisa-rank.github.io/oi-toi/2022/ranking/),
+[2023](https://sorahisa-rank.github.io/oi-toi/2023/ranking/),
+[2024](https://sorahisa-rank.github.io/oi-toi/2024/ranking/),
+[2025](https://sorahisa-rank.github.io/oi-toi/2025/ranking/) and
+[2026](https://sorahisa-rank.github.io/oi-toi/2026/ranking/).
+These are archived scoreboards. Actual admission counts vary by year.
+
 ## APIO
 
 The game draws new problems each year. The examples below informed the
 number of subtasks, the use of special cases and the variation in medal
 cutoffs. The host and committee preferences are independent game draws.
-The [2025 rules](https://apio2025.uz/rules) rank the top six from each
-delegation. The game keeps its existing field of 300 opponents.
+Under the [2025 rules](https://apio2025.uz/rules), a delegation's top six
+and anyone tied with sixth can receive medals. A career uses the same
+stage-two cohort to check this for Taiwan. The international cutoffs
+still come from 300 simulated opponents. A standalone paper has no cohort.
 
 | Year | Reference |
 |---|---|

@@ -126,8 +126,10 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   * On the bank papers +10 impl is now worth about as much as +10 debug: an
     all-50 entrant at NHSPC gains +9.0 points from impl and +9.5 from debug
     (before: +6.1 / +9.2; speed +12, all eight topics +54).
-* **讀演算法書** gives `base 7` on a focus topic below 30, 4 below 45, 2 above
-  (was 5.5 / 2), and **資訊社社課** adds debug +0.3 and impl +0.2 to its topic
+* **讀演算法書** gives a base gain of 8 below skill 15, 3 from 15 to below
+  45 and 2 from 45 on. Every reading after the first successful one
+  in a week gives a quarter of that gain, even with other activities in between.
+  **資訊社社課** adds debug +0.3 and impl +0.2 to its topic
   practice (base 2), stress −4, motivation +4 and teacher 好感: practice
   that also lowers stress, so every good plan has some. The balanced persona
   reads the book while its focus topic is below 15 (once a week) and goes
@@ -198,6 +200,10 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   Query and communication budgets use discrete score thresholds. Input
   restrictions determine which tiny tests an existing solution can check.
   A solution for a shared special case earns its points only once.
+  In a career the same 二階 cohort sits the same paper. Only the top six
+  in Taiwan by APIO score, including ties at sixth, can earn an international
+  medal. Every score still enters the selection formula. The standalone
+  preview has no Taiwanese cohort and shows the international result alone.
 * IOI draws both days together from 72 bilingual problems, using
   [past tasks and results](SOURCES.md#ioi) as a guide. A year can be
   friendly (15%), regular (55%), hard (25%) or severe (5%). Across the
@@ -208,7 +214,9 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   minutes to read, starts at skill 27 or below and offers at least 40
   points at skill requirements up to 68. In 85% of years this problem
   has a full solution at 77 or below. Some years put the easiest full
-  solution on day two. In every friendly year and half of regular years,
+  solution on day two. Scale each card's writing time by 1.25 before
+  deriving complexity and partial-solution costs. The six-minute floor,
+  reading time and contest duration stay fixed. In every friendly year and half of regular years,
   the easiest of the six full solutions takes about 22% less time to
   write. Its skill requirement drops to 60 or one above the preceding
   subtask, whichever is higher. All partial solutions keep their original
@@ -294,11 +302,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 22/39/53 | 89% | 62% | 28% | 4.8% | ~0.4% | 0 |
-| balanced | 21/36/48 | 85% | 47% | 15% | 1.2% | 0 | 0 |
-| casual | 17/27/35 | 23% | 0.2% | 0 | 0 | 0 | 0 |
-| gradesFirst | 12/20/27 | 10% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 12/19/25 | 15% | 0.4% | 0 | 0 | 0 | 22 |
+| grinder | 22/39/53 | 89.2% | 53.4% | 27.6% | 4.8% | 0.2% | 0.00 |
+| balanced | 22/36/49 | 83.8% | 41.4% | 14.2% | 0.6% | 0.0% | 0.00 |
+| casual | 17/25/31 | 16.8% | 0.2% | 0.0% | 0.0% | 0.0% | 0.00 |
+| gradesFirst | 12/20/27 | 12.4% | 0.0% | 0.0% | 0.0% | 0.0% | 0.00 |
+| reckless | 12/19/25 | 12.6% | 0.2% | 0.0% | 0.0% | 0.0% | 22.45 |
 
 **Targets.** grinder 二階 25–40%, 國手 3–8%; balanced 一階 40–60%; reckless
 at least one burnout a game. And from the strategy check (`npm run
@@ -315,11 +323,94 @@ default) above `stressCap` stress, studies once a school week while grades
 are below `gradesMin`, asks for 公假 at ≥ 50% and otherwise spreads its
 slots over a weighted mix (只刷題 is `judge` alone: rest below 30, relief
 above 65, grades 60). It prints, per plan, the 全國賽 / 一階 / 二階 / 國手
-rates, burnouts, final grades, skill, speed / debug / impl, peak stress
-and 暑修常客 endings, then IOI medals per entry and gold per game.
-Simulate's 100 seeds × 5 backgrounds are only 100 distinct students, so
-its 國手 rate is noisy (±2%); the strategy check on 1,200 seeds gives the
-grinder 6.5% 國手 and 35% 二階.
+rates, burnouts, final grades, skill, speed / debug / impl, peak stress,
+暑修常客 endings, study and cram slots, failed credits, make-up weeks and
+APIO and IOI medals. `simulate` repeats the same 100 seeds across the five
+backgrounds. Use the [strategy runs](README.md) for more distinct students.
+
+**Paper checks.** These are median scores at the indicated places in the
+NPC field, comparing `d56ba58` with the follow-up on the same 500 seeds
+(1–500). The NHSPC comparison uses only the 153 nine-problem papers.
+The TOI comparison uses the game's cut at rank 24 across all years.
+
+| Contest and rank | Before | After | Historical reference |
+|---|---:|---:|---:|
+| NHSPC 3 / 10 / 20 | 630 / 520 / 435 | 665 / 535 / 440 | 677 / 533.5 / 437.83 |
+| TOI prelim 24 | 249 | 265 | 264.5 |
+| APIO gold / silver / bronze | 201 / 142 / 96.5 | 201 / 142 / 96.5 | 216.55 / 149.55 / 90 |
+| IOI gold / silver / bronze | 408.5 / 319 / 232 | 377.5 / 292 / 211 | 367.06 / 289.155 / 209.985 |
+
+For historical ranks see [NHSPC and TOI](SOURCES.md#rank-comparisons),
+[APIO](SOURCES.md#apio) and [IOI](SOURCES.md#ioi). IOI medal lines are
+closer, but the median winning score fell from 570.5 to 530, further
+from the historical 595.62. The international APIO lines stay the same.
+Taiwan's medal eligibility is checked separately in a career.
+
+On 1,200 grinder careers (seeds 40000–41199) the national team rate
+stayed at 81/1,200. APIO medals went from 361/439 appearances to 143/409.
+Of those medals, 222 previously went to students below sixth in Taiwan.
+Now none do. The grinder won 8 IOI golds in 81 appearances in this run
+and 8 in 47 on seeds 9000–9599. Together that is 16/128 (12.5%) per
+appearance and 16/1,800 (0.89%) per career.
+
+**Strategy comparisons.** `book30` replaces planned 刷題 and 培訓班 slots
+with books while the focus skill is below 30. `bookClub` does the same
+with equal weights for 社課, 線上賽, 培訓班 and 刷題 and a stress limit of 45.
+`clubMix` uses those weights without books. `bookOnceClub` replaces just
+the first eligible slot, and `bookEarlyClub` stops at skill 15.
+
+On seeds 40000–41199, with 1,200 games per strategy, the first results
+column uses the same plans on `d56ba58`.
+
+| Strategy | Previous 國手 | New 二階 | New 國手 | Relative to grinder |
+|---|---:|---:|---:|---:|
+| grinder | 6.75% | 33.17% | 6.75% | 1.00× |
+| all-round | 7.08% | 34.83% | 6.58% | 0.98× |
+| book30 | 12.42% | 18.08% | 3.00% | 0.44× |
+| clubMix | — | 39.42% | 6.67% | 0.99× |
+| bookClub | 14.75% | 35.42% | 5.33% | 0.79× |
+| bookOnceClub | — | 43.25% | 6.83% | 1.01× |
+| bookEarlyClub | — | 48.50% | 9.75% | 1.44× |
+
+For school comparisons, `all-round` studies once in a school week below
+60. `cram` substitutes one cram slot. `finals` allows multiple cram slots
+below 60 only in a final exam week. `ignore school` schedules neither
+and `skip all` also drops the science project. Failed credits include
+the science-class event. Competition endings have priority over 暑修常客.
+
+On the same 1,200 seeds, study slots, cram slots, failed credits and
+make-up weeks are totals per career, averaged over the run.
+
+| Strategy | Study | Cram | Final grades | Failed | Make-up weeks | 二階 | 國手 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| all-round | 54.9 | 0.0 | 59.9 | 0.2 | 0.8 | 34.83% | 6.58% |
+| all-round cram | 0.0 | 33.9 | 60.8 | 0.2 | 0.7 | 38.08% | 9.00% |
+| all-round finals | 0.0 | 16.4 | 34.9 | 5.2 | 14.2 | 30.58% | 6.58% |
+| all-round ignore school | 0.0 | 0.0 | 3.1 | 6.7 | 19.8 | 28.83% | 4.83% |
+| all-round skip all | 0.0 | 0.0 | 3.1 | 6.9 | 20.2 | 29.08% | 5.33% |
+| bookEarlyClub | 50.9 | 0.0 | 60.2 | 0.2 | 0.9 | 48.50% | 9.75% |
+| bookEarlyClub cram | 0.0 | 32.5 | 61.0 | 0.2 | 0.7 | 53.75% | 13.33% |
+| bookEarlyClub ignore school | 0.0 | 0.0 | 3.3 | 6.7 | 19.2 | 40.42% | 7.92% |
+| bookEarlyClub skip all | 0.0 | 0.0 | 3.3 | 6.8 | 19.5 | 41.50% | 8.08% |
+
+Grades impose costs without blocking team selection. For example, seed
+40638 with `all-round skip all` wins IOI gold with five failed credits,
+15 make-up weeks and a final grade of 1. The same student with
+`all-round` has no failed credits and wins silver. Different activities
+can change later events and the papers drawn.
+
+In the `all-round cram` group, 91/1,200 careers made the team
+without a failed credit or a single study slot, including 19 IOI golds.
+The cram plan won 21 golds in 108 IOI entries overall (19.4%), above
+the 15% target. Its national team rate exceeded regular study by 2.42
+percentage points (approximate paired 95% interval +0.97 to +3.86).
+School penalties and team selection rules are unchanged. Combining
+the early book and club plan with cram school gives a team rate of
+13.33%, 1.98 times the grinder's rate. This exceeds the 1.5× goal.
+For the same club plan, changing only study to cram school added 3.58
+percentage points (approximate paired 95% interval +1.72 to +5.44).
+
+#### Earlier tuning runs
 
 The stat-tuning playtest (150 games each, seeds 9000 on) that started the
 retuning below, and the same plans after it (300 games):
@@ -340,12 +431,10 @@ gold (gold in 5–14% of games for the 只刷題 plans); after, pooling 1,200-ga
 runs on seeds 9000 and 20000, 18% gold, 32% silver, 32% bronze, 18% no
 medal (158 entries), gold in 0.8–1.6% of games against a narrow field
 (mean 69, sd 8). That field was dropped when merging with the IOI paper
-bank: the user chose the bank's wide field (mean 62, sd 15, weaker entrants
-spread out by `makeIoiNpc`) with general 1. 600 games on seeds 9000 on:
-grinder 7% gold, 61% silver, 30% bronze, 2% no medal (43 entries), gold in
-0.5% of games; all-round 6% gold, 0.3% of games; balanced 0% gold. Gold is
-hard, but a national team member almost always medals, as Taiwan's teams
-do. At the IOI the grinder has topics ~72 and speed / debug / impl ~83.
+bank. The current model uses the bank's wide field (mean 62, sd 15,
+weaker entrants spread out by `makeIoiNpc`) with general 1. The pre-update
+run on `d56ba58` for seeds 9000–9599 gave the grinder 7 gold, 24 silver
+and 12 bronze in 43 entries.
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -390,7 +479,7 @@ background gave 81.6% (86.4% before). At NHSPC a level-60 entrant earned
 a bye in 63.8% of contests (76.7% before). Run `scripts/schoolBalance.ts`
 with and without `--generated` to compare single contests.
 
-Field means after retuning: 區賽 26 · NHSPC 51 · 初選 36 · 一階 56 (29 NPCs,
+Field means after retuning: 區賽 26 · NHSPC 51, sd 15 · 初選 38 · 一階 56 (29 NPCs,
 general 1) · 二階 = the 一階 cohort + 6 skill (`cohortGrowth`) · APIO 55
 (general 1) · IOI 62, sd 15 (general 1)
 before adjustment.
@@ -495,7 +584,7 @@ structure come from those notes, which outrank the web sources.
 | early Mar | **TOI 初選** | APCS 實作 ≥3, or NHSPC finalist | 5 problems, 3 h, online, C++ only, 4–7 subtasks each. Top 24 → 一階 |
 | mid–late Mar | **TOI 一階選訓營** | ~30 (official: 28–30), from 初選 plus NHSPC 一、二等獎 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 5 h each (4–7 subtasks per problem). Ranked on **複選 = mocks 80% + 平時成績 20%**. Top 12 → 二階. Misses school; 二模 lands on 段考 week. |
 | mid–late Apr | **TOI 二階選訓營** | 12 | ~2-week camp, 2 contests (一模, 二模) a week apart, 4 problems × 5 h each (4–7 subtasks per problem), the same people as 一階's top 12. **第二階段 = mocks 75% + 平時 15% + APIO 10%**. The team is picked after APIO: **決選 = 複選 40% + 第二階段 60%**, top 4 → IOI. Finishing 二階 → 推薦入大學 |
-| May | **APIO** | 二階 members | Medals; **10% of 第二階段**. Without an APIO result by June 1, its 10% goes 5% to mocks and 5% to 平時 |
+| May | **APIO** | 二階 members | Taiwan's top six including ties are eligible for medals. Every score counts for **10% of 第二階段**. Without an APIO result by June 1, its 10% goes 5% to mocks and 5% to 平時 |
 | Jan (高三) | **學測** | — | Score /60 from grades |
 | Jul–Aug | **IOI** | 4 國手 | 2 days × 5 h × 3 problems. Medal → 保送 / 推薦 |
 

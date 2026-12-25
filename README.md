@@ -59,8 +59,17 @@ per-seed results.
 `npm run strategies -- 300` plays 300 games (default 150) with each of the
 personas and a set of simple plans, such as 只刷題, a fixed mix, ignoring
 school or never taking a break, on the same seeds. It reports how far each
-gets, burnouts, grades and IOI medals per entry. No plan should beat the
-grinder by much (DESIGN.md §3.3). `--only=grinder,只刷題` picks strategies.
+gets, burnouts, school slots, failed credits, make-up weeks, APIO medals and
+IOI medals per entry. No plan should beat the grinder by much (DESIGN.md
+§3.3). Use `--json` for summaries or `--raw` for one JSON line per career.
+
+Run the book and school comparisons on the same students with
+
+```sh
+npm run strategies -- 1200 --seed=40000 --only='grinder,all-round,book30,clubMix,bookClub,bookOnceClub,bookEarlyClub'
+npm run strategies -- 1200 --seed=40000 --only='all-round,all-round cram,all-round finals,all-round ignore school,all-round skip all'
+npm run strategies -- 1200 --seed=40000 --only='bookEarlyClub,bookEarlyClub cram,bookEarlyClub ignore school,bookEarlyClub skip all'
+```
 
 Pushing to `main` checks, builds and publishes the site with GitHub Actions
 (`.github/workflows/site.yml`); in the repository's settings, Pages → Source has

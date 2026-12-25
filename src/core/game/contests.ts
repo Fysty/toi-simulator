@@ -14,17 +14,16 @@ import {
   startContest,
   startNextRound,
 } from '../contestSession.ts';
-import { contestDetail, statsSnapshot } from '../history.ts';
+import { apioTeamLine, contestDetail, statsSnapshot } from '../history.ts';
 import { contestDef, rollField, sessionDef } from '../region.ts';
 import { favourAfterContest } from '../parents.ts';
 import { addQual, clampPlayer, hasQual } from '../player.ts';
 import {
-  cohortApio,
   cohortField,
+  commitApio,
   commitPrelim,
   commitStage2,
   createCohort,
-  finalPending,
   recordPractice,
 } from '../selection.ts';
 import { endGame } from './end.ts';
@@ -216,14 +215,12 @@ function finishSession(
   week = state.week,
   startWeek: number | null = null,
 ) {
-  const { r, prelim, stage2 } = finalizeWithSelection(state, s, def);
+  const { r, prelim, stage2, apio } = finalizeWithSelection(state, s, def, info.year);
   if (prelim) commitPrelim(state, prelim);
   if (stage2) commitStage2(state, stage2);
+  if (apio) commitApio(state.selection!, apio, state.rng);
   applyContestResult(state, def, r, info, ctx, week, startWeek);
-  if (def.id === 'apio' && finalPending(state, info.year)) {
-    cohortApio(state, s, r.score, state.rng, CONTESTS.toi2.cohortGrowth ?? 0);
-    announceFinal(state, info, ctx, week);
-  }
+  if (apio) announceFinal(state, info, ctx, week);
   return r;
 }
 
@@ -253,6 +250,7 @@ function applyContestResult(
     gap: r.gap ?? null,
     review: r.review ? { topic: r.review.topic, zh: r.review.zh, en: r.review.en } : null,
     ...(r.selection ? { selection: r.selection } : {}),
+    ...(r.apioTeamRank !== undefined ? { apioTeamRank: r.apioTeamRank } : {}),
     ...(r.pendingFinal ? { pendingFinal: true } : {}),
     ...contestDetail(r, def, startWeek), // history: problems, scores, verdicts per day/round
   });
@@ -288,6 +286,10 @@ function applyContestResult(
       `🏁 ${def.en}: ${r.score} / ${r.maxScore}, rank ${r.rank} / ${r.fieldSize}.`,
       'contest',
     );
+  }
+  if (r.apioTeamRank !== undefined) {
+    const line = apioTeamLine(r.apioTeamRank);
+    ctx.say(line.zh, line.en, 'contest');
   }
   if (r.award) {
     p.awards.push({ contestId: def.id, year: info.year, tier: r.award.tier, zh: r.award.zh, en: r.award.en });

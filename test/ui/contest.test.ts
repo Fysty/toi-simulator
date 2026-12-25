@@ -79,6 +79,7 @@ test('二階, APIO, and the 決選 on a card', () => {
   assert.ok(!saved().player.qualifications.some((q) => q.startsWith('ioi@')));
   auto();
   assert.match(text(), /公布 TOI 決選結果/);
+  assert.match(text(), /APIO 臺灣隊內第 \d+ 名。隊內前 6 名（含同分）/);
   click('contest:finish');
   // Event cards from the APIO week can come before the 決選 card.
   for (let i = 0; i < 5 && has('card') && !/TOI 決選/.test(text('.moment')); i++) click('card');

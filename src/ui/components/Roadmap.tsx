@@ -1,5 +1,6 @@
 // The contests of a school year as a flow chart, with what each one takes.
 import { weekInfo } from '../../core/calendar.ts';
+import { APIO_MEDAL_PLACES } from '../../core/selection.ts';
 import type { GameState, Text } from '../../core/types.ts';
 import { PRELIM_APCS_LEVEL } from '../../data/contests.ts';
 import { apcsDates, shortName, shownWeek } from '../calendarModel.ts';
@@ -65,9 +66,14 @@ function StopCard({ stop: { id, conditions, status: at, result, dates }, status,
           </li>
         ))}
       </ul>
+      {id === 'apio' && <p>{L(
+        `臺灣隊內前 ${APIO_MEDAL_PLACES} 名（含同分）才有得牌資格。所有人的分數都計入決選。`,
+        `Only Taiwan’s top ${APIO_MEDAL_PLACES} (including ties) are eligible for medals. All scores count toward selection.`,
+      )}</p>}
       {status && result && (
         <p class={s.result}>
           {L(`第 ${result.rank} / ${result.fieldSize} 名`, `Rank ${result.rank} / ${result.fieldSize}`)}
+          {result.apioTeamRank !== undefined && L(`・隊內第 ${result.apioTeamRank} 名`, ` · #${result.apioTeamRank} in Taiwan`)}
           {result.award && `・${tr(result.award)}`}
           {result.qualified && L('・晉級！', ' · advanced!')}
         </p>

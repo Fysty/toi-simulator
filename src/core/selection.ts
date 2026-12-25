@@ -32,6 +32,13 @@ export const WEIGHTS = {
   final: { prelim: 0.4, stage2: 0.6 }, // 決選
 };
 export const TEAM_SIZE = 4; // 決選錄取前四名
+// APIO 2025 rules, https://apio2025.uz/rules. All ties at sixth count.
+export const APIO_MEDAL_PLACES = 6;
+
+export function apioStanding(score: number, others: number[]) {
+  const rank = 1 + others.filter(x => x > score).length;
+  return { rank, eligible: rank <= APIO_MEDAL_PLACES };
+}
 
 // 平時成績 (homework, practice, other performance). Player: a base plus
 // skill relative to the camp (measured the same way for everyone: the
@@ -391,24 +398,30 @@ export function commitStage2(state: GameState, res: Stage2Result) {
 /** Whether the 決選 of `year` is still to be decided. */
 export const finalPending = (state: GameState, year: number | undefined) => cohortOf(state, year)?.phase === 'final';
 
-/**
- * The 二階 cohort sits APIO too: simulate each NPC on the APIO problems (uses
- * rng) and store everyone's APIO score. s: the finished APIO session, score:
- * the player's APIO score.
- */
-export function cohortApio(state: GameState, s: Session, score: number, rng: Rng, growth = 0) {
-  const sel = state.selection;
-  if (!sel) return;
+/** The same 二階 cohort sits APIO. Preview on a copy of the RNG, as the
+ * result screen can be opened repeatedly before the scores are committed. */
+export function computeApio(sel: Cohort, s: Session, score: number, rng: Rng, growth = 0) {
+  const next = { ...rng };
   const problems = s.problemsByDay[0];
   const duration = s.durations?.[0] ?? s.run!.duration;
+  const scores: { id: number; score: number }[] = [];
   for (const id of sel.advanced ?? []) {
     if (id === 'you') continue;
     const e = grown(sel.npcs[id].e, growth);
-    e.form = normal(rng, 0, 4);
-    sel.npcs[id].apio = simulateRun(e, problems, duration, rng).score;
+    e.form = normal(next, 0, 4);
+    scores.push({ id, score: simulateRun(e, problems, duration, next).score });
   }
-  sel.player.apio = score;
-  sel.apioMax = s.maxScore;
+  return { scores, score, max: s.maxScore, next, ...apioStanding(score, scores.map(r => r.score)) };
+}
+
+export type ApioResult = ReturnType<typeof computeApio>;
+
+/** Every raw score counts towards the 決選, even outside the medal places. */
+export function commitApio(sel: Cohort, res: ApioResult, rng: Rng) {
+  for (const r of res.scores) sel.npcs[r.id].apio = r.score;
+  sel.player.apio = res.score;
+  sel.apioMax = res.max;
+  rng.state = res.next.state;
 }
 
 /** Decide the 決選 (pure apart from storing it in the cohort). */

@@ -1,4 +1,4 @@
-import { ACTIVITIES, isAvailable } from './activities.ts';
+import { ACTIVITIES, BOOK_INTRO_LIMIT, isAvailable } from './activities.ts';
 import { weakestTopic } from './learning.ts';
 import { leaveChance, requestLeave, slotsFor } from './game.ts';
 import { weekInfo } from './calendar.ts';
@@ -31,8 +31,6 @@ interface Persona extends Text {
   slot(c: SlotCtx): ActivityId;
 }
 
-// The balanced persona reads the book while its focus topic is below this.
-const BOOK_BELOW = 15;
 // The grinder takes a break above this stress, and otherwise spreads its
 // slots over these activities by weight (mixPick).
 const GRINDER_STRESS = 50;
@@ -89,7 +87,7 @@ const PERSONA_DEFS: Record<string, Persona> = {
       if (!c.count.training && has(p, 'training')) return 'training';
       if (i % 3 === 2) return first(p, (['virtual', 'stresstest', 'virtual', 'upsolve'] as const)[c.week % 4], 'upsolve', 'judge');
       // A brand-new focus topic: one slot with the book first.
-      if (!c.count.book && p.skills[weakestTopic(p)] < BOOK_BELOW) return first(p, 'book', 'judge');
+      if (!c.count.book && p.skills[weakestTopic(p)] < BOOK_INTRO_LIMIT) return first(p, 'book', 'judge');
       return first(p, 'judge');
     },
   },

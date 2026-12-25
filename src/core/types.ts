@@ -224,6 +224,8 @@ export interface Ctx {
   state: GameState;
   /** Leave contests to the player instead of auto-playing them. */
   interactive?: boolean;
+  /** Earlier successful slots in this week, excluding failed attempts. */
+  completed?: readonly ActivityId[];
   /** What was actually played this week. */
   plan?: ActivityId[];
   /** The staged contest whose later round is this week. */
@@ -649,6 +651,8 @@ export interface ContestResult {
   qualified: ContestId | null;
 }
 export interface FinalizedResult extends ContestResult {
+  /** Rank within this year's APIO delegation, including ties. */
+  apioTeamRank?: number;
   days: { problems: CompactProblem[]; run: RunSummary }[];
   review: Review | null;
   dayEvent: (Text & { id: string }) | null;
@@ -682,6 +686,7 @@ export interface ContestDetail {
   weeks?: number[];
 }
 export interface ResultEntry extends Partial<ContestDetail> {
+  apioTeamRank?: number;
   week: number;
   year: number;
   contestId: ResultId;

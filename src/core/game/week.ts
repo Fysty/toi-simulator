@@ -125,6 +125,7 @@ export function advanceWeek(
     say('你燃燒殆盡了，這週什麼都做不了，只能休息。', 'You are burned out. All you can do this week is rest.', 'bad', 'tired');
   }
   const completed: ActivityId[] = [];
+  ctx.completed = completed;
   for (const id of actions) if (performActivity(p, id, ctx)) completed.push(id);
   const club = actions.filter((id) => id === 'club').length;
   if (club) addFavour(p, club, 0); // 社課: the teachers notice

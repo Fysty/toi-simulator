@@ -90,7 +90,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     subtasks: [2, 4],
     // 47 ± 1 contestants including the player: the 區賽 winners of every
     // region (115學年度 資訊科: 47 places, see data/regions.ts).
-    field: { size: 46, mean: 51, sd: 12, entrants: [46, 48] },
+    field: { size: 46, mean: 51, sd: 15, entrants: [46, 48] },
     // Fixed counts (user's notes): 一等 3, 二等 7, 三等 10; no 佳作.
     awards: [
       { tier: 'first', zh: '全國一等獎', en: 'National 1st Prize', count: 3 },
@@ -134,7 +134,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     duration: 180,
     difficulty: [28, 70],
     subtasks: [4, 7],
-    field: { size: 200, mean: 36, sd: 13 },
+    field: { size: 200, mean: 38, sd: 13 },
     awards: [],
     qualifies: { id: 'toi1', topK: 24 },
   },

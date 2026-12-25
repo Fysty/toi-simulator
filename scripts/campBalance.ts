@@ -3,7 +3,7 @@
 // paired between versions even if the mock exams use different RNG draws.
 import { autoFinish, currentScore, startContest } from '../src/core/contestSession.ts';
 import { createRng } from '../src/core/rng.ts';
-import { cohortApio, decideFinal } from '../src/core/selection.ts';
+import { commitApio, computeApio, decideFinal } from '../src/core/selection.ts';
 import { playCamps, profiles } from './campTrial.ts';
 import type { ContestDef, Session } from '../src/core/types.ts';
 import { CONTESTS } from '../src/data/contests.ts';
@@ -29,7 +29,8 @@ function trial(seed: number, profile: string, level: number) {
   if (!two) return { ...entry, final: null };
   const asia = createRng(300_000 + seed);
   const apio = autoFinish(startContest(CONTESTS.apio, game.player, asia), asia);
-  cohortApio(game, apio, currentScore(apio), asia, second.cohortGrowth ?? 0);
+  const scores = computeApio(game.selection!, apio, currentScore(apio), asia, second.cohortGrowth);
+  commitApio(game.selection!, scores, asia);
   const final = decideFinal(game);
   return { ...entry, final: { second: mocks(two), rank: final.rank, cutoff: final.cutoff, inside: final.inside } };
 }

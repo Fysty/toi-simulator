@@ -2,8 +2,8 @@
 import { Fragment } from 'preact';
 import { roundStanding } from '../../../core/contestSession.ts';
 import { pendingResult } from '../../../core/game.ts';
-import { topicNames } from '../../../core/history.ts';
-import { finalPending } from '../../../core/selection.ts';
+import { apioTeamLine, topicNames } from '../../../core/history.ts';
+import { WEIGHTS } from '../../../core/selection.ts';
 import type { CompactProblem, FinalizedResult, GameState, Progress, RunSummary, Session } from '../../../core/types.ts';
 import { CONTESTS } from '../../../data/contests.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
@@ -134,8 +134,11 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
         </div>
         <div class={s.step3}>
           <SelectionBlock selection={sel} />
-          {def.id === 'apio' && finalPending(game, session.year) && (
-            <p class="review">📋 {L('按「繼續」公布 TOI 決選結果：APIO 佔第二階段 10%。', 'Press Continue for the TOI final selection: APIO is 10% of stage 2.')}</p>
+          {r.apioTeamRank !== undefined && (
+            <p class="review">📋 {tr(apioTeamLine(r.apioTeamRank))} {L(
+              `APIO 佔第二階段 ${WEIGHTS.stage2.apio * 100}%。按「繼續」公布 TOI 決選結果。`,
+              `APIO is ${WEIGHTS.stage2.apio * 100}% of stage 2. Press Continue for the TOI final selection.`,
+            )}</p>
           )}
           {r.review && <p class="review">{`🔍 ${L('賽後檢討', 'Review')}：${tr(r.review)}`}</p>}
           {r.days.map((d, i) => (

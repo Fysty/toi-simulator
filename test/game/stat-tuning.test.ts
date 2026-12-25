@@ -14,7 +14,8 @@ import { drawSchool } from '../../src/core/contest/school.ts';
 import { grown } from '../../src/core/selection.ts';
 import { ACTIVITIES, RATING_MILESTONES, RATING_FAVOUR, bookBase, performActivity } from '../../src/core/activities.ts';
 import { favourAfterContest } from '../../src/core/parents.ts';
-import { newGame, migrateSave, LEAVE_MIN_FAVOUR, SAVE_VERSION } from '../../src/core/game.ts';
+import { advanceWeek, newGame, migrateSave, LEAVE_MIN_FAVOUR, SAVE_VERSION } from '../../src/core/game.ts';
+import { learnGain } from '../../src/core/learning.ts';
 import type { ActivityId, Ctx, Entity, Message, Skills, TopicId, WeekInfo } from '../../src/core/types.ts';
 
 type Said = Pick<Message, 'zh' | 'en' | 'tone'>;
@@ -179,4 +180,32 @@ test('讀演算法書 gives more on a new topic than before; 社課 grows debug 
     assert.match(ACTIVITIES[id].desc.zh, /↑/);
     assert.match(ACTIVITIES[id].desc.en, /↑/);
   }
+});
+
+test('a second book in a week is weaker than practice, even with a rest between readings', () => {
+  assert.ok(bookBase(15) <= 4);
+  assert.equal(bookBase(0, true), bookBase(0) / 4);
+  for (const level of [0, 15, 30, 45]) assert.ok(bookBase(level, true) < 4);
+  const s = newGame({ seed: 2 }); // two quiet weeks without a random skill bonus
+  const p = s.player;
+  Object.assign(p, { energy: 80, stress: 30, talent: 1 });
+  p.skills.math = 0;
+  const expected = structuredClone(p);
+  expected.skills.math += learnGain(expected, 'math', bookBase(0));
+  expected.skills.math += learnGain(expected, 'math', bookBase(expected.skills.math, true));
+  advanceWeek(s, { plan: ['book', 'rest', 'book'], focus: 'math' });
+  assert.equal(p.skills.math, expected.skills.math);
+  const full = p.skills.math + learnGain(p, 'math', bookBase(p.skills.math));
+  advanceWeek(s, { plan: ['book'], focus: 'math' });
+  assert.equal(p.skills.math, full);
+});
+
+test('falling asleep with a book does not consume the first reading', () => {
+  const s = newGame({ seed: 1 });
+  const p = s.player;
+  Object.assign(p, { energy: 0, stress: 30, talent: 1 });
+  p.skills.math = 0;
+  const gain = learnGain({ ...p, energy: 22 }, 'math', bookBase(0));
+  advanceWeek(s, { plan: ['book', 'rest', 'book'], focus: 'math' });
+  assert.equal(p.skills.math, gain);
 });

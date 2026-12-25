@@ -4,8 +4,12 @@ import { addFavour } from './parents.ts';
 import { normal, pick } from './rng.ts';
 import type { Activity, ActivityId, Ctx, Player } from './types.ts';
 
-/** 讀演算法書's base gain on a topic at skill s: big on a new topic, less once it is familiar. */
-export const bookBase = (s: number) => (s < 30 ? 7 : s < 45 ? 4 : 2);
+export const BOOK_INTRO_LIMIT = 15;
+export const BOOK_REREAD_FACTOR = 0.25;
+
+/** A week has one focus topic. Count successful readings of that topic. */
+export const bookBase = (s: number, repeat = false) =>
+  (s < BOOK_INTRO_LIMIT ? 8 : s < 45 ? 3 : 2) * (repeat ? BOOK_REREAD_FACTOR : 1);
 
 /** Online ratings the CS teacher notices the first time you reach them (teacher 好感 +RATING_FAVOUR each). */
 export const RATING_MILESTONES = [1400, 1700, 2000] as const;
@@ -34,11 +38,14 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   book: {
     zh: '讀演算法書',
     en: 'Read an algorithms book',
-    desc: { zh: '入門新主題最有效率：新的專注主題↑↑，練熟的主題效果差。', en: 'Best for brand-new topics: a new focus topic ↑↑, weak for ones you already know.' },
+    desc: {
+      zh: `專注主題低於 ${BOOK_INTRO_LIMIT} 時效果最好↑↑，越熟效果越小。同週從第二次起只剩 ${BOOK_REREAD_FACTOR * 100}% 效果。`,
+      en: `Best when your focus topic is below ${BOOK_INTRO_LIMIT} ↑↑. Gains drop with skill. Rereading that week gives ${BOOK_REREAD_FACTOR * 100}% of the usual gain.`,
+    },
     energy: -8,
     stress: 3,
     apply(p, c) {
-      learn(p, c.focus, bookBase(p.skills[c.focus]));
+      learn(p, c.focus, bookBase(p.skills[c.focus], c.completed?.includes('book')));
     },
   },
   virtual: {
