@@ -71,10 +71,15 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   (no single all-or-nothing 100-point problem, APCS included). 區賽 2–3,
   NHSPC and IOICamp 2–4, APIO and IOI 3–6, and **TOI 初選 / 一階 / 二階 4–7**,
   the most of any contest.
-* Titles come from `src/data/problemNames.js` (140+ bilingual titles, most
-  tagged with topics that fit, e.g. a route → 圖論). Names are unique within
-  a contest, and the generator prefers titles whose tags match the problem's
-  topics (user's notes: 「題目名稱多樣性不夠」).
+* Titles come from `src/data/problemNames.js` (140+ bilingual titles grouped
+  into themes: food, transport, places, school life, festivals, everyday
+  life, CP in-jokes). Titles are pure flavour, as in a real contest where the
+  title gives nothing away: nothing ties a title to the problem's topics
+  (user's notes: 「tags 不應該是hardcoded」). Names are unique within a
+  contest, and the generator spreads a contest over the themes: it takes a
+  theme used least so far in this contest, then a free title in it
+  (「題目名稱多樣性不夠」, 「題目名稱可以更有條理的生成」). When the pool runs
+  out, a used title gets a " II" / " III" suffix.
 * **Hidden information** (user's notes, 「比賽機制」): before a problem is
   read you know only its label and title. 讀題 (5 min per problem, or a
   cheaper bulk read of all unread problems) reveals the subtasks, their
@@ -100,12 +105,20 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     insight (+2.5 on the failed subtasks, +1 on subtasks related by coverage,
     capped at +8), and time away since the last fail gives fresh eyes (+1 per
     15 minutes, capped at +5). Retrying right away adds stress. 卡住 is only a
-    label now; 唬爛 still ends real work on that problem.
+    label now.
+  * 唬爛 (a heuristic hack for a few partial points) works on any problem you
+    have read and not finished, with no need to fail or get stuck first
+    (user's notes: 「應該要能直接唬爛」). It still ends real work on that
+    problem.
   * A correct idea can still be WA (`bugChance`, driven by debug and stress) or
     TLE/MLE; the broken set stays pending for 除錯 / 壓常.
 * NPCs and 自動打完 use a greedy policy under the same rules (they read
   before attempting), choosing singles or the full-solution set by
-  `P(solve) × gain / minutes`.
+  `P(solve) × gain / minutes`. NPCs judge with the true topics and difficulty
+  (the field model). The player's auto play (自動打完 and headless play, the
+  balance simulator included) judges only with what the player can see: the
+  guessed topics and the estimated difficulty (user's notes: 「比賽時的自動模式
+  不應使用隱藏數據」), so it sometimes misjudges a problem. Neither hacks.
 * Contest-day events have a time (`at` in contestDayEvents.js): 「不存在的
   bug」 and bad test data happen mid-contest, the jammed judge queue near
   the end, and travel mishaps before the start.
@@ -127,11 +140,11 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|
-| grinder | 21/36/49 | 97% | 90% | 36% | 6.2% | <0.5% | 0 |
-| balanced | 19/32/44 | 88% | 45% | 6% | 0.4% | <0.5% | 0 |
-| casual | 16/26/33 | 25% | 0.4% | 0 | 0 | 0 | 0 |
+| grinder | 21/36/49 | 97% | 88% | 32% | 6.6% | <0.5% | 0 |
+| balanced | 19/32/44 | 86% | 43% | 5% | 0.6% | <0.5% | 0 |
+| casual | 16/26/33 | 16% | 0.4% | 0 | 0 | 0 | 0 |
 | gradesFirst | 13/21/27 | 12% | 0 | 0 | 0 | 0 | 0 |
-| reckless | 15/24/32 | 64% | 16% | 0.4% | 0 | 0 | 13.3 |
+| reckless | 15/24/32 | 53% | 14% | 0.2% | 0 | 0 | 13.3 |
 
 Measured after the 「題目相關」 changes: subtasks ≥ 2 everywhere, TOI 4–7
 subtasks, multi-topic problems, and subtask time scaled by point share
@@ -145,6 +158,9 @@ Re-measured again after making failed subtasks retryable (before retuning,
 retries pushed grinder to 56% 二階 and 16% 國手).
 Re-measured after the weighted selection (before retuning: grinder 44% 二階,
 12% 國手).
+Re-measured after the player's auto play switched to what the player can see
+(believed topics, estimated difficulty; NPCs keep true values): no retuning,
+the player just plays a little worse (casual 全國賽 25% → 16%).
 Field means after retuning: 區賽 31 · NHSPC 48 · 初選 40 · 一階 62 (29 NPCs) ·
 二階 = the 一階 cohort + 4 skill (`cohortGrowth`) · IOI 62.
 Field means are strengths on the game's scoring curve; they sit somewhat above

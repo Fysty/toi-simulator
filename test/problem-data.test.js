@@ -1,11 +1,10 @@
 // Problem data from the user's notes (DESIGN.md §3.2):
 // 「題目不該有只有 100 分一個子題」, 「TOI 的題目子題應該要相對多」,
-// 「題目名稱多樣性不夠」.
+// 「題目名稱多樣性不夠」, 「tags 不應該是hardcoded」.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CONTESTS } from '../src/data/contests.js';
-import { PROBLEM_NAMES } from '../src/data/problemNames.js';
-import { TOPIC_IDS } from '../src/data/topics.js';
+import { PROBLEM_NAMES, PROBLEM_NAME_THEMES } from '../src/data/problemNames.js';
 
 const TOI = ['toiPrelim', 'toi1', 'toi2'];
 
@@ -39,23 +38,18 @@ test('at least 120 names, unique in zh and in en, non-empty', () => {
   assert.equal(new Set(en).size, en.length);
 });
 
-test('names follow the schema and tags are valid topic ids', () => {
-  for (const n of PROBLEM_NAMES) {
-    for (const k of Object.keys(n)) assert.ok(['zh', 'en', 'tags'].includes(k), `${n.en}: key ${k}`);
-    if (n.tags === undefined) continue;
-    assert.ok(Array.isArray(n.tags) && n.tags.length > 0, n.en);
-    assert.equal(new Set(n.tags).size, n.tags.length, n.en);
-    for (const t of n.tags) assert.ok(TOPIC_IDS.includes(t), `${n.en}: ${t}`);
+test('names follow the schema: themed groups, titles carry no tags', () => {
+  const ids = PROBLEM_NAME_THEMES.map((t) => t.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(PROBLEM_NAME_THEMES.length >= 5, `${ids.length} themes`);
+  for (const t of PROBLEM_NAME_THEMES) {
+    assert.deepEqual(Object.keys(t).sort(), ['id', 'label', 'names'], t.id);
+    assert.ok(t.label.zh && t.label.en, t.id);
+    assert.ok(t.names.length >= 10, `${t.id}: ${t.names.length}`);
+    for (const n of t.names) assert.deepEqual(Object.keys(n).sort(), ['en', 'zh'], `${t.id}: ${n.en}`);
   }
-});
-
-test('≥ 40% of names are tagged and every topic has ≥ 5 titles', () => {
-  const tagged = PROBLEM_NAMES.filter((n) => n.tags);
-  assert.ok(tagged.length / PROBLEM_NAMES.length >= 0.4, `${tagged.length}/${PROBLEM_NAMES.length}`);
-  for (const id of TOPIC_IDS) {
-    const c = tagged.filter((n) => n.tags.includes(id)).length;
-    assert.ok(c >= 5, `${id}: ${c}`);
-  }
+  assert.deepEqual(PROBLEM_NAMES, PROBLEM_NAME_THEMES.flatMap((t) => t.names));
+  assert.ok(PROBLEM_NAMES.every((n) => n.tags === undefined));
 });
 
 test('enough names for the largest contest, with room to spare', () => {

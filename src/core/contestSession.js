@@ -2,9 +2,11 @@
 //
 // A contest is played one action at a time against a "day run": the clock,
 // the problems of the current day, per-problem progress and a verdict log.
-// The player drives it through act(); NPCs and headless play drive the very
-// same engine with autoAction(), a greedy policy that reads every problem and
-// then picks the subtask whose solution has the best P(solve) × points / minutes.
+// The player drives it through act(); NPCs drive the very same engine with
+// autoAction(), a greedy policy that reads every problem and then picks the
+// subtask whose solution has the best P(solve) × points / minutes, on true
+// values. The player's auto play (自動打完, headless play) uses the same policy
+// through playerAutoAction(), on believed topics and estimated difficulty only.
 //
 // Information: a problem shows only its label and title until it is read.
 // Reading reveals its subtasks (points and which subtasks each one covers), a
@@ -53,7 +55,7 @@ export {
 } from './contest/rules.js';
 export { newRun, canAct, actRun, runSummary } from './contest/run.js';
 export { coverClosure, attemptInfo } from './contest/sets.js';
-export { autoAction, finishRunAuto, simulateRun } from './contest/policy.js';
+export { autoAction, playerAutoAction, finishRunAuto, simulateRun } from './contest/policy.js';
 export {
   roundGap,
   startContest,
@@ -66,6 +68,6 @@ export {
   finalizeContest,
   runContest,
 } from './contest/session.js';
-export { estimatedDifficulty, perceivedAttempt, perceivedInfo, problemView } from './contest/view.js';
+export { estimatedDifficulty, perceivedView, perceivedAttempt, perceivedInfo, problemView } from './contest/view.js';
 export { contestReview } from './contest/review.js';
 export { cutoffGap } from './contest/ranking.js';

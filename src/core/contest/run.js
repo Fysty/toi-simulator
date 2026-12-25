@@ -120,7 +120,8 @@ export function canAct(run, action) {
     case 'test':
       return !!st && st.read && !st.hacked && !isDone(st) && st.status !== 'tle' && !st.tested;
     case 'hack':
-      return !!st && st.read && !st.hacked && !isDone(st) && (st.stuck || st.status !== 'idle' || st.failed.some(Boolean));
+      // Any read, unfinished problem: no need to be stuck first (user's notes: 「應該要能直接唬爛」).
+      return !!st && st.read && !st.hacked && !isDone(st);
     case 'read':
       return hasI ? !!st && !st.read : run.progress.some((p) => !p.read);
     case 'rest':

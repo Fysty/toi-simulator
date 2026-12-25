@@ -17,8 +17,8 @@ export function estimatedDifficulty(s, i) {
   return run.problems[i].difficulty + (s.noise?.[s.day]?.[i] ?? 0) * sd;
 }
 
-// The problem as the player believes it: believed topic mix, estimated difficulty.
-function perceivedView(s, i) {
+/** Problem i as the player believes it (a view for sets.js): believed topic mix, estimated difficulty. */
+export function perceivedView(s, i) {
   const pr = s.run.problems[i];
   const belief = s.run.progress[i].belief ?? [];
   const tot = belief.reduce((a, b) => a + b.conf, 0);

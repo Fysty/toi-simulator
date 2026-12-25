@@ -12,7 +12,7 @@ import { generateProblems, compactProblem } from './problems.js';
 import { rankContest, cutoffGap } from './ranking.js';
 import { DAY_EVENT_CHANCE } from './rules.js';
 import { newRun, actRun, runSummary } from './run.js';
-import { autoAction, simulateRun } from './policy.js';
+import { playerAutoAction, simulateRun } from './policy.js';
 import { contestReview } from './review.js';
 
 // ---------- whole contests ----------
@@ -212,11 +212,11 @@ export function act(s, action, rng) {
   return ok;
 }
 
-/** Let the greedy policy play the rest of the contest. */
+/** Let the greedy policy play the rest of the contest, on what the player can see. */
 export function autoFinish(s, rng) {
   while (!s.finished && !s.awaitingRound) {
     if (s.dayOver) nextDay(s, rng);
-    else act(s, autoAction(s.run), rng);
+    else act(s, playerAutoAction(s), rng);
   }
   return s;
 }

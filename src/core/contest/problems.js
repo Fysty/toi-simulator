@@ -1,6 +1,6 @@
 // Problem generation: counts, topics, titles, subtasks and their coverage.
 import { TOPICS } from '../../data/topics.js';
-import { PROBLEM_NAMES } from '../../data/problemNames.js';
+import { PROBLEM_NAME_THEMES } from '../../data/problemNames.js';
 import { nextFloat, normal, randInt, weightedPick, chance, pick } from '../rng.js';
 import { clamp, round2 } from '../util.js';
 import { problemTopics } from './model.js';
@@ -66,22 +66,25 @@ export function rollTopics(rng, difficulty) {
 
 // Unique problem titles within one contest. used: a Set of zh titles already
 // taken (shared across a contest's days/rounds); the pick is added to it.
-// A title whose tags overlap the problem's topics is preferred; untagged titles
-// fit anything. When the pool runs out, a used title gets a " II" / " III" suffix.
+// Titles are pure flavour: the pick never looks at the problem's topics (the
+// argument is kept for callers). pool: themed groups [{ names }] (default
+// PROBLEM_NAME_THEMES) or a flat list of titles (one theme). The pick spreads
+// a contest over the themes: among themes with a free title it takes one that
+// has the fewest titles in `used` so far, then a free title in it. When the
+// pool runs out, a used title gets a " II" / " III" suffix.
 const SUFFIXES = [' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
-export function pickProblemName(rng, topics, used, pool = PROBLEM_NAMES) {
-  const free = pool.filter((n) => !used.has(n.zh));
-  if (free.length) {
-    const pairs = free.map((n) => {
-      if (!n.tags?.length) return [n, 1];
-      const fit = topics.reduce((a, t) => a + (n.tags.includes(t.id) ? t.w : 0), 0);
-      return [n, fit > 0 ? 1 + 5 * fit : 0.4];
-    });
-    const n = weightedPick(rng, pairs);
+const asThemes = (pool) => (pool.length && !pool[0].names ? [{ names: pool }] : pool);
+export function pickProblemName(rng, _topics, used, pool = PROBLEM_NAME_THEMES) {
+  const themes = asThemes(pool)
+    .map((t) => ({ taken: t.names.filter((n) => used.has(n.zh)).length, free: t.names.filter((n) => !used.has(n.zh)) }))
+    .filter((t) => t.free.length);
+  if (themes.length) {
+    const least = Math.min(...themes.map((t) => t.taken));
+    const n = pick(rng, pick(rng, themes.filter((t) => t.taken === least)).free);
     used.add(n.zh);
     return { zh: n.zh, en: n.en };
   }
-  const base = pick(rng, pool) ?? { zh: '無名題', en: 'Untitled' };
+  const base = pick(rng, asThemes(pool).flatMap((t) => t.names)) ?? { zh: '無名題', en: 'Untitled' };
   for (let k = 0; ; k++) {
     const sfx = SUFFIXES[k] ?? ` ${k + 2}`;
     const zh = base.zh + sfx;
@@ -126,13 +129,14 @@ export function subtaskCovers(rng, k) {
 /**
  * Generate one day's problems.
  * opts.used: Set (or array) of zh titles already used in this contest; it is
- *   updated in place when a Set is passed. opts.names: title pool override.
+ *   updated in place when a Set is passed. opts.names: title pool override
+ *   (themed groups or a flat list, see pickProblemName).
  */
 export function generateProblems(def, rng, day = 0, opts = {}) {
   const [lo, hi] = def.difficulty;
   const n = problemCount(def, rng);
   const used = opts.used instanceof Set ? opts.used : new Set(opts.used ?? []);
-  const pool = opts.names ?? PROBLEM_NAMES;
+  const pool = opts.names ?? PROBLEM_NAME_THEMES;
   // Never a single 100-point subtask: at least 2 per problem.
   const smin = Math.max(2, def.subtasks?.[0] ?? 2);
   const smax = Math.max(smin, def.subtasks?.[1] ?? smin);

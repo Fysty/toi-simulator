@@ -15,7 +15,7 @@ import {
   migrateSave,
 } from '../../src/core/game.js';
 import { makeAutoPlanner } from '../../src/core/autoplay.js';
-import { canAct, problemView, autoAction, newRun, actRun } from '../../src/core/contestSession.js';
+import { canAct, problemView, autoAction, playerAutoAction, newRun, actRun } from '../../src/core/contestSession.js';
 import { generateProblems, makeNpc } from '../../src/core/contest.js';
 import { CONTESTS } from '../../src/data/contests.js';
 import { createRng } from '../../src/core/rng.js';
@@ -183,7 +183,7 @@ export function play(state, persona, scripted = 14, opts = {}) {
           s = migrateSave(JSON.stringify({ ...s, version: 1 }));
           pc = s.pendingContest;
         }
-        const action = mine ? scriptedAction(pc, k++, memo) : autoAction(pc.run);
+        const action = mine ? scriptedAction(pc, k++, memo) : playerAutoAction(pc);
         const { run } = pc;
         const before = run.events.length;
         contestAction(s, action);

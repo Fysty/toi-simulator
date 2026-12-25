@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { CONTESTS } from '../src/data/contests.js';
-import { PROBLEM_NAMES } from '../src/data/problemNames.js';
 import { TOPIC_IDS } from '../src/data/topics.js';
 import { generateProblems, effectiveSkill, compactProblem, runApcs, pickProblemName, APCS_IMPL } from '../src/core/contest.js';
 import { startContest, startNextRound, autoFinish, finalizeContest, contestReview } from '../src/core/contestSession.js';
@@ -107,7 +106,7 @@ test('names are unique within every contest, across days and camp rounds', () =>
 });
 
 test('the name fallback works with a tiny pool', () => {
-  const pool = [{ zh: '甲', en: 'A' }, { zh: '乙', en: 'B', tags: ['dp'] }];
+  const pool = [{ zh: '甲', en: 'A' }, { zh: '乙', en: 'B' }];
   const used = new Set();
   const def = { problemsPerDay: 11, difficulty: [10, 90], subtasks: [2, 4] };
   const day0 = generateProblems(def, createRng(4), 0, { used, names: pool });
@@ -119,16 +118,6 @@ test('the name fallback works with a tiny pool', () => {
   assert.equal(used.size, 22);
   // Empty pool still names problems.
   assert.ok(pickProblemName(createRng(1), [{ id: 'dp', w: 1 }], new Set(), []).zh);
-});
-
-test('tagged titles are preferred when they fit the topics', () => {
-  const pool = [{ zh: '樹', en: 'Tree', tags: ['graph'] }, ...Array.from({ length: 5 }, (_, i) => ({ zh: `x${i}`, en: `x${i}`, tags: ['string'] }))];
-  let hits = 0;
-  const rng = createRng(2);
-  for (let i = 0; i < 400; i++) if (pickProblemName(rng, [{ id: 'graph', w: 1 }], new Set(), pool).zh === '樹') hits++;
-  // Fit weight 6 vs 5 × 0.4: about 75%.
-  assert.ok(hits > 250, `hits ${hits}`);
-  assert.ok(PROBLEM_NAMES.every((n) => n.zh && n.en));
 });
 
 test('the review splits lost points across topics and is deterministic', () => {

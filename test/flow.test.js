@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { createPlayer } from '../src/core/player.js';
-import { startContest, autoFinish, autoAction, act, nextDay, finalizeContest, runContest } from '../src/core/contestSession.js';
+import { startContest, autoFinish, autoAction, playerAutoAction, act, nextDay, finalizeContest, runContest } from '../src/core/contestSession.js';
 import {
   newGame,
   advanceWeek,
@@ -108,7 +108,7 @@ test('an interactive multi-day contest pauses after each day; nextDay resumes', 
       let guard = 0;
       while (!pc().dayOver) {
         assert.ok(guard++ < 500);
-        contestAction(s, autoAction(pc().run));
+        contestAction(s, playerAutoAction(pc()));
       }
       assert.equal(pc().day, day);
       assert.equal(pc().days.length, day + 1);
@@ -156,7 +156,7 @@ test('pausing at day breaks draws no randomness: same scores and rng as headless
       if (b.dayOver) {
         pauses++;
         nextDay(b, r2);
-      } else act(b, autoAction(b.run), r2);
+      } else act(b, playerAutoAction(b), r2);
     }
     assert.equal(pauses, 2);
     assert.deepEqual(r1, r2);
