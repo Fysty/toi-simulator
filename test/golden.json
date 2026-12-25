@@ -106,9 +106,9 @@
     "trace": "872fb4f5ebb11138"
   },
   "save:61f9a49-mid-contest-wa:grinder:14": {
-    "state": "c316e548bb6dc0ed",
-    "results": "c8528bde5526a5f7",
-    "log": "95b6a33ef7eda3fd",
+    "state": "60f84397610103ff",
+    "results": "e4434259fc4df7aa",
+    "log": "a08d0438cda1b6f0",
     "rng": "f2b5d664c0776a4b",
     "ending": "ordinary",
     "trace": "4f32aabf71074b19"
@@ -122,9 +122,9 @@
     "trace": "62a0ea9db698ca83"
   },
   "save:e06b001-mid-contest-wa:grinder:14": {
-    "state": "f8e6ab86a223ebbf",
-    "results": "83fadd667d3a34b4",
-    "log": "265ec6ce9e32ae44",
+    "state": "7ceddc89676975e7",
+    "results": "b14432442efdb98d",
+    "log": "797980d9f7356357",
     "rng": "25ab817b065ec5f0",
     "ending": "nhspc_top",
     "trace": "4b23f58d7d5b67af"

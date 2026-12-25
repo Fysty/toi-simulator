@@ -14,7 +14,7 @@ import {
   startNextRound,
 } from '../contestSession.ts';
 import { contestDetail, statsSnapshot } from '../history.ts';
-import { contestDef, rollField } from '../region.ts';
+import { contestDef, rollField, sessionDef } from '../region.ts';
 import { addQual, clampPlayer, hasQual } from '../player.ts';
 import {
   cohortApio,
@@ -122,7 +122,7 @@ function afterRound(state: GameState, def: ContestDef, s: Session, info: WeekInf
 export function playNextRound(state: GameState, info: WeekInfo, ctx: Ctx) {
   const s = state.roundContest;
   if (!s) return;
-  const def = contestDef(state, s.contestId);
+  const def = sessionDef(state, s);
   const p = state.player;
   state.roundContest = null;
   ctx.roundContestId = def.id;
@@ -179,7 +179,7 @@ export function finishPendingContest(state: GameState): FinalizedResult | Interi
   const s = state.pendingContest;
   if (!s) throw new Error('No contest in progress');
   if (!s.finished && !s.awaitingRound) throw new Error('Contest is not finished');
-  const def = contestDef(state, s.contestId);
+  const def = sessionDef(state, s);
   const info = weekInfo(s.week!);
   const entry = state.log.find((w) => w.week === s.week);
   const messages = entry ? entry.messages : [];

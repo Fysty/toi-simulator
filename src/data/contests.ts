@@ -52,8 +52,10 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     duration: 180,
     difficulty: [10, 55],
     subtasks: [2, 3],
-    // size / topK are placeholders: core/region.ts replaces them with the home
-    // region's field and quota (data/regions.ts).
+    // size / topK (and the name) are placeholders: contestDef(state, id) in
+    // core/region.ts replaces them with the home region's field and quota
+    // (data/regions.ts). Code that uses CONTESTS.regional directly (e.g.
+    // runContest in tests) gets the placeholders.
     field: { size: 69, mean: 31, sd: 12 },
     awards: [
       { tier: 'first', zh: '區賽一等獎', en: 'Regional 1st Prize', top: 0.05 },

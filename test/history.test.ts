@@ -18,8 +18,10 @@ import {
   exportText,
   exportJson,
   contestTextLines,
+  contestLine,
   compactEvent,
 } from '../src/core/history.ts';
+import { contestDef } from '../src/core/region.ts';
 
 const play = (persona, seed, bg = 'early_coder', opts = {}) => {
   const plan = makeAutoPlanner(persona);
@@ -159,7 +161,9 @@ test('text export lists every week and every contest', () => {
     const text = exportText(s, lang);
     for (const e of s.log) assert.ok(text.includes(`[${e.label[lang]}]`), e.label[lang]);
     for (const r of s.results) {
-      assert.ok(text.includes(contestTextLines(r, lang)[0]), r.contestId);
+      assert.ok(text.includes(contestTextLines(r, lang, s)[0]), r.contestId);
+      // The 區賽 is named with the home region, as the journal names it.
+      if (r.contestId === 'regional') assert.ok(contestLine(r, lang, s).startsWith(contestDef(s, 'regional')[lang]));
       if (r.contestId !== 'toiFinal') assert.ok(text.includes(CONTESTS[r.contestId][lang]));
     }
     assert.doesNotMatch(text, /undefined|NaN|\[object Object\]/);

@@ -1,11 +1,11 @@
 // The game's home region, where the player takes the 區賽 (data/regions.ts).
+import { regionOf } from '../core/region.ts';
 import type { GameState, Region, Text } from '../core/types.ts';
-import { REGION_BY_ID } from '../data/regions.ts';
 
 type HasRegion = Pick<GameState, 'region'>;
 
-/** The home region; null only for a state from before regions (the save migration gives old saves one). */
-export const homeRegion = (game: HasRegion): Region | null => REGION_BY_ID[game.region] ?? null;
+/** The home region, the same one the rules use (core regionOf). */
+export const homeRegion = (game: HasRegion): Region => regionOf(game);
 
 /**
  * A contest's name with the home region, for the 區賽 only. A short name gets it

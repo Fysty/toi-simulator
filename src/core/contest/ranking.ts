@@ -1,6 +1,9 @@
 // Ranking a final score against the field: rank, awards, qualification, cutoff.
 import type { Award, ContestDef, ContestResult } from '../types.ts';
 /** Places an award tier reaches down to (cumulative): `count`, or `top` × the field size. */
+// Places an award tier reaches down to (rank <= places). Ranks are shared on
+// ties, so a tie at the line can give the award to more than `count` players
+// (as the fraction-based `top` awards always could).
 export const awardPlaces = (a: Award, n: number) => a.count ?? Math.max(1, Math.round((a.top ?? 0) * n));
 
 export function findAward(awards: Award[] | undefined, rank: number, n: number) {

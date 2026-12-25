@@ -13,6 +13,7 @@ import { BUG_REASONS } from '../data/bugs.ts';
 import { BACKGROUND_BY_ID } from '../data/backgrounds.ts';
 import { ACTIVITIES } from './activities.ts';
 import { weekInfo } from './calendar.ts';
+import { contestDef } from './region.ts';
 import { round1 as r1 } from './util.ts';
 import type {
   ActivityId, ContestDef, ContestDetail, ContestId, DailyParts, FinalizedResult, GameState, Lang, Localize, LogEntry,
@@ -321,10 +322,14 @@ export function planText(plan: ActivityId[] | null | undefined, lang: Lang = 'zh
   return (plan ?? []).map((id) => tr(ACTIVITIES[id] ?? { zh: id, en: id })).join(' / ');
 }
 
-/** 「NHSPC：240 / 500 分 · 第 12 / 80 名 · 🏅 二等獎 · 差 3 分晉級」 */
-export function contestLine(r: ResultEntry, lang: Lang = 'zh') {
+/**
+ * 「NHSPC：240 / 500 分 · 第 12 / 80 名 · 🏅 二等獎 · 差 3 分晉級」. With the
+ * game state the 區賽 is named with its region, as contestDef and the journal
+ * name it (「區域資訊學科能力競賽（區賽）・新北區」).
+ */
+export function contestLine(r: ResultEntry, lang: Lang = 'zh', state?: Pick<GameState, 'region'>) {
   const { L, tr } = localizer(lang);
-  const def = contestName(r.contestId);
+  const def = state && r.contestId === 'regional' ? contestDef(state, 'regional') : contestName(r.contestId);
   const parts = [`${tr(def)}${L('：', ': ')}${r.score} / ${r.maxScore}${L(' 分', '')}`, L(`第 ${r.rank} / ${r.fieldSize} 名`, `rank ${r.rank} / ${r.fieldSize}`)];
   if (r.award) parts.push(`🏅 ${tr(r.award)}`);
   if (r.qualified) parts.push(`🎉 ${L('晉級', 'advanced to')} ${tr(CONTESTS[r.qualified] ?? { zh: r.qualified, en: r.qualified })}`);
@@ -423,9 +428,9 @@ const dayName = (r: ResultEntry, k: number, L: Localize) => {
 };
 
 /** Contest detail as text lines (problems, scores, verdicts). */
-export function contestTextLines(r: ResultEntry, lang: Lang = 'zh') {
+export function contestTextLines(r: ResultEntry, lang: Lang = 'zh', state?: Pick<GameState, 'region'>) {
   const { L, tr } = localizer(lang);
-  const lines = [`${r.contestId === 'toiFinal' ? '📋' : '🏁'} ${contestLine(r, lang)}`];
+  const lines = [`${r.contestId === 'toiFinal' ? '📋' : '🏁'} ${contestLine(r, lang, state)}`];
   for (const x of selectionLines(r.selection, lang)) lines.push(`  ${x}`);
   if (r.dayEvent) lines.push(`  📢 ${tr(r.dayEvent)}`);
   if (r.review) lines.push(`  🔍 ${L('賽後檢討', 'Review')}${L('：', ': ')}${tr(r.review)}`);
@@ -463,7 +468,7 @@ export function exportText(state: GameState, lang: Lang = 'zh') {
       }
       if (w.deltas.length) out.push(`${L('變化', 'Changes')}${L('：', ': ')}${formatDelta(w.deltas, lang)}`);
       for (const m of e.messages ?? []) out.push(`- ${tr(m)}`);
-      for (const r of w.contests) out.push(...contestTextLines(r, lang));
+      for (const r of w.contests) out.push(...contestTextLines(r, lang, state));
     }
   }
   // Results in a week with no log entry (should not happen) still get listed.
@@ -471,7 +476,7 @@ export function exportText(state: GameState, lang: Lang = 'zh') {
   const orphans = (state.results ?? []).filter((r) => !logged.has(r.week));
   if (orphans.length) {
     out.push('', `== ${L('其他比賽', 'Other contests')} ==`);
-    for (const r of orphans) out.push(...contestTextLines(r, lang));
+    for (const r of orphans) out.push(...contestTextLines(r, lang, state));
   }
   return out.join('\n') + '\n';
 }

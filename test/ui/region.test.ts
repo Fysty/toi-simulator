@@ -49,12 +49,12 @@ test('the 區賽 carries the region: coming up, the banner, the contest and its 
   assert.match(text('h1'), /成績揭曉/);
 });
 
-test('other contests and a state without a region show none', () => {
+test('other contests show no region; a state without one shows the rules\' default', () => {
   load(at(weekOf('regional') - 1, 'taipei'));
   assert.ok(!text().includes('全國賽（臺北區）'));
   const old = gameAt(weekOf('regional') - 1) as Partial<GameState>;
   delete old.region;
-  load(old as GameState); // a save migration may give it one; else no line at all
-  if (!saved().region) assert.equal(text('.home'), '');
-  assert.ok(text().includes('區賽'));
+  load(old as GameState);
+  // The same region the rules fall back to (core regionOf), never a blank.
+  assert.match(text('.home'), /新北區|New Taipei/);
 });

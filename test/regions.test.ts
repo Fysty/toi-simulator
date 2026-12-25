@@ -6,9 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { newGame, advanceWeek, migrateSave, SAVE_VERSION } from '../src/core/game.ts';
+import { newGame, advanceWeek, autoPlayPendingContest, finishPendingContest, migrateSave, SAVE_VERSION } from '../src/core/game.ts';
 import { makeAutoPlanner } from '../src/core/autoplay.ts';
 import { findAward, rankContest } from '../src/core/contest.ts';
+import { currentScore } from '../src/core/contest/session.ts';
 import { contestDef, regionFromSeed, rollField } from '../src/core/region.ts';
 import { createRng } from '../src/core/rng.ts';
 import { CONTESTS } from '../src/data/contests.ts';
@@ -107,6 +108,41 @@ test('save migration 2 → 3 gives a region from the seed, without touching rng'
   // Seeds spread over the regions.
   const seen = new Set(Array.from({ length: 300 }, (_, i) => regionFromSeed(i)));
   assert.equal(seen.size, REGIONS.length);
+});
+
+test('a 區賽 saved mid-contest before regions keeps the old top-12 rule', () => {
+  const seed = 12;
+  assert.equal(regionFromSeed(seed), 'east');
+  assert.equal(REGION_BY_ID.east.quota, 2);
+  const s = newGame({ seed, backgroundId: 'early_coder' });
+  const plan = makeAutoPlanner('grinder');
+  while (!s.ending && s.pendingContest?.contestId !== 'regional') {
+    if (s.pendingContest) {
+      autoPlayPendingContest(s);
+      finishPendingContest(s);
+    } else advanceWeek(s, plan(s), { interactiveContests: true });
+  }
+  assert.equal(s.pendingContest?.contestId, 'regional');
+  autoPlayPendingContest(s);
+  // An old-sized field (81) with the player 5th.
+  const score = currentScore(s.pendingContest);
+  assert.ok(score > 0, 'the player scored');
+  s.pendingContest.npcTotals = [...Array(4).fill(score + 1), ...Array(76).fill(score - 1)];
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.region;
+  old.version = 2;
+  const m = migrateSave(old);
+  assert.equal(m.region, 'east');
+  assert.equal(m.pendingContest.topK, 12);
+  const r = finishPendingContest(m);
+  assert.equal(r.rank, 5);
+  assert.equal(r.fieldSize, 81);
+  assert.equal(r.qualified, 'nhspc', 'top 12 under the old rule');
+  // The same contest in a current east game goes by the region's quota (2).
+  const cur = migrateSave({ ...JSON.parse(JSON.stringify(s)), region: 'east' });
+  assert.equal(cur.pendingContest.topK, undefined);
+  assert.equal(finishPendingContest(cur).qualified, null);
+  assert.deepEqual(contestDef({ region: 'east' }, 'regional').qualifies, { id: 'nhspc', topK: 2 });
 });
 
 test('old fixtures load with a region and play on', () => {

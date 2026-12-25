@@ -36,7 +36,7 @@ export function Ending({ game }: { game: GameState }) {
             <div class={s.wall}>
               {p.awards.map((a, i) => (
                 <div key={i} class={cx(s.certificate, s[a.tier])}>
-                  <b>{tr(a)}</b><span>{tr(CONTESTS[a.contestId])}</span><span>{L(`高${'一二三'[a.year]}`, `Grade ${10 + a.year}`)}</span>
+                  <b>{tr(a)}</b><span>{tr(withRegion(CONTESTS[a.contestId], a.contestId, game, true))}</span><span>{L(`高${'一二三'[a.year]}`, `Grade ${10 + a.year}`)}</span>
                 </div>
               ))}
             </div>

@@ -465,6 +465,11 @@ export interface Session extends SessionMeta {
   npcPerfect?: number[][];
   awaitingRound?: boolean;
   nextWeek?: number | null;
+  /**
+   * The quota (top K advance) this session keeps whatever the def says: only
+   * on a 區賽 saved mid-contest before regions (12, the rule it started under).
+   */
+  topK?: number;
 }
 /** A session with a day in progress. */
 export type LiveSession = Session & { run: Run };

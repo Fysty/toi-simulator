@@ -4,7 +4,7 @@
 import { CONTESTS } from '../data/contests.ts';
 import { REGIONS, REGION_BY_ID } from '../data/regions.ts';
 import { randInt, weightedPick } from './rng.ts';
-import type { ContestDef, ContestId, GameState, Region, RegionId, Rng } from './types.ts';
+import type { ContestDef, ContestId, GameState, Region, RegionId, Rng, Session } from './types.ts';
 
 /** Fallback for a state without a valid region. */
 export const DEFAULT_REGION: RegionId = 'newTaipei';
@@ -48,6 +48,17 @@ export function contestDef(state: Pick<GameState, 'region'>, id: ContestId): Con
     field: { ...def.field, entrants: r.field },
     qualifies: { id: 'nhspc', topK: r.quota },
   };
+}
+
+/**
+ * The def a session is finished under: contestDef, except that a session which
+ * records its own quota (s.topK: a 區賽 started before regions, under the old
+ * top-12 rule; see save.ts 2 → 3) keeps it.
+ */
+export function sessionDef(state: Pick<GameState, 'region'>, s: Pick<Session, 'contestId' | 'topK'>): ContestDef {
+  const def = contestDef(state, s.contestId);
+  if (!s.topK || def.qualifies?.topK == null) return def;
+  return { ...def, qualifies: { ...def.qualifies, topK: s.topK } };
 }
 
 /**

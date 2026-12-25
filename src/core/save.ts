@@ -32,9 +32,12 @@ const MIGRATIONS: Record<number, (state: GameState) => void> = {
   },
   // 2 → 3: home regions (state.region). An old game gets one derived from its
   // seed, weighted like a new game's roll but without drawing from state.rng,
-  // so the rest of the game replays the same.
+  // so the rest of the game replays the same. A 區賽 in progress (pending, or
+  // between rounds) was started under the old rule, top 12 → NHSPC, with a
+  // field of ~80: it keeps that quota (sessionDef) instead of the region's.
   2(state) {
     if (!state.region) state.region = regionFromSeed(state.seed);
+    for (const s of [state.pendingContest, state.roundContest]) if (s?.contestId === 'regional' && s.topK == null) s.topK = 12;
   },
 };
 

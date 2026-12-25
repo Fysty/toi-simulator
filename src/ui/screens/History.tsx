@@ -48,7 +48,7 @@ export function History({ game }: { game: GameState }) {
               <span class="muted small">{L(`${t.weeks.length} 週`, `${t.weeks.length} wk`)}{contestCount(t) > 0 && L(` · ${contestCount(t)} 場比賽`, ` · ${plural(contestCount(t), 'contest')}`)}</span>
             </h2>
           </summary>
-          {t.weeks.map((w) => <Week key={w.entry.week} week={w} />)}
+          {t.weeks.map((w) => <Week key={w.entry.week} week={w} game={game} />)}
         </details>
       ))}
       {!terms.length && <div class="panel"><p class="muted">{L('還沒有紀錄。先過完第一週吧！', 'Nothing recorded yet. Play your first week!')}</p></div>}
@@ -82,7 +82,7 @@ function Summary({ game }: { game: GameState }) {
 }
 
 // ---------- weeks ----------
-function Week({ week: { entry: e, deltas, contests } }: { week: HistoryWeek }) {
+function Week({ week: { entry: e, deltas, contests }, game }: { week: HistoryWeek; game: GameState }) {
   const { L, tr, lang } = useI18n();
   const focus = TOPICS.find((t) => t.id === e.focus);
   const changes = formatDelta(deltas, lang);
@@ -97,18 +97,18 @@ function Week({ week: { entry: e, deltas, contests } }: { week: HistoryWeek }) {
         {!!e.plan?.length && <div class="small">{L('計畫', 'Plan')}：{planText(e.plan, lang)}{focus && ` · ${L('專注', 'focus')} ${tr(focus)}`}</div>}
         {e.messages.map((m, i) => <div key={i} class={m.tone}>{tr(m)}</div>)}
         {!e.messages.length && <div class="muted">{L('平凡的一週。', 'An uneventful week.')}</div>}
-        {contests.map((r, i) => <Contest key={i} result={r} />)}
+        {contests.map((r, i) => <Contest key={i} result={r} game={game} />)}
       </div>
     </details>
   );
 }
 
-function Contest({ result: r }: { result: ResultEntry }) {
+function Contest({ result: r, game }: { result: ResultEntry; game: GameState }) {
   const { L, tr, lang } = useI18n();
   const { days = [] } = r;
   return (
     <div class={s.contest}>
-      <div><strong>{contestMark(r)} {contestLine(r, lang)}</strong></div>
+      <div><strong>{contestMark(r)} {contestLine(r, lang, game)}</strong></div>
       <SelectionBlock selection={r.selection} />
       {r.dayEvent && <div class="muted">📢 {tr(r.dayEvent)}</div>}
       {r.review && <div class="review">{`🔍 ${L('賽後檢討', 'Review')}：${tr(r.review)}`}</div>}
