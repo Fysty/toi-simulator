@@ -7,9 +7,11 @@ import { finalPending } from '../../../core/selection.ts';
 import type { CompactProblem, GameState, Progress, RunSummary, Session } from '../../../core/types.ts';
 import { CONTESTS } from '../../../data/contests.ts';
 import { TOPIC_BY_ID } from '../../../data/topics.ts';
+import { Count } from '../../components/Count.tsx';
 import { Page, PrimaryButton } from '../../components/controls.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { GapLine, SelectionBlock } from '../../components/Selection.tsx';
+import { climb } from '../../contest/climb.ts';
 import { roundLabel } from '../../contest/labels.ts';
 import { cx } from '../../cx.ts';
 import { useI18n } from '../../i18n.ts';
@@ -17,6 +19,7 @@ import { ui } from '../../store.ts';
 import { withRegion } from '../../region.ts';
 import { lookOf } from '../../pixel/look.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
+import { ui } from '../../store.ts';
 import s from './Results.module.css';
 
 const FINISH = { type: 'contest', act: 'finish' } as const;
@@ -57,6 +60,26 @@ function ProblemTable({ day, detail }: { day: { problems: CompactProblem[]; run:
   );
 }
 
+/** From the last place up to yours, and then the line you had to pass. */
+function Climb({ at, line }: { at: number; line: number | null }) {
+  const { L } = useI18n();
+  return (
+    <div class={cx(s.climb, s.step2)} aria-hidden="true">
+      <i style={{ width: `${at.toFixed(1)}%` }} />
+      {line !== null && <span class={s.step3} style={{ left: `${line.toFixed(1)}%` }}><small>{L('晉級線', 'cutoff')}</small></span>}
+      <b style={{ left: `${at.toFixed(1)}%` }} />
+    </div>
+  );
+}
+
+const PAPER = ['#cf4b42', '#f0be4a', '#3f8f68', '#3d78b8', '#a779c4'];
+/** It rains once, for getting through; an award alone can come with 「差 N 分晉級」. */
+const Confetti = () => (
+  <div class={s.confetti} aria-hidden="true">
+    {Array.from({ length: 36 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, background: PAPER[i % 5], '--late': `${(i * 53) % 700}ms`, '--drift': `${((i * 29) % 80) - 40}px` }} />)}
+  </div>
+);
+
 /** The final results of a contest. */
 export function Final({ game, session }: { game: GameState; session: Session }) {
   const { L, tr } = useI18n();
@@ -72,11 +95,13 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
   return (
     <Page title={<h1>{tr(withRegion(def, def.id, game, true))}　{L('成績揭曉', 'Results')}</h1>}>
       <div class={cx('panel', s.reveal)}>
+        {ui.anim && r.qualified && <Confetti />}
         <div class={s.podium}>
           <Scene picture={scene} class={s.step3} />
           <div>
             <div class={cx(s.score, s.step1)}>{L('總分', 'Score')} <strong>{r.score}</strong> / {r.maxScore}</div>
-            <div class={cx(s.score, s.step2)}>{rankLabel}<strong>{r.rank}</strong>{L(` 名（共 ${r.fieldSize} 人）`, ` of ${r.fieldSize}`)}</div>
+            <div class={cx(s.score, s.step2)}>{rankLabel}<strong><Count value={r.rank} from={ui.anim && ui.fresh ? r.fieldSize : undefined} ms={700} delay={900} /></strong>{L(` 名（共 ${r.fieldSize} 人）`, ` of ${r.fieldSize}`)}</div>
+            <Climb {...climb(def, r)} />
             <div class={s.step3}>
               {r.award && <div class="gap good">{tr(r.award)}</div>}
               <GapLine result={r} />

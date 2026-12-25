@@ -20,6 +20,8 @@ import { roomScene } from '../src/ui/pixel/rooms.ts';
 import { contestScene, picture, portrait } from '../src/ui/pixel/scenes.ts';
 import { screenPicture } from '../src/ui/pixel/screen.ts';
 import { reactionTo } from '../src/ui/contest/reaction.ts';
+import { climb } from '../src/ui/contest/climb.ts';
+import type { FinalizedResult, TopicId } from '../src/core/types.ts';
 import { skyPicture, weatherOf } from '../src/ui/pixel/sky.ts';
 import { DEFAULT_LOOK, HEAD_IDS, lookOf, OUTFIT_IDS, randomLook, readLook } from '../src/ui/pixel/look.ts';
 import { TITLES, titleOf, titleIndex, ratingChart, sparkline, titleRuns } from '../src/ui/rating.ts';
@@ -351,4 +353,40 @@ test('the rating line changes colour exactly where it crosses a threshold', () =
   for (const { title, pts } of runs) for (const [, r] of pts) assert.ok(r >= TITLES[title].min && r <= TITLES[title + 1].min);
   assert.deepEqual(titleRuns([1200, 1300, 1200, 1100]).map((r) => TITLES[r.title].name), ['Pupil', 'Newbie']);
   assert.equal(titleRuns([1500, 1500]).length, 1);
+});
+
+test('the way up the ranking: above the line exactly when you got through', () => {
+  const seen = { through: 0, not: 0, none: 0 };
+  for (let seed = 1; seed <= 12; seed++) {
+    const g = newGame({ seed });
+    for (const k of Object.keys(g.player.skills) as TopicId[]) g.player.skills[k] = 20 + seed * 5;
+    while (!g.ending) advanceWeek(g, autoPlan(g));
+    for (const r of g.results as unknown as FinalizedResult[]) {
+      const { at, line } = climb(CONTESTS[r.contestId], r);
+      assert.ok(at >= 0 && at <= 100);
+      if (line === null) seen.none++;
+      else if (r.qualified) {
+        assert.ok(at > line, `${r.contestId} ${r.rank}/${r.fieldSize}`);
+        seen.through++;
+      } else if (r.gap !== null && r.gap > 0) {
+        assert.ok(at < line, `${r.contestId} ${r.rank}/${r.fieldSize}`);
+        seen.not++;
+      }
+    }
+  }
+  assert.ok(seen.through > 5 && seen.not > 5 && seen.none > 0, JSON.stringify(seen));
+});
+
+test('a new certificate comes to the wall by itself, and stays where it was put', () => {
+  const p = newGame({ seed: 1 }).player;
+  const room = (place: 'class' | 'home' | 'camp', newAward?: boolean) => roomScene(p, { place, week: 5, month: 9, newAward });
+  assert.equal(room('class', true).arrival, undefined, 'nothing without an award');
+  p.awards.push({ contestId: 'nhspc', year: 1, tier: 'gold', zh: '', en: '' } as never);
+  for (const place of ['class', 'home'] as const) {
+    assert.equal(room(place).arrival, undefined);
+    assert.equal(room(place, true).arrival!.how, 'slap');
+    assert.notDeepEqual(room(place, true).back, room(place).back);
+  }
+  assert.equal(room('camp', true).arrival, undefined);
+  assert.equal(picture('rank_up', p).arrival!.how, 'rise');
 });

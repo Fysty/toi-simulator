@@ -56,7 +56,7 @@ export function Live({ game, session, ended }: { game: GameState; session: LiveS
   const over = ended && !(ui.anim && ui.reacting); // the reaction to the last verdict comes first
   const open = openProblem(ui.contest, session);
   return (
-    <div class={cx(s.judge, left <= FINAL_WINDOW && s.finalMinutes)}>
+    <div class={cx(s.judge, left <= FINAL_WINDOW && s.finalMinutes, ui.bell && s.bell)}>
       {ui.contest.testing !== null && <StressDialog session={session} problem={ui.contest.testing} />}
       <Header game={game} session={session} />
       <TimeBar run={run} />

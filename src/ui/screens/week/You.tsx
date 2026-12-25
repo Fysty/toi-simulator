@@ -49,6 +49,7 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
             newYear: weekInfo(week).weekOfYear === NEW_YEAR,
             plan: last?.plan,
             label: mood,
+            newAward: ui.award && !ui.cards.length,
           })}
           act={ui.act}
         />

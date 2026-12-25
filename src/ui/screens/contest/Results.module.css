@@ -7,8 +7,25 @@
 /* The results come in one by one. */
 :global(.fresh) .reveal .step1 { animation: hold 0.3s; }
 :global(.fresh) .reveal .step2 { animation: hold 0.9s; }
-:global(.fresh) .reveal .step3 { animation: hold 1.6s; }
+:global(.fresh) .reveal .step3 { animation: hold 1.8s; }
 @keyframes hold { from, to { visibility: hidden; } }
+
+/* The way up the ranking: last place on the left, first on the right. Room above for the word. */
+.climb { position: relative; height: 14px; margin: 30px 8px 14px; background: var(--bar); border: 2px solid var(--edge); }
+.climb > i { display: block; height: 100%; background: var(--contest); }
+.climb > b { position: absolute; top: -5px; width: 12px; height: 20px; margin-left: -6px; background: var(--mark); border: 2px solid var(--edge); }
+.climb > span { position: absolute; top: -8px; bottom: -8px; border-left: 3px dashed var(--bad); }
+.climb small { position: absolute; bottom: 100%; right: 0; transform: translateX(50%); white-space: nowrap; font-size: 0.74rem; line-height: 1.2; color: var(--bad); }
+:global(.fresh) .climb > i { animation: grow-up 1.6s; }
+:global(.fresh) .climb > b { animation: go-up 1.6s; }
+@keyframes grow-up { 0%, 56% { width: 0; animation-timing-function: steps(14); } }
+@keyframes go-up { 0%, 56% { left: 0; animation-timing-function: steps(14); } }
+
+.reveal { position: relative; }
+.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.confetti i { position: absolute; top: 0; width: 7px; height: 10px; visibility: hidden; }
+:global(.fresh) .confetti i { animation: fall 1.8s steps(24) calc(1.8s + var(--late)); }
+@keyframes fall { from { visibility: visible; transform: translate(0, -12px); } to { visibility: visible; transform: translate(var(--drift), 420px) rotate(540deg); } }
 
 @media (max-width: 800px) {
   .podium { grid-template-columns: 1fr; }

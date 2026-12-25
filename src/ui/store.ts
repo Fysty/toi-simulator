@@ -54,6 +54,12 @@ export interface UiState {
   picked: { slot: number; n: number } | null;
   /** What the last submission brought, while animations are on. */
   gain: { problem: number; solved: number[]; points: number } | null;
+  /** The doors of the contest hall are opening. */
+  opening: ReturnType<typeof setTimeout> | null;
+  /** The last action went into the last 15 minutes. */
+  bell: boolean;
+  /** There is a certificate that has not been on the wall yet. */
+  award: boolean;
   /** This render shows something new, so entrance animations play. */
   fresh: boolean;
   /** Counts the fresh renders. The screen is keyed by it: animations start on new elements only. */
@@ -82,6 +88,9 @@ const initial = (preview?: ContestPreview): UiState => ({
   news: false,
   picked: null,
   gain: null,
+  opening: null,
+  bell: false,
+  award: false,
   playing: null,
   fresh: true,
   epoch: 0,
@@ -96,6 +105,7 @@ export function stopTimers() {
   if (ui.playing) clearTimeout(ui.playing.timer);
   if (ui.judging) clearTimeout(ui.judging.timer);
   if (ui.reacting) clearTimeout(ui.reacting);
+  if (ui.opening) clearTimeout(ui.opening);
 }
 
 /** Start over from what localStorage holds, like a page load. */
@@ -159,7 +169,7 @@ export function update({ fresh = false, top = false } = {}) {
   const byKeyboard = !!action && el!.matches(':focus-visible');
   if (action && !byKeyboard) (el as HTMLElement).blur();
   paint();
-  if (!ui.cards.length) ui.news = false; // a card covers the numbers: they wait
+  if (!ui.cards.length && currentScreen() === 'week') ui.news = ui.award = false; // a card covers what is new: it waits
   if (byKeyboard && !el!.isConnected) document.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
   if (top) window.scrollTo({ top: 0 });
 }

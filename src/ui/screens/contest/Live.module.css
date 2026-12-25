@@ -9,6 +9,12 @@
 .timeBar b { position: absolute; inset: 0 0 0 auto; background: repeating-linear-gradient(135deg, var(--bad) 0 4px, transparent 4px 8px); opacity: 0.6; }
 .finalMinutes .timeBar i { background: var(--bad); }
 
+/* The last 15 minutes begin: a jolt. Only up and to the left, where the page does not get longer. */
+:global(.anim) .bell { animation: jolt 0.4s steps(1); }
+@keyframes jolt { 0%, 40% { transform: translate(-6px, 0); } 20%, 60% { transform: translate(0, -4px); } 80% { transform: translate(-3px, -2px); } }
+:global(.anim) .bell .clock.final { transform-origin: left; animation: ring 0.4s steps(4), tick 1s steps(2, jump-none) 0.4s infinite; }
+@keyframes ring { 50% { transform: scale(1.25); } }
+
 /* ---------- side ---------- */
 .side { padding: 10px 12px; background: var(--shade); border-right: 2px solid var(--edge); display: flex; flex-direction: column; gap: 6px; }
 .side p { margin: 0; }

@@ -7,7 +7,8 @@ import type { Picture } from '../pixel/canvas.ts';
 import { iconPicture } from '../pixel/icons.ts';
 import { screenPicture, type Screen } from '../pixel/screen.ts';
 import { SKY_FRAME_MS, skyPicture, type Sky } from '../pixel/sky.ts';
-import type { ActorAt, Stage } from '../pixel/stage.ts';
+import type { ActorAt, Arrival, Stage } from '../pixel/stage.ts';
+import s from './Pixel.module.css';
 
 const Paths = ({ of }: { of: Picture }) => <>{of.paths.map(([fill, d]) => <path key={fill} fill={fill} d={d} />)}</>;
 
@@ -21,7 +22,9 @@ export function Pixel({ picture, class: cls, act }: { picture: Picture | Stage; 
         <>
           <g><Paths of={picture.back} /></g>
           {picture.sky && <Weather sky={picture.sky} />}
-          <Actor {...picture.actor} act={act} item={picture.item}>
+          {picture.arrival?.how === 'slap' && <Arriving {...picture.arrival} />}
+          <Actor {...picture.actor} act={act} item={picture.item} jumps={picture.arrival?.how === 'rise'}>
+            {picture.arrival?.how === 'rise' && <Arriving {...picture.arrival} />}
             <g><Paths of={picture.front} /></g>
             {picture.screen && <Monitor screen={picture.screen} />}
           </Actor>
@@ -44,17 +47,19 @@ function useClock<T>(now: () => T): T {
 }
 
 /** Only this part is drawn again as time goes by. children: what is in front of the character. */
-function Actor({ x, y, look, mood, habits, act, item, children }: ActorAt & Pick<Stage, 'item'> & { act?: Act | null; children: ComponentChildren }) {
+function Actor({ x, y, look, mood, habits, act, item, jumps, children }: ActorAt & Pick<Stage, 'item'> & { act?: Act | null; jumps: boolean; children: ComponentChildren }) {
   const pose = useClock(() => (wantsStill() ? MOOD_POSE[mood] : poseAt(clockNow(), mood, act, habits)));
   const thing = item && item.id !== pose.prop && iconPicture(item.id);
   return (
     <>
-      <g data-actor transform={`translate(${x - ORIGIN.x} ${y - ORIGIN.y})`}><Paths of={actorPicture(look, pose)} /></g>
+      <g class={jumps ? s.jump : undefined}><g data-actor transform={`translate(${x - ORIGIN.x} ${y - ORIGIN.y})`}><Paths of={actorPicture(look, pose)} /></g></g>
       {children}
       {thing && <g transform={`translate(${item.x} ${item.y})`}><Paths of={thing} /></g>}
     </>
   );
 }
+
+const Arriving = ({ how, x, y, picture }: Arrival) => <g transform={`translate(${x} ${y})`}><g class={s[how]} data-arrival={how}><Paths of={picture} /></g></g>;
 
 function Monitor({ screen }: { screen: Screen }) {
   const ms = useClock(() => (wantsStill() ? 1000 : Math.floor((clockNow() - screen.since) / 40) * 40));

@@ -8,7 +8,7 @@ import type { ClipId } from './clips.ts';
 import { FRIENDS, lookOf, type Looks } from './look.ts';
 import { flags, icon, K, kid, monitor, WHITE } from './parts.ts';
 import type { Screen } from './screen.ts';
-import { stage, type Stage } from './stage.ts';
+import { stage, type Arrival, type Stage } from './stage.ts';
 
 export type ContestMood = 'calm' | 'worried' | 'ac' | 'wa' | 'final';
 
@@ -47,7 +47,7 @@ export function contestScene(
     else if (contestId === 'nhspc') c.rect(14, 3, 70, 8, v.board).rect(20, 6, 58, 2, '#f0be4a');
     else c.box(12, 3, 72, 15, v.board, '#8a5a3c').rect(18, 7, 22, 1, WHITE).rect(18, 10, 34, 1, '#a9c9ba').rect(18, 13, 14, 1, '#a9c9ba');
     // wall clock: the hand moves with the time left
-    c.box(98, 4, 13, 13, WHITE, K);
+    c.box(98, 4, 13, 13, mood === 'final' ? '#ffd0c8' : WHITE, K);
     const a = (1 - left) * Math.PI * 2;
     for (let i = 1; i < 5; i++) c.dot(104 + Math.round(Math.sin(a) * i), 10 - Math.round(Math.cos(a) * i), mood === 'final' ? '#cf4b42' : K);
     // rivals in the row behind
@@ -65,7 +65,7 @@ export function contestScene(
 
 // ---------- event pictures ----------
 /** c: behind the character, f: in front. Returns where the character is and its mood. */
-type Paint = (c: PixelCanvas, f: PixelCanvas) => [x: number, y: number, mood: Mood];
+type Paint = (c: PixelCanvas, f: PixelCanvas) => [x: number, y: number, mood: Mood, arrival?: Arrival];
 const PICTURES: Record<string, Paint> = {
   burnout(c, f) {
     c.rect(0, 0, 72, 44, '#2c3b4d').rect(0, 34, 72, 10, '#1f2b39');
@@ -111,9 +111,10 @@ const PICTURES: Record<string, Paint> = {
   },
   rank_up(c, f) {
     c.rect(0, 0, 72, 44, '#27507f').rect(0, 36, 72, 8, '#1d3a5c');
-    [8, 14, 20, 28].forEach((h, i) => c.box(4 + i * 9, 36 - h, 8, h, ['#aeb9b8', '#63b36c', '#4fb3b0', '#f0be4a'][i], K));
-    for (const [x, y] of [[46, 8], [68, 12], [42, 20], [56, 5]]) f.dot(x, y - 1, '#f0be4a').rect(x - 1, y, 3, 1, '#f0be4a').dot(x, y + 1, '#f0be4a');
-    return [46, 18, 'happy'];
+    // the stairs, and a new step on top of them
+    [6, 10, 14].forEach((h, i) => f.box(3 + i * 10, 44 - h, 11, h, ['#aeb9b8', '#63b36c', '#4fb3b0'][i], K));
+    for (const [x, y] of [[8, 9], [66, 9], [20, 18], [69, 21]]) f.dot(x, y - 1, '#f0be4a').rect(x - 1, y, 3, 1, '#f0be4a').dot(x, y + 1, '#f0be4a');
+    return [36, 2, 'happy', { how: 'rise', x: 33, y: 27, picture: new PixelCanvas(30, 27).box(0, 0, 30, 27, '#f0be4a', K).rect(13, 3, 4, 8, WHITE).picture() }];
   },
   award(c, f) {
     c.rect(0, 0, 72, 44, '#a33c36').rect(0, 34, 72, 10, '#8a5a3c').rect(0, 33, 72, 1, K);
@@ -134,8 +135,8 @@ const PICTURES: Record<string, Paint> = {
   },
 };
 export const picture = (id: string, p: Looks, label = ''): Stage => stage(72, 44, label, (back, front) => {
-  const [x, y, mood] = (PICTURES[id] ?? PICTURES.award)(back, front);
-  return { actor: { x, y, look: lookOf(p), mood } };
+  const [x, y, mood, arrival] = (PICTURES[id] ?? PICTURES.award)(back, front);
+  return { actor: { x, y, look: lookOf(p), mood }, arrival };
 });
 
 /** Start screen: the school at dusk, with a lit computer room on the top floor. */

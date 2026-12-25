@@ -4,6 +4,7 @@ import {
   advanceWeek, enterPendingContest, leaveChance, newGame, requestLeave, seeEnding, slotsFor,
 } from '../core/game.ts';
 import { isAvailable } from '../core/activities.ts';
+import { FINAL_WINDOW } from '../core/contestSession.ts';
 import { exportJson, exportText, localizer } from '../core/history.ts';
 import type { ActivityId, BackgroundId, GameState, HeadId, LiveSession, Look, Message, OutfitId, TopicId } from '../core/types.ts';
 import { isCard } from './cards.ts';
@@ -100,6 +101,7 @@ export function dispatch(c: Command) {
     case 'enter':
       if (!game.pendingContest) return;
       enterPendingContest(game);
+      openDoors();
       return leaveWeek(game);
     case 'ending':
       if (!game.ending) return;
@@ -183,6 +185,18 @@ export function setSlot(game: GameState, id: ActivityId) {
   savePrefs(ui.prefs);
 }
 
+const OPEN_MS = 1200; // see Doors.module.css
+/** Into the hall; drawn by the caller's update(). */
+function openDoors() {
+  if (!ui.anim) return;
+  ui.opening = setTimeout(doorsOpen, OPEN_MS);
+}
+function doorsOpen() {
+  if (ui.opening) clearTimeout(ui.opening);
+  ui.opening = null;
+  update();
+}
+
 /** The activity hops into its slot, and the character holds it up. */
 export function showPicked(game: GameState) {
   if (!ui.anim) return;
@@ -243,6 +257,7 @@ export function finishWeek() {
 export function skipAnimation(): boolean {
   if (ui.playing) finishWeek();
   else if (ui.judging) ui.judging.done();
+  else if (ui.opening) doorsOpen();
   else return false;
   return true;
 }
@@ -263,13 +278,17 @@ function playContest(game: GameState, c: ContestCommand) {
   ui.reacting = null;
   ui.act = null;
   ui.gain = null;
+  ui.bell = false;
   const s = game.pendingContest && shownSession(ui.contest, game.pendingContest);
   if (s && (SUBMITS.has(c.act) || QUICK.has(c.act))) return playAction(game, s, c);
   const week = game.pendingContest?.week;
   const messages = () => game.log.find((w) => w.week === week)?.messages ?? [];
   const seen = messages().length;
+  const awards = game.player.awards.length;
   runContestCommand(ui.contest, game, c);
   if (!ui.preview && c.act !== 'test' && c.act !== 'cancelTest') saveGame(game);
+  if (c.act === 'nextDay') openDoors();
+  ui.award = ui.anim && game.player.awards.length > awards;
   if (!game.pendingContest) ui.cards.push(...cardsIn(messages().slice(seen))); // the contest is over
   update({ fresh: NEWS.has(c.act) });
   // On a phone the page scrolls: opening a problem shows its top, going back shows its card again.
@@ -280,6 +299,7 @@ function playContest(game: GameState, c: ContestCommand) {
 function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
   const status = 'problem' in c && c.problem !== undefined ? s.run.progress[c.problem].status : 'idle';
   const known = s.run.events.length;
+  const early = s.run.duration - s.run.t > FINAL_WINDOW;
   const wait = ui.anim && SUBMITS.has(c.act);
   // Like a week, a submission is played on a copy, and shown when it is judged.
   const next = wait ? structuredClone(game) : game;
@@ -293,6 +313,7 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
     const clip = reactionTo(run, events);
     const e = verdictIn(events);
     if (ui.anim && e?.points) ui.gain = { problem: e.problem!, solved: e.solved ?? [], points: e.points };
+    ui.bell = ui.anim && early && run.duration - run.t <= FINAL_WINDOW;
     Object.assign(ui, { judging: null, game: next, contest, act: clip && { clip, at: clockNow() } });
     if (SUBMITS.has(c.act)) {
       ui.reacting = setTimeout(() => {

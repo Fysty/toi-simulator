@@ -7,7 +7,7 @@ import { stressChoices } from '../../src/core/contestSession.ts';
 import { advanceWeek } from '../../src/core/game.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { TOPICS } from '../../src/data/topics.ts';
-import { $, $$, browser, button, click, enabled, has, key, load, pointer, saved, sleep, store, text } from './harness.ts';
+import { SAVE, $, $$, browser, button, click, enabled, has, key, load, pointer, saved, sleep, store, text } from './harness.ts';
 import { checkTable, checkUnread, gameAt, isLive, playDay, tickOne, weekOf } from './play.ts';
 
 const toContest = (weeks: number) => {
@@ -456,4 +456,81 @@ test('points: the solved boxes fill, and the score runs up to the right number',
   assert.equal(text('strong.score'), String(e.points));
   click('contest:rest');
   assert.ok(!$('.gain') && !$('.filling'));
+});
+
+test('the doors open once on the way in, and any input only skips them', () => {
+  store.setItem('toi-sim-anim', 'off');
+  load(gameAt(weekOf('regional')));
+  toContest(1);
+  click('anim');
+  click('enter');
+  assert.ok($('.doors'));
+  const before = store.getItem(SAVE);
+  key('R', { shiftKey: true });
+  assert.ok(!$('.doors') && isLive());
+  assert.equal(store.getItem(SAVE), before);
+  load();
+  assert.ok(!$('.doors'), 'not after a reload');
+
+  store.setItem('toi-sim-anim', 'off');
+  load(gameAt(weekOf('regional')));
+  toContest(1);
+  click('enter');
+  assert.ok(!$('.doors'), 'not with animations off');
+  const g = saved();
+  const run = g.pendingContest!.run!;
+  // Into the last 15 minutes with a break
+  run.t = run.duration - 17;
+  store.setItem('toi-sim-anim', 'on');
+  load(g);
+  assert.ok(!$('.bell'));
+  click('contest:rest');
+  assert.ok($('.bell.finalMinutes'));
+  click('contest:rest');
+  assert.ok(!$('.bell'), 'only once');
+  click('anim');
+});
+
+test('the results: the climb, the confetti, and the certificate on the wall', async () => {
+  store.setItem('toi-sim-anim', 'off');
+  /** The results of a 全國賽 whose text has `what`. */
+  const results = (skill: number, what: string, not = '-') => {
+    for (let seed = 1; seed < 30; seed++) {
+      const g = gameAt(weekOf('nhspc'), { seed, skill, qualified: ['nhspc@0'] });
+      g.player.speed = g.player.debug = skill;
+      load(g);
+      toContest(1);
+      click('enter');
+      click('contest:auto');
+      assert.ok($('.climb > b') && !$('.confetti'));
+      if (text('.podium').includes(what) && !text('.podium').includes(not)) return saved();
+    }
+    throw new Error(`no result with ${what}`);
+  };
+  const short = results(65, '佳作', '晉級！');
+  const won = results(95, '晉級！');
+  store.setItem('toi-sim-anim', 'on');
+  load(short);
+  assert.ok(!$('.confetti'), 'only for getting through');
+  load(won);
+  assert.ok($('.confetti'));
+  const rank = () => text('.podium .step2 strong');
+  const first = rank();
+  await sleep(1750);
+  const last = rank();
+  assert.notEqual(last, first, 'it counts up from the last place');
+  assert.match(text('.podium .step2'), /第\d+ 名/);
+  const awards = saved().player.awards.length;
+  click('contest:finish');
+  assert.ok(saved().player.awards.length > awards);
+  assert.equal(last, String(saved().results.at(-1)!.rank));
+  while (has('card')) {
+    assert.ok(!$('[data-arrival="slap"]'), 'it waits for the card');
+    click('card');
+  }
+  assert.ok($('[data-arrival="slap"]'));
+  key('g');
+  assert.ok(!$('[data-arrival="slap"]'), 'only once');
+  key('Escape');
+  click('anim');
 });

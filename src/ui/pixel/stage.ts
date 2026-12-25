@@ -15,6 +15,14 @@ export interface ActorAt {
   /** What it does now and then (see clips.ts); nothing if left out. */
   habits?: ClipId[];
 }
+/** Something that has just come into the picture; it is simply there without animations. */
+export interface Arrival {
+  /** slap: onto the wall, behind the character. rise: up from the ground, in front, and the character jumps on it. */
+  how: 'slap' | 'rise';
+  x: number;
+  y: number;
+  picture: Picture;
+}
 /** What moves or goes away besides the character. */
 export interface Scenery {
   /** A window with weather outside. */
@@ -23,6 +31,7 @@ export interface Scenery {
   screen?: Screen;
   /** An icon on the desk; gone while the character has it in the hand. */
   item?: { id: string; x: number; y: number };
+  arrival?: Arrival;
 }
 export interface Stage extends Scenery {
   w: number;

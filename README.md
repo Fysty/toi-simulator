@@ -25,7 +25,7 @@ Press `?` in the game for keyboard shortcuts (Enter plays the week and presses t
 進入比賽 / 下一天 / 看結局 buttons, G opens the rating graph; in
 contests, A–K pick a problem, Enter opens its page, 1–9 tick subtasks, W reads the
 problem or writes the ticked subtasks). Your weekly plan is remembered in the browser between games.
-While a week plays or a submission is judged, any key or click skips the wait.
+While a week plays, the doors of a contest open or a submission is judged, any key or click skips the wait.
 Animations can be turned off in the header. That is for the ones you wait for; the
 character keeps moving, unless your system asks for reduced motion.
 Press `H` (or the 📜 紀錄 button) to look back on the whole playthrough: every

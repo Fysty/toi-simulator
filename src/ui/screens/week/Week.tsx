@@ -24,7 +24,7 @@ export function Week({ game }: { game: GameState }) {
   const events = calendarEvents(game);
   return (
     <>
-      <div class={s.screen}>
+      <div class={cx(s.screen, ui.anim && ui.cards[0]?.art === 'burnout' && s.drained)}>
         <header class="top">
           <div class={s.who}>
             <h1>{game.player.name}</h1>

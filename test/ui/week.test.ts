@@ -321,3 +321,26 @@ test('small animations: a pick hops into its slot, a finished week moves the num
   key('g');
   assert.ok(!$('.news'), 'only once');
 });
+
+test('burned out: the colours go while the card is up', () => {
+  store.setItem('toi-sim-anim', 'on');
+  let seen = false;
+  for (let seed = 1; seed < 10 && !seen; seed++) {
+    const g = gameAt(20, { seed });
+    g.player.stress = 99;
+    g.player.energy = 5;
+    load(g);
+    for (let i = 0; i < 4; i++) setSlot(i, 'judge');
+    key('Enter');
+    key('Enter');
+    while (has('card')) {
+      const burnt = text('[role="dialog"]').includes('燃燒殆盡');
+      assert.equal(!!$('.drained'), burnt);
+      seen ||= burnt;
+      key('Enter');
+    }
+    assert.ok(!$('.drained'));
+  }
+  assert.ok(seen);
+  click('anim');
+});

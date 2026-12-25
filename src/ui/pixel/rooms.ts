@@ -2,12 +2,12 @@
 // room has the character in the same spot, so that it stays put when they change.
 import type { ActivityId, Look, Player } from '../../core/types.ts';
 import { moodOf } from './actor.ts';
-import type { PixelCanvas } from './canvas.ts';
+import { PixelCanvas } from './canvas.ts';
 import { habits, type Place } from './clips.ts';
 import { lookOf, NEIGHBOURS } from './look.ts';
 import { flags, K, kid, monitor, WHITE, WOOD } from './parts.ts';
 import { drawWindow, weatherOf } from './sky.ts';
-import { stage, type Scenery, type Stage } from './stage.ts';
+import { stage, type Arrival, type Scenery, type Stage } from './stage.ts';
 
 export interface RoomOptions {
   place: Place;
@@ -19,6 +19,8 @@ export interface RoomOptions {
   /** Last week's activities. */
   plan?: ActivityId[];
   label?: string;
+  /** The latest award was not on the wall before. */
+  newAward?: boolean;
 }
 
 const SPINES = ['#cf4b42', '#3d78b8', '#f0be4a', '#3f8f68', '#a779c4', '#df8a3c'];
@@ -26,12 +28,16 @@ const SPINES = ['#cf4b42', '#3d78b8', '#f0be4a', '#3f8f68', '#a779c4', '#df8a3c'
 const books = (p: Player) => Math.min(7, 2 + Math.floor(Object.values(p.skills ?? {}).reduce((a, b) => a + b, 0) / 60));
 
 const SEAL: Record<string, string> = { gold: '#f0be4a', first: '#f0be4a', silver: '#aeb9b8', second: '#aeb9b8' };
-/** The latest awards, each where `at` says. */
-function certificates(c: PixelCanvas, p: Player, n: number, at: (i: number) => [x: number, y: number]) {
-  (p.awards ?? []).slice(-n).forEach((a, i) => {
-    const [x, y] = at(i);
-    c.box(x, y, 9, 7, WHITE, WOOD).rect(x + 2, y + 2, 5, 1, '#aeb9b8').rect(x + 4, y + 4, 2, 1, SEAL[a.tier] ?? '#df8a3c');
-  });
+const certificate = (c: PixelCanvas, x: number, y: number, tier: string) =>
+  c.box(x, y, 9, 7, WHITE, WOOD).rect(x + 2, y + 2, 5, 1, '#aeb9b8').rect(x + 4, y + 4, 2, 1, SEAL[tier] ?? '#df8a3c');
+/** The latest awards, each where `at` says. isNew: the last one is only just being put up; it is returned instead. */
+function certificates(c: PixelCanvas, p: Player, n: number, isNew: boolean | undefined, at: (i: number) => [x: number, y: number]): Arrival | undefined {
+  const awards = (p.awards ?? []).slice(-n);
+  const last = isNew ? awards.pop() : undefined;
+  awards.forEach((a, i) => certificate(c, ...at(i), a.tier));
+  if (!last) return undefined;
+  const [x, y] = at(awards.length);
+  return { how: 'slap', x, y, picture: certificate(new PixelCanvas(9, 7), 0, 0, last.tier).picture() };
 }
 
 /** Someone around you, never with your own head. */
@@ -39,7 +45,7 @@ const neighbour = (p: Player, i: number): Look => (NEIGHBOURS[i].head === lookOf
 
 type Paint = (c: PixelCanvas, front: PixelCanvas, p: Player, o: RoomOptions) => Scenery;
 
-const paintClass: Paint = (c, front, p, { week, month, typhoon }) => {
+const paintClass: Paint = (c, front, p, { week, month, typhoon, newAward }) => {
   c.rect(0, 0, 132, 40, '#e4e6d6').rect(0, 34, 132, 6, '#b9cfc0').rect(0, 40, 132, 2, '#8fa598').rect(0, 42, 132, 15, '#c2b8a3');
   for (let x = 6; x < 132; x += 20) c.rect(x, 42, 1, 15, '#aca28d');
   const sky = drawWindow(c, 5, 5, 34, 21, weatherOf(week, month, !!typhoon), 'school', month >= 6 && month <= 9);
@@ -47,8 +53,8 @@ const paintClass: Paint = (c, front, p, { week, month, typhoon }) => {
   c.box(43, 3, 48, 21, '#2a6249', WOOD).rect(47, 7, 18, 1, WHITE).rect(47, 10, 25, 1, '#a9c9ba').rect(47, 13, 14, 1, '#a9c9ba').rect(84, 7, 2, 2, '#f0be4a').rect(84, 11, 2, 7, '#a9c9ba').rect(66, 23, 7, 1, WHITE);
   // the notice board
   c.box(95, 3, 33, 21, '#d9b37c', WOOD);
-  if (p.awards?.length) certificates(c, p, 6, (i) => [97 + (i % 3) * 10, 5 + Math.floor(i / 3) * 9]);
-  else c.rect(98, 6, 8, 10, WHITE).rect(100, 8, 4, 1, '#aeb9b8').rect(100, 10, 4, 1, '#aeb9b8').rect(110, 7, 6, 5, '#a9d4e8').rect(119, 6, 6, 8, '#f7e9b0').rect(110, 15, 9, 5, '#e8b7a0');
+  const arrival = certificates(c, p, 6, newAward, (i) => [97 + (i % 3) * 10, 5 + Math.floor(i / 3) * 9]);
+  if (!p.awards?.length) c.rect(98, 6, 8, 10, WHITE).rect(100, 8, 4, 1, '#aeb9b8').rect(100, 10, 4, 1, '#aeb9b8').rect(110, 7, 6, 5, '#a9d4e8').rect(119, 6, 6, 8, '#f7e9b0').rect(110, 15, 9, 5, '#e8b7a0');
   // classmates, each at a desk
   kid(c, 4, 26, neighbour(p, 0), 'normal');
   kid(c, 106, 26, neighbour(p, 1), 'tired');
@@ -58,17 +64,17 @@ const paintClass: Paint = (c, front, p, { week, month, typhoon }) => {
   const n = books(p);
   for (let i = 0; i < n; i++) front.rect(80 + (i % 2), 44 - i * 2, 14, 2, SPINES[i % 6]).rect(92 + (i % 2), 44 - i * 2, 1, 2, WHITE);
   front.rect(80, 45 - n * 2, 15, 1, K);
-  return { sky };
+  return { sky, arrival };
 };
 
-const paintHome: Paint = (c, front, p, { week, month, typhoon, newYear }) => {
+const paintHome: Paint = (c, front, p, { week, month, typhoon, newYear, newAward }) => {
   const summer = month >= 6 && month <= 9;
   c.rect(0, 0, 132, 40, '#cfe0d4').rect(0, 40, 132, 2, '#a8c2b2').rect(0, 42, 132, 15, '#b98a5e').rect(0, 47, 132, 1, '#a5784f').rect(0, 54, 132, 1, '#a5784f');
   const sky = drawWindow(c, 5, 5, 34, 21, weatherOf(week, month, !!typhoon), 'home', summer);
   // shelf
   c.rect(99, 22, 28, 2, WOOD).rect(99, 24, 28, 1, K);
   for (let i = 0; i < books(p); i++) c.rect(101 + i * 3, 14 + (i % 3), 2, 8 - (i % 3), SPINES[i % 6]);
-  certificates(c, p, 5, (i) => [44 + i * 11, 4 + (i % 2)]);
+  const arrival = certificates(c, p, 5, newAward, (i) => [44 + i * 11, 4 + (i % 2)]);
   if (!p.awards?.length) c.box(80, 6, 11, 9, WHITE, WOOD).rect(82, 8, 7, 1, '#cf4b42').rect(82, 10, 7, 1, '#aeb9b8').rect(82, 12, 5, 1, '#aeb9b8');
   // the bed: a thin blanket in summer, a thick quilt in winter
   c.rect(0, 30, 3, 17, WOOD).rect(3, 30, 1, 17, K).rect(4, 40, 42, 7, WHITE).box(5, 36, 10, 5, WHITE, K);
@@ -88,7 +94,7 @@ const paintHome: Paint = (c, front, p, { week, month, typhoon, newYear }) => {
     front.rect(117, 40, 2, 5, '#6f7e80').rect(113, 45, 10, 1, K);
     front.box(112, 28, 12, 12, '#eef4f2', K).rect(117, 30, 2, 8, '#8fb8c9').rect(114, 33, 8, 2, '#8fb8c9').rect(117, 33, 2, 2, K);
   }
-  return { sky, item: { id: 'tea', x: 28, y: 35 } };
+  return { sky, arrival, item: { id: 'tea', x: 28, y: 35 } };
 };
 
 /** Side by side at a long table, a screen each. */
