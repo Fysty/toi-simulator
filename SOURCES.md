@@ -43,6 +43,30 @@ delegation. The game keeps its existing field of 300 opponents.
 | 2025 | The [tasks](https://github.com/apio2025/apio2025_tasks) and [ranking](https://apio2025.uz/ranking) show how a large final group can split the field. |
 | 2026 | The [tasks](https://github.com/apio2026/apio-2026) mix size and shape restrictions. The lowest gold score on the [ranking](https://www.apio2026.ntnu.tw/ranking) was 151.43. |
 
+## IOI
+
+The bank uses original titles and constraints. The annual mix and
+difficulty thresholds are game parameters. The [2023 GA minutes](https://ioinformatics.org/files/ioi2023minutes.pdf#page=8)
+discuss access to the first few points and the cost of reading a complex task.
+The [2024 Message](https://ioinformatics.org/files/ioi2024problem2.pdf),
+[2025 Triple Peaks](https://ioinformatics.org/files/ioi2025problem2.pdf)
+and [2026 Monuments](https://ioinformatics.org/files/ioi2026problem2.pdf)
+illustrate communication limits, output-only scoring and fine-grained
+partial credit. The simulator uses discrete score groups.
+
+Official medal lines and task-level results provide two checks on the
+balance. The last column counts ranked gold, silver and bronze winners
+who scored below 100 on all six tasks, excluding unranked guests.
+
+| IOI | Gold | Silver | Bronze | Medallists without a full solve |
+|---|---:|---:|---:|---:|
+| [2021](https://stats.ioinformatics.org/olympiads/2021) | 373 | 289 | 203 | [2 / 173](https://stats.ioinformatics.org/results/2021) |
+| [2022](https://stats.ioinformatics.org/olympiads/2022) | 415.99 | 257.80 | 147 | [108 / 176](https://stats.ioinformatics.org/results/2022) |
+| [2023](https://stats.ioinformatics.org/olympiads/2023) | 333.5 | 230 | 153 | [142 / 178](https://stats.ioinformatics.org/results/2023) |
+| [2024](https://stats.ioinformatics.org/olympiads/2024) | 359.71 | 289.31 | 216.97 | [37 / 186](https://stats.ioinformatics.org/results/2024) |
+| [2025](https://stats.ioinformatics.org/olympiads/2025) | 438.30 | 338.01 | 252 | [103 / 165](https://stats.ioinformatics.org/results/2025) |
+| [2026](https://stats.ioinformatics.org/olympiads/2026) | 361.12 | 303.28 | 228.80 | [9 / 187](https://stats.ioinformatics.org/results/2026) |
+
 ## Contestants' write-ups (心得文)
 
 ### 蛋餅的競程隨筆

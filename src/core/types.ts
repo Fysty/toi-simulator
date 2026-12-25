@@ -1,6 +1,7 @@
 // The shapes of the game: the saved state, the contest engine and the content
 // tables. Types only, so this file disappears at run time.
 
+import type { IoiEdition } from './contest/ioi.ts';
 import type { ApioEdition } from './contest/apio.ts';
 import type { RegionalMix } from '../data/problems/highSchool/regional.ts';
 import type { CheckBatch, Complexity, Draft, DraftView, Shape, TestKind, TestKit } from './contest/stressTypes.ts';
@@ -299,7 +300,7 @@ export interface ProblemSetDef {
 /** See data/contests.ts for what each field means. */
 export interface ContestDef extends ProblemSetDef, Text {
   /** Optional authored problem pools for new contest sessions. */
-  problemBank?: 'toiPrelim' | 'nhspc' | 'toi1' | 'toi2' | 'apio' | RegionalMix;
+  problemBank?: 'toiPrelim' | 'nhspc' | 'toi1' | 'toi2' | 'apio' | 'ioi' | RegionalMix;
   id: ContestId;
   entry: 'open' | ContestId | ((p: Player, year: number) => boolean);
   skipIf?: ContestId;
@@ -509,6 +510,7 @@ export interface SessionMeta {
   usedNames?: string[];
   cohort?: SessionCohort;
   apio?: ApioEdition;
+  ioi?: IoiEdition;
 }
 export interface SessionCohort {
   year: number;

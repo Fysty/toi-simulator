@@ -30,6 +30,13 @@ five-hour, three-problem paper. Changing the skill level keeps the same
 questions and opponents. 換一卷 changes all three questions. The preview
 shows the international result. A career also runs the TOI final selection.
 
+The [IOI preview](http://localhost:5173/demo/ioi/?paper=000024&level=76)
+starts on day one. Play three problems in five hours each day against
+the same 340 opponents. 下一天 carries the score into day two. Changing
+the level replays both days and 換一卷 replaces all six problems. Try
+[paper 000031](http://localhost:5173/demo/ioi/?paper=000031&level=76)
+for a shorter full solution on day two.
+
 You can also [start at school](http://localhost:5173/demo/school/?contest=taipei&paper=000011&start=term).
 Keep the suggested plan for two weeks to see both club tips in the journal.
 A career keeps the region's main style and changes the secondary style each
@@ -40,8 +47,12 @@ Run `node scripts/schoolBalance.ts 1000` for scores and qualification rates
 among entrants by region and at NHSPC, or `node scripts/prelimBalance.ts 1000`
 for TOI prelims. Run `node scripts/apioBalance.ts 1000` to compare medal
 cutoffs by year and follow five profiles from camp entry to team selection.
+`node scripts/ioiBalance.ts 1000` starts at the IOI and compares daily
+scores, medal cutoffs, players with different skills and the share of
+medallists without a full solve. Its JSON output includes per-task
+statistics. Simulation seeds and preview codes use separate RNG streams.
 Add `--generated` for the procedural baseline on the same
-seeds, including the old regional field strength. Use `--json` for
+seeds, including the old regional and IOI fields. Use `--json` for
 per-seed results.
 
 Pushing to `main` checks, builds and publishes the site with GitHub Actions
@@ -50,7 +61,7 @@ to be "GitHub Actions".
 
 Press `?` in the game for keyboard shortcuts (Enter plays the week and presses the
 進入比賽 / 下一天 / 看結局 buttons, G opens the rating graph; in
-contests, A–K pick a problem, Enter opens its page, 1–9 tick subtasks, W reads the
+contests, A–K pick a problem, Enter opens its page, 1–9 and 0 tick subtasks 1–10, W reads the
 problem or writes the ticked subtasks). Your weekly plan is remembered in the browser between games.
 While a week plays, you queue for a contest or a submission is judged, any key or click skips the wait.
 Animations can be turned off in the header. That is for the ones you wait for; the

@@ -22,7 +22,7 @@
 // subtasks:   [min, max] subtasks per problem (IOI-style partial scoring).
 //             Minimum is 2 everywhere: no single 100-point all-or-nothing
 //             problem). Authored banks define their own subtask counts.
-//             APIO has 3–9 groups, with the old 3–6 retained for comparisons.
+//             APIO has 3–9 groups and IOI 3–10. Both keep 3–6 for comparisons.
 // awards:     best first; each tier reaches down to a cumulative place:
 //             `top`, a fraction of the field (round(top × size), at least 1), or
 //             `count`, a fixed number of places (wins over `top`). E.g. NHSPC
@@ -201,6 +201,7 @@ const defs: Record<ContestId, Omit<ContestDef, 'id'>> = {
     ],
   },
   ioi: {
+    problemBank: 'ioi',
     zh: '國際資訊奧林匹亞（IOI）',
     en: 'International Olympiad in Informatics (IOI)',
     entry: 'ioi',
