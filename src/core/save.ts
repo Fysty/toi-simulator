@@ -5,7 +5,7 @@
 // Adding a migration: bump SAVE_VERSION to N and add MIGRATIONS[N - 1], a
 // function that turns a version N - 1 state into a version N state in place.
 // Add a fixture saved by the old version to test/fixtures/saves/ and a golden
-// case that plays it (test/golden.test.ts).
+// case that plays it (test/game/golden.test.ts).
 import { normalizeSession, normalizeRun, type OldProgress } from './contest/migrate.ts';
 import { isTopicId } from '../data/topics.ts';
 import { initialFavour, parentsFromSeed } from './parents.ts';

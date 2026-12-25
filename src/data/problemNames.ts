@@ -12,7 +12,7 @@
 // festivals and competitive-programming in-jokes, the way real problem sets
 // sometimes use playful titles. No real people, no brands.
 // Expanded from 24 to 120+ titles after the user's notes (「題目名稱多樣性不夠」).
-// Checked by test/problem-data.test.ts and test/problem-names.test.ts.
+// Checked by test/problems/data.test.ts and test/problems/names.test.ts.
 import type { ProblemNameTheme } from '../core/types.ts';
 export const PROBLEM_NAME_THEMES: ProblemNameTheme[] = [
   {

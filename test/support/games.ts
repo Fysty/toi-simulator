@@ -1,9 +1,6 @@
-// (node --test test/ also loads this file; it defines no tests, so that's harmless:
-// a glob like test/*.test.ts would skip it but isn't expanded on Windows cmd.)
-// Seeded full-game drivers shared by the golden replay test (and handy for
-// poking at a game from a script).
+// Seeded full-game drivers: the golden replay test, and other tests that play
+// a game to the end.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import {
   newGame,
   advanceWeek,
@@ -19,16 +16,6 @@ import { canAct, problemView, playerAutoAction, newRun, actRun } from '../../src
 import { generateProblems, makeNpc } from '../../src/core/contest.ts';
 import { CONTESTS } from '../../src/data/contests.ts';
 import { createRng } from '../../src/core/rng.ts';
-
-// A stored save from an older version of the game (test/fixtures/saves/),
-// loaded the way the game loads a save (migrateSave throws if it can't).
-export function loadFixture(name) {
-  try {
-    return migrateSave(readFileSync(new URL(`../fixtures/saves/${name}.json`, import.meta.url), 'utf8'));
-  } catch (err) {
-    throw new Error(`fixture ${name} did not load: ${err.message}`, { cause: err });
-  }
-}
 
 export const hash = (x, replacer) => createHash('sha256').update(JSON.stringify(x, replacer)).digest('hex').slice(0, 16);
 
