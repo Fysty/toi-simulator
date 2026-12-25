@@ -24,6 +24,9 @@ button.skill.on { background: color-mix(in srgb, var(--mark) 35%, transparent); 
 
 .rating { display: block; width: calc(100% - 20px); margin: 10px 10px 4px; text-align: left; }
 .rating > span { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rating em { font-style: normal; font-size: 0.85rem; font-weight: 700; }
+:global(.anim .news) .rating em { animation: rise 0.35s steps(5); }
+@keyframes rise { from { transform: translateY(14px); opacity: 0; } }
 .rating strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
 
 /* Phones: the room as a low banner (cut at the top and bottom), then stats and skills in two columns. */

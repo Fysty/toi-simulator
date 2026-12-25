@@ -23,6 +23,14 @@
 .line :global(.bar) { flex: 1; }
 .score { font-size: 1.25rem; color: var(--contest); }
 
+.line > span { position: relative; }
+:global(.anim) .scored { display: inline-block; animation: jump 0.4s steps(4) 0.5s; }
+@keyframes jump { 50% { transform: scale(1.35); } }
+/* The points fly from the verdict to the score, and are gone. */
+.gain { position: absolute; z-index: 5; left: 0; top: 0; visibility: hidden; font-size: 1.25rem; color: var(--good); pointer-events: none; }
+:global(.anim) .gain { animation: fly 0.6s steps(12); }
+@keyframes fly { from { visibility: visible; transform: translate(240px, -70px); } to { visibility: visible; transform: none; } }
+
 .tasks { display: flex; flex-direction: column; margin: 4px 0; border: 2px solid var(--edge); }
 .task { display: grid; grid-template-columns: 1.2em 1fr auto; gap: 0 6px; align-items: center; width: 100%; padding: 3px 8px; border: 0; border-bottom: 1px solid var(--line); box-shadow: none; text-align: left; font-size: 0.86rem; }
 .task:last-child { border-bottom: 0; }
@@ -33,6 +41,8 @@
 .boxes small { font-size: 0.7rem; line-height: 1; color: var(--muted); }
 .boxes i { width: 9px; height: 9px; border: 2px solid var(--muted); }
 .boxes .solved { background: var(--accent); border-color: var(--accent); }
+:global(.anim) .boxes .filling { animation: fill 0.5s steps(5); }
+@keyframes fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .boxes .failed { border-color: var(--bad); border-style: dotted; }
 .overview kbd { margin: -2px 0; } /* must not make the row taller */
 .task.focused { box-shadow: 4px 0 0 var(--contest) inset; }
@@ -116,4 +126,5 @@
   .main > .verdict { grid-row: 3; position: sticky; bottom: 0; z-index: 3; margin: 0 -10px -10px; border-width: 2px 0; }
   .ended .outcome { display: none; }
   .busy small { display: none; }
+  @keyframes fly { from { visibility: visible; transform: translate(60px, 90px); } to { visibility: visible; transform: none; } }
 }

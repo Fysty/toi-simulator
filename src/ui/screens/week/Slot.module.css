@@ -7,5 +7,10 @@
 
 /* The week plays: slots get ticked off in order. */
 button.slot.playing { outline: 0; }
-.playing::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); opacity: 0.88; animation: hold calc(var(--i) * 130ms + 60ms); }
+.playing::after { content: '✓'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; color: var(--accent-ink); background: var(--accent); opacity: 0.88; animation: hold calc(var(--i) * var(--step) + 60ms); }
 @keyframes hold { from, to { visibility: hidden; } }
+
+/* Just picked: it hops up into place. The slot cuts off what is outside of it. */
+.hop { display: inline-block; }
+:global(.anim) .hop { animation: hop 0.18s steps(4); }
+@keyframes hop { from { transform: translateY(16px); } 70% { transform: translateY(-2px); } }

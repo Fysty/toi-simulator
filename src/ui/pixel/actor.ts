@@ -1,9 +1,10 @@
 // The character in motion. A Pose says how it sits; poseAt() says which pose it
 // has at a moment, as a pure function of time, so a rebuilt screen carries on
 // where it was. components/Actor.tsx keeps the time.
+import type { ActivityId } from '../../core/types.ts';
 import type { Look, Player } from '../../core/types.ts';
 import { PixelCanvas, type Picture } from './canvas.ts';
-import { CLIPS, type Clip, type ClipId } from './clips.ts';
+import { CLIPS, showing, type Clip, type ClipId } from './clips.ts';
 import { ICONS, PALETTE } from './icons.ts';
 import { HEADS, OUTFITS, type Outfit } from './look.ts';
 
@@ -45,6 +46,9 @@ export function moodOf(p: Player): Mood {
 export interface Act {
   clip: ClipId;
   at: number;
+  /** The activities it shows, one after the other, each for `step` ms. */
+  shows?: ActivityId[];
+  step?: number;
 }
 
 /** The clip's pose `ms` after its start; null once it is over. */
@@ -108,7 +112,10 @@ function habitAt(t: number, habits: ClipId[]): Act | null {
 
 /** act: something going on right now; otherwise the character has its habits. */
 export function poseAt(t: number, mood: Mood, act?: Act | null, habits: ClipId[] = []): Pose {
-  const doing = (a: Act | null | undefined) => a && clipPose(CLIPS[a.clip], t - a.at);
+  const doing = (a: Act | null | undefined) => {
+    const pose = a && clipPose(CLIPS[a.clip], t - a.at);
+    return pose && a.shows ? showing(a.shows[Math.min(a.shows.length - 1, Math.floor((t - a.at) / (a.step ?? Infinity)))]) : pose;
+  };
   const clip = doing(act) || doing(habitAt(t, habits));
   return clip ? { ...MOOD_POSE[mood], ...clip } : idlePose(mood, t);
 }

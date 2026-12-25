@@ -143,6 +143,25 @@ test('pixel art: 12×12 icons with known colours, one per activity; every pictur
   for (const id of Object.keys(CONTESTS)) assert.ok(drawn(contestScene(id, { look: DEFAULT_LOOK, left: 0.5 })), id);
 });
 
+test('the character shows the activities it is given, one after the other', () => {
+  const act = { clip: 'show', at: 1000, shows: ['judge', 'sports', 'games'], step: 200 } as const;
+  const prop = (t: number) => poseAt(t, 'normal', { ...act, shows: [...act.shows] }).prop;
+  assert.deepEqual([999, 1000, 1199, 1200, 1400, 2700, 2800].map(prop), [undefined, 'judge', 'judge', 'sports', 'games', 'games', undefined]);
+  assert.equal(poseAt(2000, 'normal', { clip: 'show', at: 1000, shows: ['book'] }).prop, 'book');
+  // nobody holds people, a bed or a classroom in one hand
+  for (const id of ['club', 'rest', 'cram'] as const) {
+    const pose = poseAt(2000, 'normal', { clip: 'show', at: 1000, shows: [id] });
+    assert.ok(!pose.prop && (pose.fx || pose.arms), id);
+  }
+});
+
+test('the small rating graph knows where the new part begins', () => {
+  const hist = [1000, 1100, 1050, 1200].map((rating, week) => ({ week, rating }));
+  assert.equal(sparkline(hist, 0)!.rest.toFixed(1), (100 - sparkline(hist)!.end.left).toFixed(1));
+  assert.ok(sparkline(hist, 2)!.rest > sparkline(hist, 1)!.rest);
+  assert.ok(sparkline(hist, 9)!.rest <= 100);
+});
+
 test('every head goes with every outfit, and no two look the same', () => {
   const seen = new Set();
   for (const head of HEAD_IDS) for (const outfit of OUTFIT_IDS) {

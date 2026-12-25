@@ -440,3 +440,20 @@ test('with animations off the result is there right away, with the reaction', ()
   assert.doesNotMatch(text('.verdict'), /唬爛中|評測中/);
   assert.ok($('.hall.pinned'));
 });
+
+test('points: the solved boxes fill, and the score runs up to the right number', async () => {
+  let run = saved().pendingContest?.run;
+  for (let i = 0; i < 20 && !$('.gain'); i++) {
+    submit();
+    key('x');
+    run = saved().pendingContest!.run!;
+  }
+  const e = run!.events.findLast((x) => x.kind === 'ac')!;
+  assert.equal(text('.gain'), `+${e.points}`);
+  assert.equal($$('.boxes .filling').length, e.solved!.length);
+  assert.equal($$('.chip.filling').length, e.solved!.length);
+  await sleep(750);
+  assert.equal(text('strong.score'), String(e.points));
+  click('contest:rest');
+  assert.ok(!$('.gain') && !$('.filling'));
+});

@@ -30,7 +30,7 @@ export function SlotButton({ index, activity, on, class: cls, style, ...rest }: 
       {...rest}
       command={{ type: 'slot', slot: index }}
       class={cx(cls as string, s.slot, s[GROUP[activity]], ui.playing && s.playing)}
-      style={{ ...style, '--i': String(index) }}
+      style={{ ...style, '--i': String(index), '--step': `${ui.playing?.step ?? 0}ms` }}
       aria-pressed={on}
     />
   );

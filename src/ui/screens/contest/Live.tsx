@@ -5,6 +5,7 @@ import { fmtClock, formatEvent } from '../../../core/history.ts';
 import type { GameState, LiveSession, Run, RunEvent } from '../../../core/types.ts';
 import { CONTESTS } from '../../../data/contests.ts';
 import { Button, Kbd, Toggles } from '../../components/controls.tsx';
+import { Count } from '../../components/Count.tsx';
 import { Bar } from '../../components/Meter.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { roundLabel } from '../../contest/labels.ts';
@@ -108,6 +109,8 @@ function Side({ session }: { session: LiveSession }) {
   const left = run.duration - run.t;
   const final = left <= FINAL_WINDOW;
   const stress = Math.round(run.me.stress);
+  const score = currentScore(session);
+  const { gain } = ui;
   const unread = run.progress.filter((p) => !p.read).length;
   const endLabel = session.day + 1 >= session.nDays
     ? L('提早交卷', 'End contest early')
@@ -121,7 +124,7 @@ function Side({ session }: { session: LiveSession }) {
             ? L('最後 15 分鐘：沒有上傳間隔限制', 'Final 15 min: no submission interval')
             : L(`已過 ${fmtClock(run.t)}，共 ${fmtClock(run.duration)}`, `${fmtClock(run.t)} of ${fmtClock(run.duration)} used`)}
         </p>
-        <div class={s.line}><span>{L('總分', 'Score')}</span><span><strong class={s.score}>{currentScore(session)}</strong> / {session.maxScore}</span></div>
+        <div class={s.line}><span>{L('總分', 'Score')}</span><span><strong class={cx(s.score, gain && s.scored)}><Count value={score} from={gain ? score - gain.points : undefined} /></strong> / {session.maxScore}{gain && <b class={s.gain} aria-hidden="true">+{gain.points}</b>}</span></div>
         <div class={s.line}><span>{L('緊張度', 'Nerves')}</span><Bar value={stress} warn={run.me.stress > 70} /><span>{stress}</span></div>
       </div>
       <Tasks session={session} />
@@ -157,7 +160,7 @@ function Tasks({ session }: { session: LiveSession }) {
             <span class={s.name}>{tr(v.name)}</span>
             <span class={s.taskScore}>{v.read && v.score}</span>
             <span class={s.boxes}>
-              {v.read ? v.subtasks.map((x, j) => <i key={j} class={x.solved ? s.solved : x.failed ? s.failed : ''} />) : <small>{L('未讀', 'unread')}</small>}
+              {v.read ? v.subtasks.map((x, j) => <i key={j} class={cx(x.solved ? s.solved : x.failed && s.failed, ui.gain?.problem === i && ui.gain.solved.includes(j) && s.filling)} />) : <small>{L('未讀', 'unread')}</small>}
             </span>
           </Button>
         );

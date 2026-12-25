@@ -5,6 +5,7 @@ import { SCHEDULE } from '../../../data/schedule.ts';
 import { TOPICS } from '../../../data/topics.ts';
 import { placeOf, type CalendarEvent } from '../../calendarModel.ts';
 import { Button, Kbd } from '../../components/controls.tsx';
+import { Count } from '../../components/Count.tsx';
 import { StatRow } from '../../components/Meter.tsx';
 import { Scene } from '../../components/Pixel.tsx';
 import { Sparkline } from '../../components/RatingGraph.tsx';
@@ -37,7 +38,7 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
   const { now, delta } = shownStats(p, before);
   const mood = L(...MOOD[moodOf(p)]);
   return (
-    <section class={cx('panel', s.you)}>
+    <section class={cx('panel', s.you, ui.news && !ui.cards.length && 'news')}>
       <div class={s.room}>
         <Scene
           picture={roomScene(p, {
@@ -49,6 +50,7 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
             plan: last?.plan,
             label: mood,
           })}
+          act={ui.act}
         />
         <span class={s.mood}>{mood}</span>
       </div>
@@ -114,10 +116,16 @@ function RatingBox({ game }: { game: GameState }) {
   const { L } = useI18n();
   const { rating, ratingHistory = [] } = game.player;
   const title = rating === null ? null : titleOf(rating);
+  // The contests of the week that just ended (there can be several).
+  const week = game.log.at(-1)?.week;
+  const added = ratingHistory.filter((x) => x.week === week).length;
+  const before = added ? ratingHistory.at(-1 - added)?.rating : undefined;
+  const change = rating !== null && before !== undefined ? rating - before : 0;
+  const news = ui.news && !ui.cards.length;
   return (
     <Button command={{ type: 'drawer', drawer: 'rating' }} class={s.rating}>
-      <span>Rating <strong class={title?.cls}>{rating ?? '—'}</strong><small>{title?.name ?? L('還沒打過線上比賽', 'No online contest yet')}</small><Kbd>G</Kbd></span>
-      <Sparkline history={ratingHistory} />
+      <span>Rating <strong class={title?.cls}>{rating === null ? '—' : <Count value={rating} from={news ? before : undefined} ms={350} />}</strong>{change !== 0 && <em class={change > 0 ? 'good' : 'bad'}>{change > 0 ? '+' : '−'}{Math.abs(change)}</em>}<small>{title?.name ?? L('還沒打過線上比賽', 'No online contest yet')}</small><Kbd>G</Kbd></span>
+      <Sparkline history={ratingHistory} added={added} />
     </Button>
   );
 }

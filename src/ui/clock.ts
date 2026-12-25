@@ -1,7 +1,7 @@
 // One clock for everything that moves all the time. It ticks only while
 // something on the page listens and the page can be seen. It has nothing to do
 // with the 動畫 toggle, which is for animations the player waits for.
-const TICK_MS = 200;
+const TICK_MS = 100;
 
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | undefined;

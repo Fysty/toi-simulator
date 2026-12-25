@@ -87,12 +87,15 @@ function Leave({ game }: { game: GameState }) {
 /** The same slots as on the timetable, in one row right above the activities. */
 function SlotRow({ times, plan, slot }: SlotProps) {
   const { L, tr, lang } = useI18n();
+  /** Another number each time the slot is filled, so that its content is built anew and hops again. */
+  const hop = (i: number) => (ui.picked?.slot === i ? ui.picked.n : 0);
   return (
     <div class={s.slots} style={{ '--n': String(times.length) }}>
       {times.map((t, i) => (
         <SlotButton key={i} index={i} activity={plan[i]} on={i === slot} class={cx(s.slot, i === slot && s.on)}>
           <span class={s.when}><Kbd>{i + 1}</Kbd> {L('週', '')}{DAY_NAMES[lang][t.day]} {clock(t.from)}</span>
-          <Icon id={plan[i]} /><span>{tr(ACTIVITIES[plan[i]])}</span>
+          <span key={`icon${hop(i)}`} class={cx(s.picture, hop(i) > 0 && colours.hop)}><Icon id={plan[i]} /></span>
+          <span key={`name${hop(i)}`} class={hop(i) ? colours.hop : ''}>{tr(ACTIVITIES[plan[i]])}</span>
         </SlotButton>
       ))}
     </div>

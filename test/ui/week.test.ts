@@ -280,3 +280,44 @@ test('the character moves even with animations off, but not when the system asks
   await sleep(250);
   assert.equal(actor(), calm);
 });
+
+test('small animations: a pick hops into its slot, a finished week moves the numbers once', async () => {
+  load(gameAt(3));
+  click('pick:games');
+  assert.ok(!$('.slots .hop'), 'not with animations off');
+  click('anim');
+  click('slot:0');
+  click('pick:book');
+  const hopping = () => $$('.slots button').map((b) => !!b.querySelector('.hop'));
+  assert.deepEqual(hopping().slice(0, 2), [true, false]);
+  const icon = $('.slots .hop');
+  click('focus:dp');
+  assert.equal($('.slots .hop'), icon, 'it does not hop again');
+  click('slot:0');
+  key('ArrowRight');
+  assert.ok(hopping()[0] && $('.slots .hop') !== icon);
+
+  for (let week = 0; week < 12; week++) {
+    setSlot(0, 'virtual');
+    key('Enter');
+    key('Enter'); // skip
+    if (has('card')) {
+      assert.ok(!$('.news'), 'the numbers wait behind the card');
+      closeCards();
+    }
+    assert.ok($('.you.news'));
+    assert.ok(!$('.slots .hop'));
+    const bars = $$('.you .stat').map((x) => {
+      const { width } = x.querySelector<HTMLElement>('.bar i')!.style;
+      const from = x.querySelector<HTMLElement>('.bar i')!.style.getPropertyValue('--from');
+      return [parseFloat(width) - parseFloat(from), Number(x.querySelector('em')!.textContent.replace('−', '-') || 0)];
+    });
+    for (const [grown, delta] of bars) assert.ok(Math.abs(grown - delta) <= 1, `${grown} ${delta}`);
+    if (has('enter')) break;
+  }
+  await sleep(750);
+  const p = saved().player;
+  assert.equal($('.rating strong')!.textContent, String(p.rating), 'the count ends at the rating');
+  key('g');
+  assert.ok(!$('.news'), 'only once');
+});

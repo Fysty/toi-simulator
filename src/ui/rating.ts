@@ -54,7 +54,7 @@ export function titleRuns(ratings: number[]) {
 }
 
 /** The small graph on the main screen: the last 24 contests, each stretch in its title's colour. Null: nothing to draw yet. */
-export function sparkline(hist: RatingPoint[]) {
+export function sparkline(hist: RatingPoint[], added = 0) {
   const vals = hist.slice(-24).map((x) => x.rating);
   if (vals.length < 2) return null;
   const W = 120;
@@ -68,6 +68,8 @@ export function sparkline(hist: RatingPoint[]) {
     W,
     H,
     lines: titleRuns(vals).map(({ title, pts }) => ({ cls: TITLES[title].cls, points: pts.map(([i, r]) => `${X(i)},${Y(r)}`).join(' ') })),
+    /** How much of the box, in percent, is right of where the line ended before the last `added` points. */
+    rest: 100 - (X(Math.max(0, vals.length - 1 - added)) / W) * 100,
     /** Where the line ends, in percent of the box. */
     end: { cls: titleOf(last).cls, left: (X(vals.length - 1) / W) * 100, top: (Y(last) / H) * 100 },
   };

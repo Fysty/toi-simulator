@@ -23,6 +23,8 @@
 .chip:disabled { opacity: 1; }
 .chip.solved { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 /* Stuck last time, but can be rethought: dashed red, dots = accumulated insight. */
+:global(.anim) .chip.filling { animation: fill 0.5s steps(6); }
+@keyframes fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .chip.failed { color: var(--bad); border-color: var(--bad); border-style: dashed; }
 .chip.picked { background: var(--mark); border-color: #26343b; color: #26343b; }
 .chip.covered { border-color: var(--mark); background: color-mix(in srgb, var(--mark) 22%, transparent); }

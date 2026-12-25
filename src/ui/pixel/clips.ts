@@ -15,6 +15,8 @@ const idea: Clip = [[1400, { arms: 'chin', eyes: 'left', fx: 'question' }], [160
 export const CLIPS = {
   /** A look down at the new clothes (start screen). */
   dressed: [[250, { eyes: 'blink' }], [900, { eyes: 'down' }], [200, { eyes: 'blink' }], [700, { eyes: 'happy' }]],
+  /** Showing what was picked, or what the week brings (see Act.shows and showing()). */
+  show: [[1800, {}]],
   type: typing,
   write: writing,
   /** Solving problems when it should be listening. */
@@ -57,6 +59,15 @@ export const CLIPS = {
   clock: [[1500, { eyes: 'right' }], [200, { eyes: 'blink' }], [900, { eyes: 'wide' }]],
 } satisfies Record<string, Clip>;
 export type ClipId = keyof typeof CLIPS;
+
+/** Activities whose icon is nothing one can hold: the character does them instead. */
+const DOES: Partial<Record<ActivityId, Partial<Pose>>> = {
+  club: { eyes: 'left', mouth: 'open', fx: 'talk' },
+  rest: { eyes: 'blink', mouth: 'flat', fx: 'zzz' },
+  cram: { arms: 'writeA', eyes: 'down' },
+};
+/** The pose that shows an activity: usually its icon, held up. */
+export const showing = (id: ActivityId): Partial<Pose> => DOES[id] ?? { arms: 'hold', prop: id, eyes: 'left', mouth: 'smile' };
 
 export type Place = 'class' | 'home' | 'camp' | 'ioi';
 

@@ -7,14 +7,14 @@ import { useI18n } from '../i18n.ts';
 import { ratingChart, sparkline, titleOf } from '../rating.ts';
 import s from './RatingGraph.module.css';
 
-/** The small graph on the main screen. */
-export function Sparkline({ history }: { history: RatingPoint[] }) {
-  const g = sparkline(history);
+/** The small graph on the main screen. added: how many of the points are new; inside .news they get drawn in. */
+export function Sparkline({ history, added }: { history: RatingPoint[]; added: number }) {
+  const g = sparkline(history, added);
   if (!g) return null;
   // The graph is stretched to the box, so the end dot is an element on top of it:
   // drawn inside the svg, it comes out as a wide ellipse in Safari.
   return (
-    <div class={s.spark}>
+    <div class={cx(s.spark, added > 0 && s.growing)} style={{ '--rest': `${g.rest.toFixed(1)}%` }}>
       <svg viewBox={`0 0 ${g.W} ${g.H}`} preserveAspectRatio="none" aria-hidden="true">
         {g.lines.map((l, i) => <polyline key={i} class={l.cls} points={l.points} />)}
       </svg>

@@ -47,7 +47,13 @@ export interface UiState {
   /** What the character is doing right now, on the start screen or in a contest. */
   act: Act | null;
   /** The week animation: `next` is already saved, but `game` stays on screen until it is over. */
-  playing: { next: GameState; cards: Message[]; timer: ReturnType<typeof setTimeout> } | null;
+  playing: { next: GameState; cards: Message[]; /** ms per slot */ step: number; timer: ReturnType<typeof setTimeout> } | null;
+  /** The numbers of a week that just ended have not been on screen yet: they move to where they are. */
+  news: boolean;
+  /** The slot that was just filled; n makes each time different. */
+  picked: { slot: number; n: number } | null;
+  /** What the last submission brought, while animations are on. */
+  gain: { problem: number; solved: number[]; points: number } | null;
   /** This render shows something new, so entrance animations play. */
   fresh: boolean;
   /** Counts the fresh renders. The screen is keyed by it: animations start on new elements only. */
@@ -73,6 +79,9 @@ const initial = (preview?: ContestPreview): UiState => ({
   act: null,
   judging: null,
   reacting: null,
+  news: false,
+  picked: null,
+  gain: null,
   playing: null,
   fresh: true,
   epoch: 0,
@@ -135,7 +144,10 @@ export const onUpdate = (draw: () => void) => (paint = draw);
  */
 export function update({ fresh = false, top = false } = {}) {
   ui.fresh = fresh;
-  if (fresh) ui.epoch++;
+  if (fresh) {
+    ui.epoch++;
+    ui.picked = null;
+  }
   if (currentScreen() === 'week') {
     ui.newFrom = journalMark().week === read.week ? read.n : 0;
     markJournalRead();
@@ -147,6 +159,7 @@ export function update({ fresh = false, top = false } = {}) {
   const byKeyboard = !!action && el!.matches(':focus-visible');
   if (action && !byKeyboard) (el as HTMLElement).blur();
   paint();
+  if (!ui.cards.length) ui.news = false; // a card covers the numbers: they wait
   if (byKeyboard && !el!.isConnected) document.querySelector<HTMLElement>(`[data-action="${action}"]`)?.focus();
   if (top) window.scrollTo({ top: 0 });
 }

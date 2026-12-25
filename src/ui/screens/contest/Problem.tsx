@@ -70,7 +70,7 @@ function chipTitle(c: SubtaskChip, j: number, L: Localize) {
 function Chip({ problem, j, chip: c, preview: p }: { problem: number; j: number; chip: SubtaskChip; preview: PickPreview | null }) {
   const { L } = useI18n();
   const cls = cx(
-    s.chip, c.failed && s.failed, c.state && s[c.state],
+    s.chip, c.failed && s.failed, c.state && s[c.state], ui.gain?.problem === problem && ui.gain.solved.includes(j) && s.filling,
     p?.subtask === j && s.pointed, p?.included.includes(j) && s.included, p?.adds.includes(j) && s.adds, p?.drops.includes(j) && s.drops,
   );
   return (

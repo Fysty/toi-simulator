@@ -3,6 +3,11 @@
 .spark polyline { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .spark i { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: currentColor; }
 
+:global(.anim .news) .growing svg { animation: draw 0.4s steps(8); }
+:global(.anim .news) .growing i { animation: hold 0.4s; }
+@keyframes draw { from { clip-path: inset(0 var(--rest) 0 0); } to { clip-path: inset(0); } }
+@keyframes hold { from, to { visibility: hidden; } }
+
 .chart { width: 100%; height: auto; display: block; }
 .chart text { font-size: 11px; fill: var(--muted); }
 .chart polyline { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }

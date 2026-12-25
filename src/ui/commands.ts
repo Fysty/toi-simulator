@@ -117,6 +117,7 @@ export function dispatch(c: Command) {
       return update();
     case 'pick':
       setSlot(game, c.activity);
+      showPicked(game);
       ui.slot = Math.min(currentSlot(game) + 1, slotsFor(game) - 1); // on to the next slot
       return update();
     case 'focus':
@@ -182,6 +183,15 @@ export function setSlot(game: GameState, id: ActivityId) {
   savePrefs(ui.prefs);
 }
 
+/** The activity hops into its slot, and the character holds it up. */
+export function showPicked(game: GameState) {
+  if (!ui.anim) return;
+  const slot = currentSlot(game);
+  ui.picked = { slot, n: (ui.picked?.n ?? 0) + 1 };
+  if (!isBurnedOut(game)) ui.act = { clip: 'show', at: clockNow(), shows: [currentPlan(game)[slot]] };
+}
+const isBurnedOut = (game: GameState) => (game.player.flags.burnout ?? 0) > 0;
+
 /** Off to the contest or the ending. */
 function leaveWeek(game: GameState) {
   ui.drawer = null;
@@ -210,7 +220,10 @@ function playWeek(game: GameState) {
   saveGame(next);
   const cards = [...cardsIn(next.log.at(-1)?.messages ?? []), ...titleCard(game, next)];
   ui.drawer = null;
-  ui.playing = { next, cards, timer: setTimeout(finishWeek, ui.anim ? WEEK_ANIM_MS : 0) };
+  const plan = currentPlan(game);
+  const step = Math.floor((WEEK_ANIM_MS - 120) / plan.length);
+  if (ui.anim && !isBurnedOut(game)) ui.act = { clip: 'show', at: clockNow(), shows: plan, step };
+  ui.playing = { next, cards, step, timer: setTimeout(finishWeek, ui.anim ? WEEK_ANIM_MS : 0) };
   if (ui.anim) update();
   else finishWeek();
 }
@@ -220,7 +233,7 @@ export function finishWeek() {
   if (!ui.playing) return;
   const { next, cards, timer } = ui.playing;
   clearTimeout(timer);
-  Object.assign(ui, { playing: null, game: next, cards, slot: 0 });
+  Object.assign(ui, { playing: null, game: next, cards, slot: 0, act: null, news: ui.anim });
   // An ordinary week keeps the scroll position, so on a phone the button stays
   // under the thumb. A contest or the ending puts its button at the top.
   update({ fresh: true, top: !!(next.pendingContest || next.ending) });
@@ -249,6 +262,7 @@ function playContest(game: GameState, c: ContestCommand) {
   if (ui.reacting) clearTimeout(ui.reacting);
   ui.reacting = null;
   ui.act = null;
+  ui.gain = null;
   const s = game.pendingContest && shownSession(ui.contest, game.pendingContest);
   if (s && (SUBMITS.has(c.act) || QUICK.has(c.act))) return playAction(game, s, c);
   const week = game.pendingContest?.week;
@@ -277,6 +291,8 @@ function playAction(game: GameState, s: LiveSession, c: ContestCommand) {
   const done = () => {
     if (ui.judging) clearTimeout(ui.judging.timer);
     const clip = reactionTo(run, events);
+    const e = verdictIn(events);
+    if (ui.anim && e?.points) ui.gain = { problem: e.problem!, solved: e.solved ?? [], points: e.points };
     Object.assign(ui, { judging: null, game: next, contest, act: clip && { clip, at: clockNow() } });
     if (SUBMITS.has(c.act)) {
       ui.reacting = setTimeout(() => {
