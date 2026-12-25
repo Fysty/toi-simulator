@@ -53,9 +53,9 @@ const keyOf = ([mode, persona, bg, seed, scripted, opts]) =>
   (opts?.oldSave ? `:old-${opts.oldSave.shape}@${opts.oldSave.at}` : '') +
   (opts?.reload ? ':reload' : '');
 
-// Raw contest days retain unrounded skills, difficulties and times. Node
-// versions can differ in their last bits. Round only when hashing this replay.
-const engineValue = (_, v) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(12)) : v;
+// Raw skills, difficulties and times can differ in the last bits across
+// architectures. Match the paper replay's precision only when hashing.
+const engineValue = (_, v) => typeof v === 'number' && !Number.isInteger(v) ? Number(v.toFixed(10)) : v;
 
 for (const c of CASES) {
   const [mode, persona, bg, seed, scripted, opts] = c;
