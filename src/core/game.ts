@@ -6,6 +6,7 @@
 //                 applying results
 //   selection.ts  TOI selection glue: 複選 / 第二階段 scores, the 決選
 //   end.ts        the ending and 看結局
+//   leave.ts      公假: leaveChance, requestLeave (parents and 好感: ../parents.ts)
 //
 // The whole game state is plain JSON (no classes, no functions) so it can be
 // saved to localStorage and replayed from a seed; saves are versioned and
@@ -21,5 +22,6 @@ export {
   autoPlayPendingContest,
   finishPendingContest,
 } from './game/contests.ts';
+export { leaveChance, requestLeave, weeksToContest, LEAVE_MIN_FAVOUR } from './game/leave.ts';
 export { pendingResult } from './game/selection.ts';
 export { seeEnding, endingShown } from './game/end.ts';

@@ -43,7 +43,8 @@ export interface CalendarEvent {
   skipped?: boolean;
   round?: number;
 }
-type SeededWeek = Pick<GameState, 'week' | 'seed'>;
+/** A week to draw; with a granted 公假 a school week has more slots. */
+type SeededWeek = Pick<GameState, 'week' | 'seed'> & Partial<Pick<GameState, 'leave'>>;
 
 const DAY_MS = 864e5;
 const WEEK0 = Date.UTC(2026, 7, 3); // Monday of game week 0
@@ -84,7 +85,7 @@ const inCamp = (camp: CalendarEvent | undefined, day: number) => !!camp && day >
 /** The week's slots [{ day, from, to }]. events: this week's calendarEvents(). */
 export function slotTimes(state: SeededWeek, events: CalendarEvent[] = []): TimeSlot[] {
   const { week, seed } = state;
-  const n = slotsFor({ week });
+  const n = slotsFor(state);
   const { vacation } = weekInfo(week);
   const busy = timedBlocks(events);
   const camp = campOf(events);

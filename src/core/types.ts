@@ -99,9 +99,29 @@ export interface RatingPoint {
   rating: number;
 }
 
+/**
+ * How the parents take school results (rolled at the start, hidden from the
+ * player; user's notes 「爸媽不要一直不高興」): strict = upset by bad exams;
+ * handsOff = never mind; warming = upset at first, less and less as contest
+ * results come in (not at all once you are on the national team).
+ */
+export type ParentType = 'strict' | 'handsOff' | 'warming';
+/** 好感, 0–100: how much the teachers and the parents back you (gates 公假). */
+export interface Favour {
+  teacher: number;
+  parents: number;
+}
+/** A 公假 request this week (user's notes 「請公假」). */
+export interface LeaveRequest {
+  week: number;
+  granted: boolean;
+}
 export interface Player {
   name: string;
   backgroundId: BackgroundId;
+  /** Hidden: see ParentType. */
+  parents: ParentType;
+  favour: Favour;
   grade: number;
   skills: Skills;
   speed: number;
@@ -783,4 +803,6 @@ export interface GameState {
   endingSeen: boolean | null;
   /** Home region: where the player takes the 區賽 (data/regions.ts). */
   region: RegionId;
+  /** This week's 公假 request, if any (granted: the week has the extra slots). */
+  leave: LeaveRequest | null;
 }

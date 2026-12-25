@@ -42,6 +42,9 @@ export function You({ game }: { game: GameState }) {
       <StatRow label={L('壓力', 'Stress')} value={now.stress} warn={p.stress > 75} delta={delta.stress} upIsBad />
       <StatRow label={L('動力', 'Motivation')} value={now.motivation} delta={delta.motivation} />
       <StatRow label={L('在校成績', 'Grades')} value={now.grades} warn={p.grades < 60} delta={delta.grades} />
+      {/* 好感 gates 公假. How the parents take results stays hidden: the player finds out. */}
+      <StatRow label={L('老師好感', 'Teachers')} value={p.favour.teacher} />
+      <StatRow label={L('家長好感', 'Parents')} value={p.favour.parents} />
       <Skills now={now} delta={delta} />
       <div class={s.apcs}>
         APCS{' '}

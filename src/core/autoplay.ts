@@ -1,6 +1,6 @@
 import { ACTIVITIES, isAvailable } from './activities.ts';
 import { weakestTopic } from './learning.ts';
-import { slotsFor } from './game.ts';
+import { leaveChance, requestLeave, slotsFor } from './game.ts';
 import { weekInfo } from './calendar.ts';
 import type { ActivityId, GameState, Player, Text, WeekPlan } from './types.ts';
 
@@ -26,6 +26,8 @@ interface SlotCtx {
 interface Persona extends Text {
   /** Ignores school obligations such as the 科學班 project. */
   skipsDuties?: boolean;
+  /** Asks for 公假 when the chance (leaveChance) is at least this: in practice just before contests. */
+  leaveAt?: number;
   slot(c: SlotCtx): ActivityId;
 }
 
@@ -38,6 +40,7 @@ const PERSONA_DEFS: Record<string, Persona> = {
   grinder: {
     zh: '刷題狂',
     en: 'Grinder',
+    leaveAt: 0.5,
     slot(c) {
       const { p, i } = c;
       if (c.energy < 30) return 'rest';
@@ -53,6 +56,7 @@ const PERSONA_DEFS: Record<string, Persona> = {
   balanced: {
     zh: '均衡型',
     en: 'Balanced',
+    leaveAt: 0.6,
     slot(c) {
       const { p, i, n } = c;
       if (c.energy < 40) return 'rest';
@@ -127,10 +131,17 @@ function duty(c: SlotCtx, def: Persona): ActivityId | null {
   return null;
 }
 
+// The planner may ask for 公假 first (personas with leaveAt): that changes the
+// state (state.leave, 好感, one rng draw), so a planner is not a pure function
+// of the state. Asking twice in a week is a no-op (leaveChance is null).
 export function makeAutoPlanner(persona = 'grinder') {
   const def = PERSONA_DEFS[resolvePersona(persona)];
   return (state: GameState): WeekPlan => {
     const p = state.player;
+    if (def.leaveAt != null) {
+      const odds = leaveChance(state);
+      if (odds !== null && odds >= def.leaveAt) requestLeave(state);
+    }
     const n = slotsFor(state);
     const c: SlotCtx = {
       p,

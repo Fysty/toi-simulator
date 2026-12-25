@@ -151,7 +151,7 @@ function oldShape(s) {
 }
 
 test('save migration 3 → 4 moves skills.impl to impl, without rng', () => {
-  assert.equal(SAVE_VERSION, 4);
+  assert.ok(SAVE_VERSION >= 4);
   const s = newGame({ seed: 11, backgroundId: 'early_coder' });
   while (!s.pendingContest) advanceWeek(s, { plan: ['judge', 'judge', 'judge', 'judge'], focus: 'dp' }, { interactiveContests: true });
   s.player.impl = 33.3;

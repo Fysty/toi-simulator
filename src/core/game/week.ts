@@ -10,6 +10,7 @@ import { runApcs } from '../contest.ts';
 import { statsSnapshot } from '../history.ts';
 import { clampPlayer, createPlayer } from '../player.ts';
 import { chance, createRng, normal, weightedPick } from '../rng.ts';
+import { addFavour, favourAfterExam, initialFavour, parentReaction, rollParents } from '../parents.ts';
 import { rollRegion } from '../region.ts';
 import { SAVE_VERSION } from '../save.ts';
 import { finalPending } from '../selection.ts';
@@ -17,6 +18,7 @@ import { handleContest, playNextRound } from './contests.ts';
 import { endGame } from './end.ts';
 import { isEligible, slotsFor } from './schedule.ts';
 import { announceFinal } from './selection.ts';
+import { LEAVE_GRADES, leaveThisWeek } from './leave.ts';
 import { sayInto } from './messages.ts';
 import type { BackgroundId, RegionId, Ctx, GameState, Message, Player, RandomEvent, ScheduleEvent, WeekInfo, WeekPlan } from '../types.ts';
 
@@ -32,6 +34,10 @@ export function newGame(
   // Home region: rolled from the seed unless given (the roll is drawn either
   // way, so a given region doesn't shift the rest of the game's randomness).
   const rolled = rollRegion(rng);
+  // The parents (hidden, parents.ts), rolled after the region so a seed keeps
+  // its student and region; 好感 starts from them.
+  player.parents = rollParents(rng);
+  player.favour = initialFavour(player);
   return {
     version: SAVE_VERSION,
     seed: s,
@@ -48,6 +54,7 @@ export function newGame(
     ending: null,
     endingSeen: null, // false: the game is over but the player has not pressed 看結局 yet
     region: region ?? rolled, // where the player takes the 區賽 (data/regions.ts)
+    leave: null, // this week's 公假 request (game/leave.ts)
   };
 }
 
@@ -75,7 +82,15 @@ export function advanceWeek(
   const say = sayInto(messages);
   const ctx: Ctx = { rng: state.rng, focus, say, state, interactive };
 
+  const leave = leaveThisWeek(state);
   let actions = plan.slice(0, slotsFor(state));
+  if (leave?.granted) {
+    p.grades -= LEAVE_GRADES;
+    say('請了公假，這週多了兩個時段，不過課也落後了一點。', 'You got school leave (公假): two extra slots this week, but you fell a little behind in class.', 'good', 'leave');
+  } else if (leave) {
+    say('公假沒有批下來，這週照常上課。', 'Your leave request (公假) was turned down: school as usual this week.', 'muted', 'leave');
+  }
+  state.leave = null;
   const burnout = p.flags.burnout ?? 0;
   if (burnout > 0) {
     actions = actions.map(() => 'rest');
@@ -83,6 +98,8 @@ export function advanceWeek(
     say('你燃燒殆盡了，這週什麼都做不了，只能休息。', 'You are burned out. All you can do this week is rest.', 'bad', 'tired');
   }
   for (const id of actions) performActivity(p, id, ctx);
+  const club = actions.filter((id) => id === 'club').length;
+  if (club) addFavour(p, club, 0); // 社課: the teachers notice
   ctx.plan = actions; // camp weeks: 平時成績 counts the practice in the plan
 
   weeklyDrift(p, info);
@@ -112,6 +129,7 @@ function weeklyDrift(p: Player, info: WeekInfo) {
   p.energy += info.vacation ? 25 : 15;
   p.stress -= info.vacation ? 8 : 3;
   if (!info.vacation) p.grades -= 0.8;
+  if (!info.vacation && p.grades < 50) addFavour(p, -1, 0); // falling behind in class
   p.motivation += (60 - p.motivation) * 0.05;
 }
 
@@ -129,9 +147,12 @@ function handleScheduled(state: GameState, ev: ScheduleEvent, info: WeekInfo, ct
   switch (ev.type) {
     case 'exam': {
       const score = Math.round(Math.max(0, Math.min(100, p.grades + normal(state.rng, 0, 6))));
+      favourAfterExam(p, score);
       if (score < 60) {
-        p.stress += 12;
-        ctx.say(`📝 ${ev.zh}：平均 ${score} 分。爸媽很不高興。`, `📝 ${ev.en}: average ${score}. Your parents are not happy.`, 'bad', 'exam');
+        // How the parents take it depends on who they are (parents.ts, never named).
+        const r = parentReaction(p, state.rng, 12);
+        p.stress += r.stress;
+        ctx.say(`📝 ${ev.zh}：平均 ${score} 分。${r.line.zh}`, `📝 ${ev.en}: average ${score}. ${r.line.en}`, r.bad ? 'bad' : 'info', 'exam');
       } else {
         if (score >= 85) p.motivation += 4;
         ctx.say(`📝 ${ev.zh}：平均 ${score} 分。`, `📝 ${ev.en}: average ${score}.`, score >= 85 ? 'good' : 'info', 'exam');

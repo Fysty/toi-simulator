@@ -10,7 +10,7 @@ export const roundLabel = (def: Text & Partial<Pick<ContestDef, 'days' | 'dayGap
   roundGap(def) > 0 ? L(`第 ${i + 1} 場`, `Round ${i + 1}`) : `Day ${i + 1}`;
 
 /** Your gut feeling about an attempt, from the (noisy) perceived chance. */
-const feeling = (p: number, L: Localize) =>
+export const feeling = (p: number, L: Localize) =>
   p >= 0.85 ? L('穩', 'easy') : p >= 0.55 ? L('應該可以', 'likely') : p >= 0.25 ? L('有機會', 'maybe') : p >= 0.08 ? L('很難', 'hard') : L('沒頭緒', 'no clue');
 
 /** The same for a narrow table cell: 「~24′ · 應該可以 · +53」. */

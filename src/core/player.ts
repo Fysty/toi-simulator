@@ -2,7 +2,8 @@ import { TOPIC_IDS } from '../data/topics.ts';
 import { BACKGROUND_BY_ID } from '../data/backgrounds.ts';
 import { normal } from './rng.ts';
 import { clamp } from './util.ts';
-import type { BackgroundId, Player, Rng, Skills, TopicId } from './types.ts';
+import { initialFavour } from './parents.ts';
+import type { BackgroundId, ParentType, Player, Rng, Skills, TopicId } from './types.ts';
 export { clamp }; // re-exported: many modules import clamp from player.ts
 
 // Hidden talent: a learning-speed multiplier. Log-normal, so most students sit
@@ -17,13 +18,22 @@ export function rollTalent(rng: Rng) {
   return clamp(Math.exp(normal(rng, Math.log(TALENT_MEDIAN), TALENT_SIGMA)), TALENT_MIN, TALENT_MAX);
 }
 
-export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }: { name?: string; backgroundId?: BackgroundId; rng: Rng }) {
+// parents: newGame rolls them after the region (see week.ts); 好感 starts from
+// the parents and the starting grades (parents.ts).
+export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng, parents = 'strict' }: {
+  name?: string;
+  backgroundId?: BackgroundId;
+  rng: Rng;
+  parents?: ParentType;
+}) {
   const bg = BACKGROUND_BY_ID[backgroundId] ?? BACKGROUND_BY_ID.ordinary;
   const skills = Object.fromEntries(TOPIC_IDS.map((id) => [id, 0])) as Skills;
   skills.math = 8;
   const p: Player = {
     name,
     backgroundId: bg.id,
+    parents, // hidden (parents.ts)
+    favour: { teacher: 0, parents: 0 }, // 好感, set below from the starting grades
     grade: 10,
     skills,
     speed: 10, // contest-time coding speed
@@ -50,7 +60,9 @@ export function createPlayer({ name = '小明', backgroundId = 'ordinary', rng }
   }
   p.talent = clamp(p.talent, TALENT_MIN, TALENT_MAX);
   Object.assign(p.flags, m.flags ?? {});
-  return clampPlayer(p);
+  clampPlayer(p);
+  p.favour = initialFavour(p);
+  return p;
 }
 
 export function clampPlayer(p: Player) {
@@ -62,6 +74,10 @@ export function clampPlayer(p: Player) {
   p.debug = clamp(p.debug, 0, 120);
   p.impl = clamp(p.impl, 0, 120);
   for (const id of TOPIC_IDS) p.skills[id] = clamp(p.skills[id], 0, 120);
+  if (p.favour) {
+    p.favour.teacher = clamp(p.favour.teacher, 0, 100);
+    p.favour.parents = clamp(p.favour.parents, 0, 100);
+  }
   return p;
 }
 

@@ -49,7 +49,9 @@ test('every week records the plan, focus and a stats snapshot', () => {
   assert.equal(s.log.length, TOTAL_WEEKS);
   assert.ok(s.startStats && typeof s.startStats.stress === 'number');
   for (const e of s.log) {
-    assert.ok(Array.isArray(e.plan) && e.plan.length === (weekInfo(e.week).vacation ? 6 : 4), `plan of week ${e.week}`);
+    // 6 slots in vacation weeks and in school weeks with 公假 granted (the week's 'leave' line, tone good).
+    const leave = e.messages.some((m) => m.art === 'leave' && m.tone === 'good');
+    assert.ok(Array.isArray(e.plan) && e.plan.length === (weekInfo(e.week).vacation || leave ? 6 : 4), `plan of week ${e.week}`);
     for (const id of e.plan) assert.ok(ACTIVITIES[id], id);
     assert.ok(TOPIC_IDS.includes(e.focus));
     for (const id of TOPIC_IDS) assert.equal(typeof e.stats.skills[id], 'number');
