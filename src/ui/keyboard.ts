@@ -104,9 +104,10 @@ export function onKeyDown(ev: KeyboardEvent) {
       if (key === 'Enter') ev.preventDefault();
       return;
     }
-    if (key === 'Escape' || key.toLowerCase() === 'w' || budget) {
+    if (key === 'Escape' || key.toLowerCase() === 'w' || key.toLowerCase() === 's' || budget) {
       ev.preventDefault();
       if (budget) dispatch({ type: 'contest', act: 'think', problem, budget });
+      else if (key.toLowerCase() === 's') dispatch({ type: 'contest', act: 'aim', problem, simplify: !ui.contest.thinking.simplify });
       else if (key === 'Escape') dispatch({ type: 'contest', act: 'cancelPlan' });
       else dispatch({ type: 'contest', act: 'write', problem });
     }

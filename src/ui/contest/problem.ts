@@ -57,7 +57,7 @@ function statusOf(v: ProblemView): ProblemStatusId {
   if (v.draft?.counterexample) return 'counterexample';
   if (v.draft && v.status === 'idle') return 'draft';
   if (v.status !== 'idle') return v.status;
-  if (v.consecutiveMinutes >= BLIND_SPOT_MINUTES) return 'blind';
+  if (v.consecutiveMinutes >= BLIND_SPOT_MINUTES || v.simplifyingMinutes >= BLIND_SPOT_MINUTES) return 'blind';
   if (v.subtasks.some(x => canCode(x.idea))) return 'idea';
   if (v.subtasks.some(x => x.idea)) return 'thinking';
   if (v.stuck) return 'stuck';

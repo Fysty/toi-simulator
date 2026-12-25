@@ -23,7 +23,9 @@
 .body h2 { font-size: 1.15rem; margin-bottom: 4px; }
 .estimate { margin-top: 10px; font-size: 0.9rem; }
 .goal { padding: 4px 10px; border-left: 4px solid var(--mark); }
-.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.choices, .aim { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.aim button { font-size: 0.9rem; }
+.aim button[aria-pressed="true"] { border-color: var(--mark); box-shadow: inset 0 -3px var(--mark); font-weight: 600; }
 .body button:not(:global(.link)) { padding: 10px 6px; }
 .body button small { display: block; margin-top: 2px; opacity: 1; }
 .body button:global(.link) { justify-self: start; }

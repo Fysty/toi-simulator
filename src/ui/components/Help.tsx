@@ -29,6 +29,7 @@ export function Help() {
       [['V'], L('切換總覽和單題頁', 'Switch between overview and problem page')],
       [['1', '…', '9'], L('勾選 / 取消第 N 個子題', 'Tick / untick subtask N')],
       [['1', '–', '4'], L('思考視窗內選擇時間上限', 'Pick a time limit in the thinking dialog')],
+      [['S'], L('在原目標與簡化部分分解法之間切換', 'Switch between the original goal and simplifying a partial solution')],
       [['W'], L('讀題、思考、實作、提交或修正程式', 'Read, think, code, submit or fix')],
       [['T'], L('對拍', 'Stress-test')],
       [['O'], L('壓常 / 除錯重交', 'Optimize / debug & resubmit')],

@@ -258,23 +258,31 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     using the current subtask solve chance. Skills, nerves and previously
     implemented solutions affect the rate. The player sees broad progress
     at thirds. Topic and difficulty estimates improve with observations
-    at 5, 15, 30 and 60 minutes on the problem and at discoveries.
-  * After 45 consecutive minutes on one problem, tunnel vision stops
-    further thinking, including simplification. A ready idea can still
-    be written. Time spent resting, coding, testing, fixing a program or
-    reading or thinking about another problem resets the streak. Changing
-    the selection or reloading does nothing to the clock or the streak.
+    at 5, 15, 30 and 60 minutes of solution search and at discoveries.
+  * Searching for a solution and simplifying the code each have their
+    own limit of 45 minutes per problem. At the limit, tunnel vision
+    stops that activity. Each minute spent on one reduces the other's
+    streak by one minute. Time spent resting, coding, testing, fixing a
+    program or reading or thinking about another problem resets both
+    streaks. Changing the selection or reloading leaves them alone.
   * Consider independent targets in subtask order. From the fifth minute
     on a target, also explore its first unsolved covered subtask at half
     speed. A partial solution can be kept, written now or built on later.
     A discovery alone gives no points and unlocks no dependencies.
-  * Coding requires ideas for all independent targets and takes 72% of the
-    bundled time. A player can spend 5 more minutes trying to simplify a
-    ready plan. Only then does the game draw a reduction of 0%, 10%, 20%,
-    30% or 40% with equal probability. Each new target in the plan gets
-    that result. Targets already tried keep their own reduction, even
-    when it was zero. A draft can still fail judging. The player can
-    test or submit it just as before.
+  * A partial or full solution can be simplified using the same four time
+    limits. Each independent solution has its own seeded amount of work
+    in the same range as discovery. A unit takes
+    `2 + (16 + 40 × (1 − p)) × (1 − impl / 100)²` minutes. Implementation
+    skill speeds this up. Typing speed matters only when writing code.
+    You can start writing at any time, even while stuck.
+  * On completing a simplification, draw a reduction of 0%, 10%, 20%,
+    30% or 40% with equal probability. The result stays with the solution
+    even when it was zero. A completed partial simplification also has a
+    one-in-three chance to advance the full solution by three minutes'
+    worth of thinking. This can finish the idea without extra clock time.
+  * Coding requires ideas for all independent targets and takes 72% of
+    the bundled time, adjusted for any simplifications. A draft can still
+    fail judging. The player can test or submit it just as before.
 * **Subtask sets and coverage**: subtasks depend on each other. Each one
   `covers` the subtasks its solution also passes (chains like N ≤ 100 ⊂
   N ≤ 5000, plus independent special cases); the last subtask is the full

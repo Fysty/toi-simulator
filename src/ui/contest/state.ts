@@ -12,6 +12,7 @@ export type ContestCommand =
   | { type: 'contest'; act: 'plan' | 'write' | 'attempt' | 'optimize' | 'test' | 'hack' | 'open'; problem: number }
   | { type: 'contest'; act: 'verify'; problem: number; scope: Effort }
   | { type: 'contest'; act: 'think'; problem: number; budget: ThinkBudget }
+  | { type: 'contest'; act: 'aim'; problem: number; simplify: boolean }
   | { type: 'contest'; act: 'cancelTest' | 'cancelPlan' }
   | { type: 'contest'; act: 'toggle'; problem: number; subtask: number }
   /** Without a problem: read all that are left. */
@@ -19,7 +20,7 @@ export type ContestCommand =
   | { type: 'contest'; act: 'rest' | 'end' | 'auto' | 'overview' | 'results' | 'nextDay' | 'finish' };
 
 export interface ContestUi {
-  thinking: { problem: number; spent?: number; previousEstimate?: number } | null;
+  thinking: { problem: number; simplify?: boolean; spent?: number; previousEstimate?: number } | null;
   /** Problem whose test choices are open. */
   testing: number | null;
   /** Ticked subtasks per contest day and problem. */
@@ -88,7 +89,9 @@ export function thinkingPlan(cu: ContestUi, s: LiveSession, problem: number) {
   const known = coverClosure(v, picked).filter(j => canCode(v.subtasks[j].idea));
   const ready = canCode(goal.idea);
   const candidate = ready ? goal : perceivedAttempt(s, problem, known);
-  return { v, goal, candidate, ready };
+  const canSwitch = !ready && candidate?.idea === 'ready';
+  const target = canSwitch && cu.thinking?.simplify ? candidate : goal;
+  return { v, goal, candidate, ready, canSwitch, target };
 }
 
 function attempt(s: LiveSession, problem: number): Action {
@@ -105,12 +108,13 @@ function verify(s: LiveSession, problem: number, scope: Effort): Action {
 export function canRun(cu: ContestUi, session: Session | null, c: ContestCommand): boolean {
   if (!session) return false;
   if (c.act === 'cancelPlan') return cu.thinking !== null;
-  if (c.act === 'think' || c.act === 'write') {
+  if (c.act === 'think' || c.act === 'write' || c.act === 'aim') {
     if (cu.thinking?.problem !== c.problem || !isLive(session)) return false;
     const plan = thinkingPlan(cu, session, c.problem);
     if (!plan) return false;
+    if (c.act === 'aim') return plan.canSwitch;
     return canAct(session.run, c.act === 'think'
-      ? { type: 'think', problem: c.problem, subtasks: plan.goal.set, budget: c.budget }
+      ? { type: 'think', problem: c.problem, subtasks: plan.target.set, budget: c.budget }
       : { type: 'write', problem: c.problem, subtasks: plan.candidate?.set });
   }
   if (cu.thinking) return c.act === 'rest' && canAct(session.run, { type: 'rest' });
@@ -200,12 +204,18 @@ export function runContestCommand(cu: ContestUi, game: GameState, c: ContestComm
     case 'cancelPlan':
       cu.thinking = null;
       break;
+    case 'aim':
+      cu.thinking = { problem: c.problem, simplify: c.simplify };
+      break;
     case 'think': {
       if (!s) break;
-      const { goal, v } = thinkingPlan(cu, s, c.problem)!;
-      act({ type: 'think', problem: c.problem, subtasks: goal.set, budget: c.budget });
+      const { target, canSwitch, v } = thinkingPlan(cu, s, c.problem)!;
+      const run = s.run;
+      act({ type: 'think', problem: c.problem, subtasks: target.set, budget: c.budget });
+      const last = run.events.at(-1);
       cu.thinking = cu.over ? null : {
-        problem: c.problem, spent: s.run.events.at(-1)?.minutes, previousEstimate: v.difficultyEst ?? undefined,
+        problem: c.problem, spent: last?.minutes, previousEstimate: v.difficultyEst ?? undefined,
+        simplify: canSwitch && last?.simplifying && !canCode(last.idea),
       };
       break;
     }

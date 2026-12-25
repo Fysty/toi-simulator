@@ -118,11 +118,12 @@ test('skill changes the stopping time. A solution can be simplified once and nev
   const estimate = perceivedAttempt(s, 0, [1])!.minutes;
   assert.ok(estimate !== null);
   const t = run.t;
-  think(5, 1);
-  assert.equal(run.t, t + 5);
-  assert.equal(st.thinking!.ideas[1]!.codingFactor, 0.9);
-  assert.ok(Math.abs(attemptInfo(run, 0, [1])!.minutes - old * 0.9) < 1e-9);
-  assert.ok(Math.abs(perceivedAttempt(s, 0, [1])!.minutes! - estimate * 0.9) < 1e-9);
+  think(15, 1);
+  assert.ok(run.t > t && run.t < t + 15);
+  const factor = st.thinking!.ideas[1]!.codingFactor!;
+  assert.ok(factor < 1);
+  assert.ok(Math.abs(attemptInfo(run, 0, [1])!.minutes - old * factor) < 1e-9);
+  assert.ok(Math.abs(perceivedAttempt(s, 0, [1])!.minutes! - estimate * factor) < 1e-9);
   assert.equal(canAct(run, { ...write, type: 'think', budget: 5 }), false);
   assert.equal(st.score, 0);
   const e = compactEvent(run.events.at(-1)!);
@@ -152,7 +153,7 @@ test('simplifying can save nothing and changing the plan never rerolls an earlie
   play(read);
   think('all', 0);
   think('all', 1);
-  const first: Action = { type: 'think', problem: 0, subtasks: [0], budget: 5 };
+  const first: Action = { type: 'think', problem: 0, subtasks: [0], budget: 'all' };
   const before = structuredClone(run);
   const factors = new Set<number>();
   for (let seed = 0; seed < 50; seed++) {
@@ -161,22 +162,114 @@ test('simplifying can save nothing and changing the plan never rerolls an earlie
     factors.add(copy.progress[0].thinking!.ideas[0]!.codingFactor!);
   }
   assert.deepEqual(factors, new Set([1, 0.9, 0.8, 0.7, 0.6]));
-  Object.assign(rng, createRng(8));
+  Object.assign(rng, createRng(1));
   const original = perceivedAttempt(s, 0, [0])!.minutes;
-  think(5, 0);
+  think('all', 0);
   assert.equal(run.events.at(-1)?.idea, 'unchanged');
   assert.equal(perceivedAttempt(s, 0, [0])!.minutes, original);
   assert.ok(canAct(run, { ...write, subtasks: [0] }));
   const copy = JSON.parse(JSON.stringify({ run, rng }));
   assert.equal(actRun(run, first, rng), false);
   assert.deepEqual({ run, rng }, copy);
-  think(5, 0, 1);
+  think('all', 0, 1);
   assert.ok(actRun(copy.run, { ...first, subtasks: [0, 1] }, copy.rng));
   assert.deepEqual({ run, rng }, copy);
   assert.equal(st.thinking!.ideas[0]!.codingFactor, 1);
   assert.ok(st.thinking!.ideas[1]!.codingFactor! < 1);
   assert.equal(perceivedAttempt(s, 0, [0])!.minutes, original);
   assert.equal(canAct(run, { ...first, subtasks: [0, 1] }), false);
+});
+
+test('implementation skill speeds up simplification and pausing preserves the same work and rolls', () => {
+  const { run, st, s, rng, play, think } = example(45);
+  play(read);
+  st.thinking = { minutes: 10, ideas: [null, { total: 1, remaining: 0, minutes: 10 }] };
+  run.me.impl = 0;
+  Object.assign(rng, createRng(1));
+  const slow = structuredClone({ run, rng });
+  const fast = structuredClone({ run, rng });
+  const typist = structuredClone({ run, rng });
+  typist.run.me.speed = 100;
+  fast.run.me.impl = 100;
+  const action: Action = { ...write, type: 'think', budget: 15 };
+  assert.ok(actRun(fast.run, action, fast.rng));
+  assert.ok(actRun(slow.run, action, slow.rng));
+  assert.ok(actRun(typist.run, action, typist.rng));
+  assert.equal(typist.run.t, slow.run.t);
+  assert.deepEqual(typist.run.progress, slow.run.progress);
+  assert.ok(attemptInfo(typist.run, 0, [1])!.minutes < attemptInfo(slow.run, 0, [1])!.minutes);
+  assert.ok(fast.run.t < slow.run.t);
+  assert.ok(fast.run.progress[0].thinking!.ideas[1]!.codingFactor);
+  const before = attemptInfo(run, 0, [1])!.minutes;
+  think(5, 1);
+  assert.ok(canAct(run, write));
+  assert.equal(attemptInfo(run, 0, [1])!.minutes, before);
+  assert.equal(perceivedAttempt(s, 0, [1])!.simplification, 'search');
+  assert.doesNotMatch(JSON.stringify(perceivedAttempt(s, 0, [1])), /remaining|total|codingFactor/);
+  const copy = JSON.parse(JSON.stringify({ run, rng }));
+  for (let i = 0; i < 2; i++) assert.ok(actRun(copy.run, { ...action, budget: 5 }, copy.rng));
+  assert.deepEqual(copy.run.progress, slow.run.progress);
+  assert.deepEqual(copy.rng, slow.rng);
+  assert.equal(copy.run.t, slow.run.t);
+  for (const game of [copy, slow]) assert.ok(actRun(game.run, { ...action, budget: 'all' }, game.rng));
+  assert.deepEqual(copy.run.progress, slow.run.progress);
+  assert.deepEqual(copy.rng, slow.rng);
+  assert.equal(copy.run.t, slow.run.t);
+  assert.ok(copy.run.progress[0].thinking.ideas[1].codingFactor);
+});
+
+test('thinking through partial code can finish a nearby full solution even when the code stays the same', () => {
+  const { run, st, s, play, think, rng } = example(50);
+  play(read);
+  st.thinking = { minutes: 12, ideas: [
+    { total: 1, remaining: 0, minutes: 2 },
+    { total: 1, remaining: 0.15, minutes: 10 },
+  ] };
+  const t = run.t;
+  Object.assign(rng, createRng(0));
+  think('all', 0);
+  const e = compactEvent(run.events.at(-1)!);
+  assert.equal(e.idea, 'unchanged');
+  assert.equal(e.inspiration, 'ready');
+  const view = problemView(s, 0);
+  assert.ok(view?.read);
+  assert.equal(view.thoughtMinutes, 12 + e.minutes!);
+  assert.equal(run.t - t, e.minutes);
+  assert.equal(st.score, 0);
+  assert.ok(canAct(run, write));
+  assert.ok(canAct(run, { ...write, subtasks: [0] }));
+  for (const lang of ['zh', 'en'] as const) {
+    const { L, tr } = localizer(lang);
+    assert.match(formatEvent(e, run.problems, L, tr).text, /想到滿分解了|Found the full solution/);
+  }
+});
+
+test('thinking about implementation can itself get stuck and a different focus gives it a break', () => {
+  const { run, st, pr, play, think, rng } = example(100);
+  play(read);
+  run.me.impl = 0;
+  pr.subtasks[0].req = 100;
+  st.thinking = { minutes: 12, ideas: [{ total: 1, remaining: 0, minutes: 12 }, null] };
+  Object.assign(rng, createRng(1));
+  think('all', 0);
+  const e = compactEvent(run.events.at(-1)!);
+  assert.ok(e.blindSpot && e.simplifying);
+  assert.equal(e.minutes, 45);
+  const simplify: Action = { type: 'think', problem: 0, subtasks: [0], budget: 5 };
+  assert.ok(!canAct(run, simplify));
+  assert.ok(canAct(run, { ...write, subtasks: [0] }));
+  const work = structuredClone(st.thinking.ideas[0]!.simplification);
+  think(5, 1);
+  assert.equal(run.thinkingStreak?.simplifying, 40);
+  assert.equal(run.thinkingStreak?.minutes, 5);
+  assert.deepEqual(st.thinking.ideas[0]!.simplification, work);
+  assert.ok(canAct(run, simplify));
+  think(30, 0);
+  assert.equal(run.events.at(-1)!.minutes, 5);
+  assert.ok(run.events.at(-1)!.blindSpot);
+  play({ type: 'rest' });
+  think('all', 0);
+  assert.ok(st.thinking.ideas[0]!.codingFactor);
 });
 
 test('all in with no solution stops at the bell, including a fractional last minute', () => {

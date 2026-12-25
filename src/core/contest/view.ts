@@ -2,10 +2,10 @@
 // attempt (believed topics, never the true ones) and the per-problem view.
 import { TOPIC_IDS } from '../../data/topics.ts';
 import { clamp, round2 } from '../util.ts';
-import { canCode, codingMinutes, consecutiveMinutes, ideaStage } from './ideas.ts';
+import { canCode, codingMinutes, consecutiveMinutes, ideaStage, thinkingStage } from './ideas.ts';
 import { draftView } from './stress.ts';
 import { NOISE_READ, INSIGHT_CAP, debugInfo, hardestOf } from './rules.ts';
-import { actionInfo, isRetry, pendingGain, validSet } from './sets.ts';
+import { actionInfo, isRetry, pendingGain, solutionTargets, validSet } from './sets.ts';
 import type { IdeaStage, PerceivedProblem, ProblemView, SeenSession, Session } from '../types.ts';
 
 /**
@@ -63,16 +63,21 @@ export function perceivedAttempt(s: Session, i: number, subtasks?: number[] | nu
     if (!set || st.hacked) return null;
     return {
       kind: 'attempt' as const, set, gain: pendingGain(pr, st, set), minutes: null, p: null,
-      retry: isRetry(st, set), bonus: 0, idea: undefined, effort: undefined,
+      retry: isRetry(st, set), bonus: 0, idea: undefined, effort: undefined, simplification: undefined,
     };
   }
   const info = actionInfo(run, i, subtasks, perceivedView(s, i));
   if (!info) return null;
   const exploring = info.kind === 'attempt' && !canCode(info.idea);
+  const ideas = run.progress[i].thinking?.ideas;
+  const target = info.idea === 'ready' && ideas
+    ? solutionTargets(run.problems[i], info.set).find(j => ideaStage(ideas[j]) === 'ready') : undefined;
+  const work = target === undefined ? undefined : ideas?.[target]?.simplification;
   return {
     kind: info.kind,
     minutes: exploring ? null : info.minutes,
     effort: exploring ? codingEffort(info.idea, codingMinutes(info.minutes)) : undefined,
+    simplification: work && thinkingStage(work),
     ...(info.idea && { idea: info.idea }),
     p: info.p,
     gain: info.gain,
@@ -121,7 +126,10 @@ export function problemView(s: Session, i: number): ProblemView | null {
     ...base,
     read: true,
     consecutiveMinutes: consecutiveMinutes(run, i),
-    ...(st.thinking && { thoughtMinutes: st.thinking.minutes }),
+    simplifyingMinutes: consecutiveMinutes(run, i, true),
+    ...(st.thinking && {
+      thoughtMinutes: st.thinking.ideas.reduce((m, idea) => m + (idea?.simplification?.minutes ?? 0), st.thinking.minutes),
+    }),
     ...(pr.limits ? { limits: pr.limits } : {}),
     subtasks: pr.subtasks.map((x, j) => ({
       points: x.points,

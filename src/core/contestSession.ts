@@ -59,7 +59,7 @@ export {
   freshEyes,
   retryBonus,
 } from './contest/rules.ts';
-export { BLIND_SPOT_MINUTES, THINK_BUDGETS, SIMPLIFY_MINUTES, canCode } from './contest/ideas.ts';
+export { BLIND_SPOT_MINUTES, THINK_BUDGETS, canCode } from './contest/ideas.ts';
 export { newRun, canAct, actRun, runSummary } from './contest/run.ts';
 export { stressOptions, stressChoices, untestableTargets } from './contest/stress.ts';
 export { coverClosure, attemptInfo } from './contest/sets.ts';

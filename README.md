@@ -89,6 +89,9 @@ Press `?` in the game for keyboard shortcuts (Enter plays the week and presses t
 contests, A–K pick a problem, Enter opens its page and 1–9 and 0 tick subtasks 1–10).
 W reads, opens the thinking dialog, starts coding or submits the draft.
 In the dialog, 1–4 set a limit of 5, 15, 30 minutes or all remaining time.
+When you find a partial solution, S switches between pursuing the original
+goal and looking for a simpler way to code the partial solution. You can
+also use 1–4 to simplify a full solution. W starts writing the current solution.
 Esc closes it and keeps your progress. Your weekly plan is remembered in the browser between games.
 While a week plays, you queue for a contest or a submission is judged, any key or click skips the wait.
 Animations can be turned off in the header. That is for the ones you wait for; the

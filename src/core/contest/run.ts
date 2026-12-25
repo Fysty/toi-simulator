@@ -28,13 +28,14 @@ import {
   refreshStuck,
 } from './rules.ts';
 import {
-  advanceIdea, BLIND_SPOT_MINUTES, canCode, consecutiveMinutes, ideaStage, planStage, simplify, SIMPLIFY_MINUTES, THINK_BUDGETS,
+  advanceIdea, advanceSimplification, BLIND_SPOT_MINUTES, canCode, consecutiveMinutes,
+  ideaStage, planStage, spendThinkingTime, thinkingStage, THINK_BUDGETS,
 } from './ideas.ts';
 import { coverClosure, validSet, isRetry, attemptInfo, solutionTargets, subCost, trueView } from './sets.ts';
 import { compareDraft, selectedPlan, submissionReason, submittedDraft } from './stress.ts';
 import type { TestStep, Verdict } from './stressTypes.ts';
 import { initBelief, observe } from './beliefs.ts';
-import type { Action, AttemptInfo, DayEvent, Entity, IdeaStage, Problem, Rng, Run, RunEvent, RunEventKind, RunSummary } from '../types.ts';
+import type { Action, AttemptInfo, DayEvent, Entity, Problem, Rng, Run, RunEvent, RunEventKind, RunSummary } from '../types.ts';
 
 /**
  * A single contest day for one contestant.
@@ -131,10 +132,9 @@ export function canAct(run: Run | null | undefined, action: Action | null | unde
       if (!set) return false;
       const stage = planStage(st, solutionTargets(pr, set));
       if (action.type === 'write') return canCode(stage);
-      const room = Math.min(remaining(run), BLIND_SPOT_MINUTES - consecutiveMinutes(run, i!));
-      if (room <= 0) return false;
-      if (stage === 'ready') return action.budget === SIMPLIFY_MINUTES && room >= SIMPLIFY_MINUTES;
-      return !canCode(stage) && action.budget !== undefined && THINK_BUDGETS.includes(action.budget);
+      if (stage === 'simplified' || stage === 'unchanged') return false;
+      return consecutiveMinutes(run, i!, stage === 'ready') < BLIND_SPOT_MINUTES
+        && action.budget !== undefined && THINK_BUDGETS.includes(action.budget);
     }
     case 'attempt':
       if (!st || !st.read || isDone(st) || st.status === 'tle') return false;
@@ -290,36 +290,39 @@ function think(run: Run, i: number, action: Action, rng: Rng) {
   const targets = solutionTargets(pr, validSet(pr, st, action.subtasks)!);
   const thinking = st.thinking ??= { minutes: 0, ideas: pr.subtasks.map(() => null) };
   const what = { problem: i, subtasks: targets };
-  const streak = { problem: i, minutes: consecutiveMinutes(run, i) };
-  run.thinkingStreak = streak;
-  const report = (minutes: number, subtasks: number[], idea: IdeaStage | undefined) => {
-    log(run, 'think', {
-      problem: i, subtasks, minutes: Math.round(minutes * 10) / 10, idea,
-      ...(streak.minutes >= BLIND_SPOT_MINUTES && { blindSpot: true }),
-    });
-  };
-  const active = targets.find(j => !canCode(ideaStage(thinking.ideas[j])));
-  if (active === undefined) {
-    if (!spend(run, SIMPLIFY_MINUTES, what)) return;
-    const outcome = simplify(thinking.ideas, targets, rng);
-    thinking.minutes += SIMPLIFY_MINUTES;
-    streak.minutes += SIMPLIFY_MINUTES;
-    report(SIMPLIFY_MINUTES, targets, outcome);
-    return;
-  }
+  const unknown = targets.find(j => !canCode(ideaStage(thinking.ideas[j])));
+  const simplifying = unknown === undefined;
+  // An independent solution keeps its own progress when the selection changes.
+  const active = unknown ?? targets.find(j => ideaStage(thinking.ideas[j]) === 'ready')!;
   // A hard target can suggest one simpler solution along the way. Work on
   // that solution is shared with a direct attempt at the same subtask.
   const fallback = pr.subtasks[active].covers?.find(j => !st.solved[j]);
   const view = trueView(pr);
   const chanceOf = (j: number) => subCost(run, pr, st, view, j).p;
-  const budget = action.budget === 'all' ? Infinity : action.budget!;
+  const room = BLIND_SPOT_MINUTES - consecutiveMinutes(run, i, simplifying);
+  const budget = action.budget === 'all' ? room : Math.min(room, action.budget!);
   let minutes = 0;
   let found: number | undefined;
-  while (minutes < budget && remaining(run) > 0 && streak.minutes < BLIND_SPOT_MINUTES) {
-    const step = Math.min(1, remaining(run));
+  let inspiration: RunEvent['inspiration'];
+  while (minutes < budget && remaining(run) > 0) {
+    const step = Math.min(1, remaining(run), budget - minutes);
     if (!spend(run, step, what)) return;
     minutes += step;
-    streak.minutes += step;
+    spendThinkingTime(run, i, simplifying, step);
+    if (simplifying) {
+      if (!advanceSimplification(thinking.ideas[active]!, run.me.impl ?? 0, chanceOf(active), step, rng)) continue;
+      // Working out how to code a partial solution can suggest the full one.
+      // Roll only at completion, regardless of how many times the player paused.
+      const full = pr.subtasks.length - 1;
+      if (pr.subtasks[full].covers?.includes(active) && !st.solved[full]
+          && !canCode(ideaStage(thinking.ideas[full])) && chance(rng, 1 / 3)) {
+        inspiration = advanceIdea(st, full, chanceOf(full), 3, rng) ? 'ready' : 'progress';
+      }
+      found = active;
+      break;
+    }
+    // Only searching for solutions refines the estimates. A failed
+    // simplification should leave the original coding estimate intact.
     thinking.minutes += step;
     if ([5, 15, 30, 60].includes(thinking.minutes)) observe(run, i, 0.7, rng);
     if (advanceIdea(st, active, chanceOf(active), step, rng)) {
@@ -335,7 +338,13 @@ function think(run: Run, i: number, action: Action, rng: Rng) {
     }
   }
   const j = found ?? active;
-  report(minutes, [j], ideaStage(thinking.ideas[j]));
+  const idea = thinking.ideas[j]!;
+  log(run, 'think', {
+    problem: i, subtasks: [j], minutes: Math.round(minutes * 10) / 10,
+    idea: simplifying && found === undefined ? thinkingStage(idea.simplification!) : ideaStage(idea),
+    ...(simplifying && { simplifying: true }), ...(inspiration && { inspiration }),
+    ...(consecutiveMinutes(run, i, simplifying) >= BLIND_SPOT_MINUTES && { blindSpot: true }),
+  });
 }
 
 // A failed idea: the hardest subtask of the set fails, each other one fails

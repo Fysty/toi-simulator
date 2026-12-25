@@ -411,19 +411,24 @@ export interface Belief {
 
 export type ProblemStatus = 'idle' | 'wa' | 'tle';
 export type ThinkBudget = 5 | 15 | 30 | 'all';
-export type IdeaStage = 'search' | 'lead' | 'close' | 'ready' | 'simplified' | 'unchanged';
-export interface Idea {
+export type ThinkingStage = 'search' | 'lead' | 'close';
+export type IdeaStage = ThinkingStage | 'ready' | 'simplified' | 'unchanged';
+export interface Thought {
   /** Hidden work left. Sampled once for each solution, never per click. */
   remaining: number;
   total: number;
   minutes: number;
+}
+export interface Idea extends Thought {
+  /** Looking for a simpler implementation never takes away a usable solution. */
+  simplification?: Thought;
   /** Set once after trying to simplify. A factor of 1 means no improvement. */
   codingFactor?: number;
   /** The first preview saved only successful, fixed 20% reductions. */
   simplified?: boolean;
 }
 export interface Progress {
-  /** Time on this problem and progress on each independent solution. */
+  /** Minutes looking for solutions. Each idea tracks its own simplification time separately. */
   thinking?: { minutes: number; ideas: (Idea | null)[] };
   draft?: Draft;
   kit?: TestKit;
@@ -466,6 +471,8 @@ export interface RunEvent {
   kind: RunEventKind;
   blindSpot?: boolean;
   idea?: IdeaStage;
+  simplifying?: boolean;
+  inspiration?: 'progress' | 'ready';
   problem?: number;
   problems?: number[];
   subtask?: number;
@@ -492,8 +499,8 @@ export interface Run {
   duration: number;
   t: number;
   lastSubmit: number | null;
-  /** Only actual work or rest interrupts consecutive thinking. */
-  thinkingStreak?: { problem: number; minutes: number };
+  /** Solution search and simplification each give the other a break. */
+  thinkingStreak?: { problem: number; minutes: number; simplifying?: number };
   /** Keep topic beliefs (the player only). */
   track: boolean;
   dayEvent: (DayEvent & { fired: boolean }) | null;
@@ -646,6 +653,7 @@ export interface ReadProblem extends ProblemViewBase {
   subtasks: SubtaskView[];
   difficultyEst: number | null;
   consecutiveMinutes: number;
+  simplifyingMinutes: number;
 }
 export interface UnreadProblem extends ProblemViewBase {
   read: false;

@@ -333,7 +333,7 @@ function playContest(game: GameState, c: ContestCommand) {
   const seen = messages().length;
   const awards = game.player.awards.length;
   runContestCommand(ui.contest, game, c);
-  if (!ui.preview && !['plan', 'cancelPlan', 'test', 'cancelTest'].includes(c.act)) saveGame(game);
+  if (!ui.preview && !['plan', 'aim', 'cancelPlan', 'test', 'cancelTest'].includes(c.act)) saveGame(game);
   if (c.act === 'nextDay') queueUp();
   ui.award = ui.anim && game.player.awards.length > awards;
   if (!game.pendingContest) ui.cards.push(...cardsIn(messages().slice(seen))); // the contest is over
