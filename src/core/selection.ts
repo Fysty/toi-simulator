@@ -323,7 +323,8 @@ function stage2Row(sel: Cohort, id: CamperId, apioOn: boolean) {
   };
 }
 
-function finalTable(sel: Cohort, apioOn: boolean) {
+/** Rank the same finalists with or without APIO, leaving the cohort intact. */
+export function finalTable(sel: Cohort, apioOn: boolean) {
   const ids: CamperId[] = ['you', ...(sel.advanced ?? []).filter((id) => id !== 'you')];
   const ranked = rankSelection(ids.map((id) => stage2Row(sel, id, apioOn)));
   const me = ranked.find((r) => r.id === 'you')!;

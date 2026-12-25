@@ -25,6 +25,11 @@ switch among all nine regions and NHSPC. The event and six-digit code
 replay the paper, field and events. The career uses the same banks and
 ships in the production build. Preview pages run on the development server.
 
+Try [APIO](http://localhost:5173/demo/apio/?paper=000041&level=74) for a
+five-hour, three-problem paper. Changing the skill level keeps the same
+questions and opponents. 換一卷 changes all three questions. The preview
+shows the international result. A career also runs the TOI final selection.
+
 You can also [start at school](http://localhost:5173/demo/school/?contest=taipei&paper=000011&start=term).
 Keep the suggested plan for two weeks to see both club tips in the journal.
 A career keeps the region's main style and changes the secondary style each
@@ -33,7 +38,9 @@ leaves your saved game and weekly plan alone.
 
 Run `node scripts/schoolBalance.ts 1000` for scores and qualification rates
 among entrants by region and at NHSPC, or `node scripts/prelimBalance.ts 1000`
-for TOI prelims. Add `--generated` for the procedural baseline on the same
+for TOI prelims. Run `node scripts/apioBalance.ts 1000` to compare medal
+cutoffs by year and follow five profiles from camp entry to team selection.
+Add `--generated` for the procedural baseline on the same
 seeds, including the old regional field strength. Use `--json` for
 per-seed results.
 
