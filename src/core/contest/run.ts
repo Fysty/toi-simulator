@@ -3,6 +3,7 @@
 import { nextFloat, chance } from '../rng.ts';
 import { round2 } from '../util.ts';
 import { IMPLEMENTATION } from './implementation.ts';
+import { technique, workElsewhere } from './experience.ts';
 import { bugChance } from './model.ts';
 import {
   SUBMIT_GAP,
@@ -219,6 +220,7 @@ export function actRun(run: Run, action: Action | null, rng: Rng) {
       }
       if (!spend(run, info.minutes, what)) break;
       observe(run, i, OBS.attempt, rng);
+      workElsewhere(run, i);
       if (plan || action.type === 'write') {
         st.draft = { set: info.set, version: 1, verdict: rollVerdict(run, i, info, rng) };
         log(run, 'draft', what);
@@ -337,10 +339,13 @@ function think(run: Run, i: number, action: Action, rng: Rng) {
       break;
     }
   }
+  if (minutes >= 5) workElsewhere(run, i);
+  const used = !simplifying && technique(st, pr.subtasks[active], active);
   const j = found ?? active;
   const idea = thinking.ideas[j]!;
   log(run, 'think', {
     problem: i, subtasks: [j], minutes: Math.round(minutes * 10) / 10,
+    ...(used && { technique: used }),
     idea: simplifying && found === undefined ? thinkingStage(idea.simplification!) : ideaStage(idea),
     ...(simplifying && { simplifying: true }), ...(inspiration && { inspiration }),
     ...(consecutiveMinutes(run, i, simplifying) >= BLIND_SPOT_MINUTES && { blindSpot: true }),

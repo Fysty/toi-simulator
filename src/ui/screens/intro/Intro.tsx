@@ -82,7 +82,7 @@ function Board({ id, game }: { id: BoardId; game: GameState }) {
 function WeekBoard() {
   const { L, tr } = useI18n();
   const groups: [title: string, what: string, ids: ActivityId[]][] = [
-    [L('練程式', 'Coding'), L(`新主題先讀書，同週再讀只剩 ${BOOK_REREAD_FACTOR * 100}% 效果。`, `Try a book on new topics. Rereading that week gives ${BOOK_REREAD_FACTOR * 100}% of the gain.`), ['judge', 'book', 'virtual', 'upsolve', 'stresstest']],
+    [L('練程式', 'Coding'), L(`新主題先讀書，同週再讀只剩 ${BOOK_REREAD_FACTOR * 100}% 效果。補題可選舊題或練弱項。`, `Read about new topics. Rereading that week gives ${BOOK_REREAD_FACTOR * 100}% of the gain. Upsolve a past problem or practise a weak topic.`), ['judge', 'book', 'virtual', 'upsolve', 'stresstest']],
     [L('資訊社社課', 'CS club'), L('輕鬆學一點，壓力↓、動力↑。', 'Learn a little at ease: stress ↓, motivation ↑.'), ['club']],
     [L('學校課業', 'School'), L('上課期間成績會慢慢往下掉，要花時間顧。', 'Grades slowly slip during the term, so give them some time.'), ['study', 'cram']],
     [L('休息', 'Rest'), L('睡覺補體力，打電動和打球減壓力。', 'Sleep restores energy; games and basketball lower stress.'), ['rest', 'games', 'sports']],

@@ -30,7 +30,7 @@ export const implBugFactor = (e: Entity) => clamp(1 + (IMPL_BUG * (IMPL_MID - im
 
 // A topic's skill; 'impl' from a session saved before 實作 left the topics
 // (save.ts keeps such problems as they were) reads the impl stat.
-const topicSkill = (e: Entity, id: string) => (id === 'impl' ? implOf(e) : (e.skills[id as keyof Skills] ?? 0));
+export const topicSkill = (e: Entity, id: string) => (id === 'impl' ? implOf(e) : (e.skills[id as keyof Skills] ?? 0));
 
 export function effectiveSkill(e: Entity, problem: TopicMix, subtask: Pick<Subtask, 'brute'>) {
   let s = problemTopics(problem).reduce((a, t) => a + t.w * topicSkill(e, t.id), 0);

@@ -75,7 +75,7 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   beat every other plan). 刷題 trains the focus topic (base 4) and only a
   little speed / debug / impl (+0.15 / +0.1 / +0.15, was 0.5 / 0.4 / 0.6);
   speed comes from 線上比賽 (+1.2, debug +0.8, impl +0.3), debug and impl
-  from 練對拍 (debug +2.2, impl +0.8) and 補題 (debug +1, impl +0.3, the
+  from 練對拍 (debug +2.2, impl +0.8) and untargeted 補題 (debug +1, impl +0.3, the
   weakest topic +3). Other impl: 資訊社社課 (+0.2), 科學班專題 (+0.3),
   IOICamp (+0.6), 國手培訓 (+1), the teacher's 區賽 push and the codebook
   event (+1). Only 刷題 ends 高三 near speed / debug / impl 49 / 38 / 49;
@@ -122,7 +122,12 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
     `IMPL_BUG`);
   * brute-force subtasks: `effSkill = max(s, 0.5 s + 0.5 impl)` (`IMPL_BRUTE`);
   * APCS: on the 實作 exam each topic counts as `0.5 impl + 0.5 skill`
-    (`APCS_IMPL_W`); the concept test is `(數學 + 資料結構 + 貪心)/3`.
+    (`APCS_IMPL_W`). Practising 數學, 資料結構 and 貪心 reduces the difficulty
+    of the two opening exercises by the weakest of those skills, up to 10.
+    Implementation levels 2–5 start at 50, 130, 250 and 350 out of 400.
+    The concept test uses the mean of the same three topics with normal
+    noise (SD 5), with cutoffs of 8, 14, 40 and 55. Only the implementation
+    level counts for 初選 entry.
   * On the bank papers +10 impl is now worth about as much as +10 debug: an
     all-50 entrant at NHSPC gains +9.0 points from impl and +9.5 from debug
     (before: +6.1 / +9.2; speed +12, all eight topics +54).
@@ -337,7 +342,40 @@ contest pipeline (APCS → 區賽 → 全國賽 → TOI 選訓營 → APIO / IOI
   are real outcomes of the simulation, not dice rolls.
 * The player sees a per-problem table and a timeline (`01:23 ✅ AC B 子任務 2 (+30)`).
 
+#### Contest experience and review
+
+* A day with at least 15 minutes of thinking, a completed draft or an
+  accepted submission earns experience on leaving the results. A multi-day
+  contest settles all days together. A staged mock settles before the next
+  weekly plan. Reviewing a result never draws randomness or changes its score.
+* Each of the first eight days adds 0.1 to composure. Playing the same
+  event in a later school year adds 0.2. At maximum composure the daily
+  form spread is halved, estimation noise falls by 25% and positive
+  contest stress changes shrink by 20%.
+* Two decisions benefit from practice. Return to an unfinished idea after
+  spending at least five minutes on it and working on another problem, or
+  extend a previously accepted implementation into a related subtask.
+  A solution that merely earned coverage points cannot serve as the base.
+  Each technique earns credit at most once a day. The skill benefit is
+  strongest in the TOI mocks and tapers to zero at topic skill 64.
+* Each active TOI mock includes one discussion. By default the instructor
+  covers the first unfinished problem, or the first problem on a perfect
+  paper. Listening trains its main topic. Explaining a solution you passed
+  puts more of the gain into implementation and debugging. Fictional
+  alumni respond to what happened on the paper. The discussion costs no
+  weekly slot and its gains apply to future contests.
+* Unfinished attempts go in a persistent notebook. A named 補題 slot
+  replaces the ordinary weakest-topic exercise. It can finish code, fix
+  a submission, work through an idea or extend a partial solution. Easy
+  problems give a small refresher. A problem still out of reach gives
+  some foundation practice and stays available. Missed slots consume
+  nothing. The planner remembers the activity across weeks and clears
+  the specific target each week.
+
 ### 3.3 Balance (`npm run simulate`, 100 games × 5 backgrounds per persona)
+
+The following historical runs predate contest experience and the APCS
+level-three adjustment.
 
 | persona | skill y1/y2/y3 | 全國賽 | 一階 | 二階 | 國手 | IOI gold | burnouts/game |
 |---|---|---|---|---|---|---|---|

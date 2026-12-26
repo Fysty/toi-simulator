@@ -132,7 +132,31 @@ export interface LeaveRequest {
   week: number;
   granted: boolean;
 }
+/** Learned once per day of real contest work. Absent in older games. */
+export interface ContestExperience {
+  days: number;
+  returns: number;
+  extensions: number;
+  firstYear: Partial<Record<ContestId, number>>;
+  camp?: { year: number; mocks: number };
+}
+
+export interface StudyProblem {
+  id: string;
+  contest: ContestId;
+  year: number;
+  day: number;
+  label: string;
+  name: Text;
+  score: number;
+  topic: TopicId;
+  requirement: number;
+  kind: 'idea' | 'extend' | 'code' | 'debug';
+}
+
 export interface Player {
+  experience?: ContestExperience;
+  notebook?: StudyProblem[];
   name: string;
   backgroundId: BackgroundId;
   /** Hidden: see ParentType. */
@@ -214,10 +238,13 @@ export interface WeekInfo {
 export interface WeekPlan {
   plan: ActivityId[];
   focus: TopicId;
+  /** A notebook problem for an upsolve slot. Unspecified slots train a weak topic. */
+  upsolves?: Record<number, string>;
 }
 
 /** What activities, events and hooks get to work with. */
 export interface Ctx {
+  upsolve?: string;
   rng: Rng;
   focus: TopicId;
   say: Say;
@@ -348,6 +375,8 @@ export interface ProblemNameTheme {
 // ---------- contests: the engine ----------
 /** A contestant during a contest. */
 export interface Entity {
+  /** Effective carry-over for this contest, never applied to NPCs. */
+  practice?: { poise: number; returning: number; extending: number };
   skills: Skills;
   speed: number;
   debug: number;
@@ -420,6 +449,8 @@ export interface Thought {
   minutes: number;
 }
 export interface Idea extends Thought {
+  /** Already worked on this idea before spending time on another problem. */
+  revisited?: boolean;
   /** Looking for a simpler implementation never takes away a usable solution. */
   simplification?: Thought;
   /** Set once after trying to simplify. A factor of 1 means no improvement. */
@@ -462,6 +493,8 @@ export type RunEventKind =
   | 'wait' | 'blocked' | 'timeout' | 'end' | 'event';
 /** One line of the verdict log. Which optional fields are there depends on `kind`. */
 export interface RunEvent {
+  /** A previously explored idea, or a real partial solution used as a starting point. */
+  technique?: 'return' | 'extend';
   version?: number;
   count?: number;
   mismatch?: boolean;
@@ -555,6 +588,8 @@ export interface SessionCohort {
 
 /** A contest being played, one or more days. */
 export interface Session extends SessionMeta {
+  /** Optional discussion choice on the current mock's result screen. */
+  lesson?: { problem: number; teach: boolean };
   v?: number;
   contestId: ContestId;
   maxScore: number;
@@ -862,6 +897,8 @@ export interface Ending extends Text {
 
 /** The whole game: plain JSON, saved to localStorage and replayable from its seed. */
 export interface GameState {
+  /** Current week's notebook choices, kept out of shared planner preferences. */
+  upsolves?: Record<number, string>;
   version: number;
   seed: number;
   rng: Rng;

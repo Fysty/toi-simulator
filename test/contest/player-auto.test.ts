@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRng, normal } from '../../src/core/rng.ts';
 import { createPlayer } from '../../src/core/player.ts';
 import { generateProblems, runApcs } from '../../src/core/contest.ts';
-import { startApcs } from '../../src/core/contest/apcs.ts';
+import { conceptLevel, implementationLevel, startApcs } from '../../src/core/contest/apcs.ts';
 import {
   startContest,
   act,
@@ -184,6 +184,30 @@ test('APCS: the player policy never reads true topics or true difficulty', () =>
   }
   assert.ok(steps > 40, `${steps} decisions checked`);
   assert.ok(npcDiffers > 5, `${npcDiffers}`);
+});
+
+test('APCS level three is accessible earlier, with the same upper cutoffs', () => {
+  assert.deepEqual([49, 50, 129, 130, 249, 250, 349, 350].map(implementationLevel), [1, 2, 2, 3, 3, 4, 4, 5]);
+  assert.deepEqual([7, 8, 13, 14, 39, 40, 54, 55].map(conceptLevel), [1, 2, 2, 3, 3, 4, 4, 5]);
+});
+
+test('practising the basics makes the opening APCS problems easier without changing the rest of the paper', () => {
+  const p = createPlayer({ rng: createRng(10) });
+  const paper = () => startApcs(p, createRng(17)).run.problems;
+  const novice = paper();
+  p.skills.ds = p.skills.greedy = p.skills.math = 10;
+  const prepared = paper();
+  assert.deepEqual(prepared.slice(2), novice.slice(2));
+  for (const i of [0, 1]) {
+    assert.ok(prepared[i].difficulty < novice[i].difficulty);
+    assert.deepEqual(prepared[i].topics, novice[i].topics);
+    prepared[i].subtasks.forEach((sub, j) => {
+      assert.ok(sub.req < novice[i].subtasks[j].req);
+      assert.equal(sub.points, novice[i].subtasks[j].points);
+    });
+  }
+  p.skills.ds = p.skills.greedy = p.skills.math = 80;
+  assert.deepEqual(paper(), prepared, 'basic familiarity is capped');
 });
 
 test('runApcs plays the player policy on the APCS session', () => {

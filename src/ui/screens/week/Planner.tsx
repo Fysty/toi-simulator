@@ -1,10 +1,12 @@
 // This week's plan: the timetable, the slots in a row, and what to do in them.
 import { useEffect, useState } from 'preact/hooks';
 import { ACTIVITIES, isAvailable } from '../../../core/activities.ts';
-import { leaveBlock, leaveChance, type LeaveBlock } from '../../../core/game.ts';
-import type { ActivityId, GameState } from '../../../core/types.ts';
-import { TOPICS } from '../../../data/topics.ts';
-import { DAY_NAMES, slotTimes, type CalendarEvent } from '../../calendarModel.ts';
+import { leaveBlock, leaveChance, roundName, type LeaveBlock } from '../../../core/game.ts';
+import type { ActivityId, GameState, StudyProblem } from '../../../core/types.ts';
+import { STUDY_DESCRIPTIONS, studyFit } from '../../../core/upsolve.ts';
+import { CONTESTS } from '../../../data/contests.ts';
+import { TOPICS, TOPIC_BY_ID } from '../../../data/topics.ts';
+import { DAY_NAMES, shortName, slotTimes, type CalendarEvent } from '../../calendarModel.ts';
 import { dispatch } from '../../commands.ts';
 import { feeling } from '../../contest/labels.ts';
 import { Button, Kbd, PrimaryButton } from '../../components/controls.tsx';
@@ -35,6 +37,7 @@ export function Planner({ game, events, class: cls }: { game: GameState; events:
       <div>
         <SlotRow {...slots} />
         <Activities game={game} plan={plan} slot={slot} />
+        <Notebook game={game} plan={plan} />
       </div>
       <Footer slots={plan.length} />
     </section>
@@ -77,6 +80,46 @@ function Activities({ game, plan, slot }: { game: GameState } & Pick<SlotProps, 
       </div>
       <p class={s.description}><strong>{tr(shown)}</strong>　{tr(shown.desc)}</p>
     </>
+  );
+}
+
+function Notebook({ game, plan }: { game: GameState; plan: ActivityId[] }) {
+  const { L, tr } = useI18n();
+  const questions = game.player.notebook;
+  if (!questions?.length) return null;
+  const slots = plan.flatMap((id, i) => id === 'upsolve' ? [i] : []);
+  const used = slots.map(i => game.upsolves?.[i]);
+  const describe = (q: StudyProblem) => {
+    const year = L('高' + '一二三'[q.year], 'Y' + (q.year + 1));
+    const def = CONTESTS[q.contest];
+    const round = def.dayGap ? tr(roundName(q.day)) : (def.days ?? 1) > 1 ? `Day ${q.day + 1}` : '';
+    const contest = [tr(shortName(q.contest)), round].filter(Boolean).join(' ');
+    const fit = tr(STUDY_DESCRIPTIONS[studyFit(game.player, q)]);
+    return `${year} ${contest} ${q.label} · ${tr(q.name)} (${q.score}) · ${tr(TOPIC_BY_ID[q.topic])} · ${fit}`;
+  };
+  const list = [...questions].reverse();
+  return (
+    <div class={s.notebook}>
+      <details>
+        <summary onKeyDown={e => { if (e.key === 'Enter') e.stopPropagation(); }}>
+          {L(`補題題單（${list.length} 題）`, `Problem notebook (${list.length})`)}
+        </summary>
+        {!slots.length && <p>{L('排一格「補題」就能指定題目。', 'Schedule an Upsolve slot to pick a problem.')}</p>}
+        <ul>{list.map(q => <li key={q.id}>{describe(q)}</li>)}</ul>
+      </details>
+      {slots.map(i => (
+        <label key={i}>
+          {L(`時段 ${i + 1} 補題`, `Slot ${i + 1} · Upsolve`)}
+          <select value={game.upsolves?.[i] ?? ''} onKeyDown={e => e.stopPropagation()}
+            onChange={e => dispatch({ type: 'study', slot: i, id: e.currentTarget.value })}>
+            <option value="">{L('自由練習弱項', 'Practise a weak topic')}</option>
+            {list.map(q => (
+              <option key={q.id} value={q.id} disabled={used.includes(q.id) && game.upsolves?.[i] !== q.id}>{describe(q)}</option>
+            ))}
+          </select>
+        </label>
+      ))}
+    </div>
   );
 }
 

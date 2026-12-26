@@ -3,6 +3,13 @@
 .score { font-size: 1.4rem; margin-bottom: 6px; }
 .score strong { font-size: 1.5em; font-variant-numeric: tabular-nums; }
 .interim :global(.gap) { font-size: 1.4rem; }
+.decision { display: block; color: var(--muted); }
+.lesson { background: var(--shade); border-left: 4px solid var(--accent); margin: 14px 0; padding: 12px 16px; }
+.lesson p { margin: 0; }
+.talk { display: flex; align-items: center; gap: 12px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+.speaker { width: 74px; flex: none; background: var(--bar); border: 2px solid var(--edge); }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; font-size: 0.9rem; }
+.picks button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 
 /* The results come in one by one. */
 :global(.fresh) .reveal .step1 { animation: hold 0.3s; }
@@ -41,4 +48,10 @@
 
 @media (max-width: 800px) {
   .podium { grid-template-columns: 1fr; }
+  .reviewTable { font-size: 0.8rem; overflow-wrap: anywhere; }
+  .reviewTable :is(td, th) { padding: 4px 3px; }
+  .reviewTable :global(.num) { min-width: 3ch; }
+  .talk { align-items: start; }
+  .speaker { width: 52px; }
+  .lesson { padding: 10px; }
 }

@@ -4,11 +4,13 @@ import {
   autoPlayPendingContest, contestAction, finishPendingContest, nextContestDay,
 } from '../../core/game.ts';
 import { canAct, canCode, coverClosure, perceivedAttempt, problemView, stressChoices } from '../../core/contestSession.ts';
+import { lessonChoices } from '../../core/contest/debrief.ts';
 import type { Effort } from '../../core/contest/stressTypes.ts';
 import type { Action, GameState, LiveSession, ProblemView, Session, SubtaskView, ThinkBudget } from '../../core/types.ts';
 
 /** A command on the contest screen. */
 export type ContestCommand =
+  | { type: 'contest'; act: 'lesson'; problem: number; teach: boolean }
   | { type: 'contest'; act: 'plan' | 'write' | 'attempt' | 'optimize' | 'test' | 'hack' | 'open'; problem: number }
   | { type: 'contest'; act: 'verify'; problem: number; scope: Effort }
   | { type: 'contest'; act: 'think'; problem: number; budget: ThinkBudget }
@@ -124,6 +126,8 @@ export function canRun(cu: ContestUi, session: Session | null, c: ContestCommand
   if (c.act === 'results') return isTimeOver(cu, session);
   if (c.act === 'nextDay') return !!session.dayOver;
   if (c.act === 'finish') return !!session.finished || !!session.awaitingRound;
+  if (c.act === 'lesson') return !cu.over && !!(session.finished || session.awaitingRound)
+    && lessonChoices(session).some(x => x.problem === c.problem && x.teach === c.teach);
   const s = shownSession(cu, session);
   if (!s) return false;
   switch (c.act) {
@@ -174,6 +178,9 @@ export function runContestCommand(cu: ContestUi, game: GameState, c: ContestComm
       break;
     case 'finish':
       finishPendingContest(game);
+      break;
+    case 'lesson':
+      session.lesson = { problem: c.problem, teach: c.teach };
       break;
     case 'auto':
       autoPlayPendingContest(game);

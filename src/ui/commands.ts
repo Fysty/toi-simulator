@@ -38,6 +38,7 @@ export type Command =
   | { type: 'leave' }
   | { type: 'slot'; slot: number }
   | { type: 'pick'; activity: ActivityId }
+  | { type: 'study'; slot: number; id: string }
   | { type: 'focus'; topic: TopicId }
   | { type: 'timetable' }
   | { type: 'drawer'; drawer: DrawerId }
@@ -129,6 +130,14 @@ export function dispatch(c: Command) {
     case 'slot':
       ui.slot = c.slot;
       return update();
+    case 'study':
+      if (currentPlan(game)[c.slot] !== 'upsolve' || game.ending || game.pendingContest) return;
+      if (c.id) {
+        if (!game.player.notebook?.some(q => q.id === c.id) || Object.values(game.upsolves ?? {}).includes(c.id)) return;
+        (game.upsolves ??= {})[c.slot] = c.id;
+      } else delete game.upsolves?.[c.slot];
+      if (!ui.preview) saveGame(game);
+      return update();
     case 'pick':
       setSlot(game, c.activity);
       ui.unlocked = ui.unlocked.filter((id) => id !== c.activity);
@@ -206,7 +215,12 @@ export function setSlot(game: GameState, id: ActivityId) {
   if (!isAvailable(game.player, id)) return;
   const n = slotsFor(game);
   const want = wantedPlan(ui.prefs, n);
-  want[currentSlot(game)] = id;
+  const slot = currentSlot(game);
+  if (id !== 'upsolve' && game.upsolves?.[slot]) {
+    delete game.upsolves[slot];
+    if (!ui.preview) saveGame(game);
+  }
+  want[slot] = id;
   ui.prefs.plans[n] = want;
   if (!ui.preview) savePrefs(ui.prefs);
 }
@@ -273,6 +287,10 @@ function askForLeave(game: GameState) {
   const events = calendarEvents(game).filter((e) => e.week === game.week);
   const before = slotTimes(game, events);
   const { granted } = requestLeave(game);
+  if (granted && game.upsolves) {
+    const plan = currentPlan(game);
+    for (const key of Object.keys(game.upsolves)) if (plan[+key] !== 'upsolve') delete game.upsolves[+key];
+  }
   if (!ui.preview) saveGame(game);
   ui.gained = slotTimes(game, events).flatMap((t, i) => (before.some((b) => b.day === t.day && b.from === t.from) ? [] : [i]));
   ui.asked = ui.anim;

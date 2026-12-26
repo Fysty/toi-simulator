@@ -25,6 +25,14 @@
 .description { margin: 6px 0 0; min-height: 1.5em; font-size: 0.82rem; color: var(--muted); }
 .description strong { color: var(--ink); }
 
+.notebook { margin-top: 6px; background: var(--shade); padding: 5px 8px; font-size: 0.84rem; }
+.notebook summary { cursor: pointer; font-weight: 600; color: var(--contest); }
+.notebook label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; margin: 6px 0; }
+.notebook select { width: 100%; text-overflow: ellipsis; }
+.notebook ul { margin: 4px 0; padding: 0; list-style: none; max-height: 170px; overflow: auto; }
+.notebook li { border-top: 1px solid var(--line); padding: 5px 0; }
+.notebook p { margin: 4px 0; }
+
 .foot { display: flex; align-items: center; gap: 12px; }
 .foot :global(.primary) { margin-left: auto; }
 

@@ -1,5 +1,6 @@
 // After a contest day: the day break, the break between rounds, and the results.
 import { Fragment } from 'preact';
+import { questionReview } from '../../../core/contest/debrief.ts';
 import { roundStanding } from '../../../core/contestSession.ts';
 import { pendingResult } from '../../../core/game.ts';
 import { apioTeamLine, topicNames } from '../../../core/history.ts';
@@ -19,6 +20,7 @@ import { ui } from '../../store.ts';
 import { withRegion } from '../../region.ts';
 import { lookOf } from '../../pixel/look.ts';
 import { contestScene, picture } from '../../pixel/scenes.ts';
+import { Debrief } from './Debrief.tsx';
 import s from './Results.module.css';
 
 const FINISH = { type: 'contest', act: 'finish' } as const;
@@ -42,14 +44,19 @@ function Guesses({ progress, problem }: { progress: Progress; problem: CompactPr
 function ProblemTable({ day, detail }: { day: { problems: CompactProblem[]; run: RunSummary }; detail?: Progress[] }) {
   const { L, tr } = useI18n();
   return (
-    <table>
+    <table class={s.reviewTable}>
       <thead>
         <tr><th>#</th><th>{L('題目', 'Problem')}</th><th>{L('主題', 'Topic')}</th>{detail && <th>{L('你的猜測', 'Your guess')}</th>}<th class="num">{L('難度', 'Difficulty')}</th><th class="num">{L('得分', 'Score')}</th></tr>
       </thead>
       <tbody>
         {day.problems.map((pr, i) => (
           <tr key={i}>
-            <td>{pr.label}</td><td>{tr(pr.name)}</td><td>{topicNames(pr, L, tr)}</td>
+            <td>{pr.label}</td>
+            <td>
+              {tr(pr.name)}
+              {detail?.[i] && <small class={s.decision}>{tr(questionReview({ ...day, detail }, i))}</small>}
+            </td>
+            <td>{topicNames(pr, L, tr)}</td>
             {detail && <td class="small">{detail[i] && <Guesses progress={detail[i]} problem={pr} />}</td>}
             <td class="num">{pr.difficulty}</td><td class="num">{day.run.perProblem[i]}</td>
           </tr>
@@ -141,6 +148,7 @@ export function Final({ game, session }: { game: GameState; session: Session }) 
             )}</p>
           )}
           {r.review && <p class="review">{`🔍 ${L('賽後檢討', 'Review')}：${tr(r.review)}`}</p>}
+          <Debrief session={session} />
           {r.days.map((d, i) => (
             <div key={i}>
               {r.days.length > 1 && <h3>{roundLabel(def, i, L)}</h3>}
@@ -194,6 +202,7 @@ export function Interim({ session }: { session: Session }) {
           </p>
         )}
         <p class="muted">{note}</p>
+        <Debrief session={session} />
         <h3>{roundLabel(def, st.round - 1, L)}</h3>
         <ProblemTable day={day} detail={day.detail} />
         <PrimaryButton command={FINISH}>{L('繼續', 'Continue')}</PrimaryButton>

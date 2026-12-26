@@ -27,6 +27,7 @@ import {
   recordPractice,
 } from '../selection.ts';
 import { endGame } from './end.ts';
+import { learnFromContest } from './contestLearning.ts';
 import { sayInto } from './messages.ts';
 import { isEligible, isLaterRoundSlot } from './schedule.ts';
 import { announceFinal, finalizeWithSelection, fmt1 } from './selection.ts';
@@ -72,7 +73,7 @@ export function handleContest(state: GameState, ev: ContestSlot, info: WeekInfo,
     return;
   }
   if (!staged) {
-    const session = autoFinish(startContest(def, p, state.rng, field), state.rng);
+    const session = autoFinish(startContest(def, p, state.rng, { ...field, week: state.week, year: info.year }), state.rng);
     finishSession(state, def, session, info, ctx);
     return;
   }
@@ -108,6 +109,7 @@ function afterRound(state: GameState, def: ContestDef, s: Session, info: WeekInf
     return;
   }
   s.nextWeek = info.week + (s.dayGap ?? 0);
+  learnFromContest(state.player, s, ctx.say);
   state.roundContest = s;
   const st = roundStanding(s, def);
   ctx.say(
@@ -192,8 +194,9 @@ export function finishPendingContest(state: GameState): FinalizedResult | Interi
   const ctx: Ctx = { rng: state.rng, focus: s.focus ?? TOPIC_IDS[0], say, state };
   state.pendingContest = null;
   if (s.awaitingRound) {
-    // Between rounds of a staged contest: an interim standing, no result yet.
+    // Between rounds: commit the mock's lesson, but not the final standing.
     afterRound(state, def, s, info, ctx);
+    if (entry?.stats) entry.stats = statsSnapshot(state.player);
     if (state.week >= TOTAL_WEEKS && !state.ending) endGame(state);
     return { interim: true, contestId: def.id, week: info.week, ...roundStanding(s, def) };
   }
@@ -219,6 +222,7 @@ function finishSession(
   if (prelim) commitPrelim(state, prelim);
   if (stage2) commitStage2(state, stage2);
   if (apio) commitApio(state.selection!, apio, state.rng);
+  learnFromContest(state.player, s, ctx.say);
   applyContestResult(state, def, r, info, ctx, week, startWeek);
   if (apio) announceFinal(state, info, ctx, week);
   return r;
