@@ -1,4 +1,8 @@
 import { newGame } from '../../src/core/game.ts';
+import { weekInfo } from '../../src/core/calendar.ts';
+import { learnFromContest } from '../../src/core/game/contestLearning.ts';
+import { statsSnapshot } from '../../src/core/history.ts';
+import { addQual } from '../../src/core/player.ts';
 import { autoFinish, startContest, startNextRound } from '../../src/core/contestSession.ts';
 import { drawCamp, type Camp } from '../../src/core/contest/camp.ts';
 import { createRng } from '../../src/core/rng.ts';
@@ -41,8 +45,22 @@ function prepareField(game: GameState, stage: Camp) {
 
 export function nextMock(game: GameState) {
   const session = game.pendingContest!;
+  learnFromContest(game.player, session, () => {});
   game.week += session.dayGap!;
   startNextRound(session, game.player, game.rng, { week: game.week });
+}
+
+/** Start at the same boundary as a weekly game with a pending first mock.
+ * The optional skip still plays a real paper and stops before settlement. */
+export function campWeekPreview(stage: Camp, seed: number, level: number, review: boolean) {
+  const game = startCamp(stage, seed, level);
+  const info = weekInfo(game.week);
+  addQual(game.player, stage, info.year);
+  game.startStats = statsSnapshot(game.player);
+  game.log.push({ week: game.week, label: info.label, messages: [], plan: [], focus: null, stats: game.startStats });
+  game.week++;
+  if (review) autoFinish(game.pendingContest!, game.rng);
+  return game;
 }
 
 export function startCamp(stage: Camp, seed: number, level: number, second = false) {

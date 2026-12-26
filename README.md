@@ -31,6 +31,13 @@ to practice thinking without touching your career save. Read all problems,
 pick the last subtask of A, open Think and allow 15 minutes. Restart with
 the same paper to try a different problem or time limit.
 
+The [camp discussion preview](http://localhost:5173/demo/toi-camp/?mock=1&paper=000003&level=58&start=review)
+opens on the first mock's results. Listen to the suggested walkthrough or
+explain a solution you passed. Continue to the weekly plan and use the
+first slot to finish B or improve D before the next mock. The preview
+preselects Upsolve to show the picker. In a career you can leave problems
+in your notebook as long as you like. Use 自己打一模 to play the first mock yourself.
+
 Try [APIO](http://localhost:5173/demo/apio/?paper=000041&level=74) for a
 five-hour, three-problem paper. Changing the skill level keeps the same
 questions and opponents. 換一卷 changes all three questions. The preview

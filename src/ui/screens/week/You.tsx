@@ -71,6 +71,7 @@ export function You({ game, week, events }: { game: GameState; week: number; eve
       <StatRow key={`teacher${asked}`} label={L('老師好感', 'Teachers')} value={p.favour.teacher} delta={favour?.teacher} news={ui.asked} />
       <StatRow key={`parents${asked}`} label={L('家長好感', 'Parents')} value={p.favour.parents} delta={favour?.parents} news={ui.asked} />
       <Skills now={now} delta={delta} />
+      {p.experience && <div class={s.experience}>{L('比賽經驗', 'Contest experience')} <strong>{p.experience.days}</strong> {L('天', p.experience.days === 1 ? 'day' : 'days')}</div>}
       <div class={s.apcs}>
         APCS{' '}
         {p.apcs ? (

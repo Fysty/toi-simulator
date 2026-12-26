@@ -20,6 +20,7 @@ import { DAY_EVENT_CHANCE } from './rules.ts';
 import { newRun, actRun, runSummary } from './run.ts';
 import { playerAutoAction, simulateRun } from './policy.ts';
 import { contestReview } from './review.ts';
+import { contestPractice } from './experience.ts';
 import type {
   Action, ContestDef, DayEvent, DayEventDef, Entity, FinalizedResult, Player, Problem, Rng, RoundStanding, Session, SessionMeta } from '../types.ts';
 
@@ -145,6 +146,8 @@ export function startContest(def: ContestDef, player: Player, rng: Rng, metaIn: 
     ...(dayGap > 0 ? { dayGap, npcByDay, awaitingRound: false, nextWeek: null } : {}),
     ...(meta.cohort ? { npcByDay, npcPerfect } : {}),
   };
+  const practice = contestPractice(player, def.id, meta.year);
+  if (practice) s.entity.practice = practice;
   beginDay(s, rng);
   return s;
 }
@@ -160,7 +163,8 @@ function rollEventMinute(rng: Rng, at: DayEventDef['at'], duration: number) {
 
 function beginDay(s: Session, rng: Rng) {
   const d = s.day;
-  const me = { ...s.entity, form: normal(rng, 0, 4), stress: s.baseStress };
+  const poise = s.entity.practice?.poise ?? 0;
+  const me = { ...s.entity, form: normal(rng, 0, 4) * (1 - poise / 2), stress: s.baseStress };
   const ev = d === 0 ? s.dayEvent : null;
   const mid = !!ev && (ev.at ?? 0) > 0; // happens mid-contest, when the clock gets there
   let t0 = 0;
@@ -220,8 +224,11 @@ export function startNextRound(s: Session, player: Player | null, rng: Rng, meta
   s.nextWeek = null;
   if (player) {
     s.entity = playerEntity(player);
+    const practice = contestPractice(player, s.contestId, s.year);
+    if (practice) s.entity.practice = practice;
     s.baseStress = clamp(player.stress, 0, 100);
   }
+  delete s.lesson;
   s.day++;
   beginDay(s, rng);
   return s;

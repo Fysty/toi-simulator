@@ -86,7 +86,7 @@ export function newGame(
  */
 export function advanceWeek(
   state: GameState,
-  { plan, focus: asked }: WeekPlan,
+  { plan, focus: asked, upsolves = state.upsolves }: WeekPlan,
   opts: { interactiveContests?: boolean } = {},
 ): Message[] {
   if (state.ending) throw new Error('The game is over');
@@ -126,7 +126,11 @@ export function advanceWeek(
   }
   const completed: ActivityId[] = [];
   ctx.completed = completed;
-  for (const id of actions) if (performActivity(p, id, ctx)) completed.push(id);
+  for (const [slot, id] of actions.entries()) {
+    ctx.upsolve = id === 'upsolve' ? upsolves?.[slot] : undefined;
+    if (performActivity(p, id, ctx)) completed.push(id);
+  }
+  delete state.upsolves;
   const club = actions.filter((id) => id === 'club').length;
   if (club) addFavour(p, club, 0); // 社課: the teachers notice
   ctx.plan = actions; // camp weeks: 平時成績 counts the practice in the plan

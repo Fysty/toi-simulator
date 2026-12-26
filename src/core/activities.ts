@@ -1,6 +1,7 @@
 import { TOPIC_IDS } from '../data/topics.ts';
 import { learn, grow, weakestTopic, averageSkill } from './learning.ts';
 import { addFavour } from './parents.ts';
+import { upsolveFromNotebook } from './upsolve.ts';
 import { normal, pick } from './rng.ts';
 import type { Activity, ActivityId, Ctx, Player } from './types.ts';
 
@@ -80,10 +81,11 @@ export const ACTIVITIES: Record<ActivityId, Activity> = {
   upsolve: {
     zh: '補題',
     en: 'Upsolve',
-    desc: { zh: '把比賽沒寫出來的題目補完。最弱主題↑、除錯↑、實作↑', en: 'Finish problems you missed. Weakest topic ↑, debugging ↑, implementation ↑' },
+    desc: { zh: '挑一道比賽留下的題目，或自由練弱項、除錯和實作。', en: 'Pick a past contest problem or practise a weak topic, debugging and coding.' },
     energy: -10,
     stress: 3,
-    apply(p) {
+    apply(p, c) {
+      if (upsolveFromNotebook(p, c)) return;
       learn(p, weakestTopic(p), 3);
       grow(p, 'debug', 1);
       grow(p, 'impl', 0.3);

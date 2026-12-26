@@ -19,7 +19,7 @@ export function estimatedDifficulty(s: SeenSession, i: number): number | null {
   // Also recognize work on an old save that predates explicit thinking.
   if (!s.apcs && !st.thinking?.minutes && !st.obs && !st.draft && !st.score && st.status === 'idle') return null;
   const sd = NOISE_READ / Math.sqrt(1 + (st.obs ?? 0)) + Math.max(0, run.me.stress - 50) / 5;
-  return run.problems[i].difficulty + (s.noise?.[s.day]?.[i] ?? 0) * sd;
+  return run.problems[i].difficulty + (s.noise?.[s.day]?.[i] ?? 0) * sd * (1 - (run.me.practice?.poise ?? 0) * 0.25);
 }
 
 /**

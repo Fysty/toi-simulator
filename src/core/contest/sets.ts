@@ -2,6 +2,7 @@
 // (chance, minutes, gain), and what an attempt on a problem means right now.
 import { canCode, codingFactor, codingMinutes, planStage } from './ideas.ts';
 import { problemTopics, effectiveSkill, solveChance, solveMinutes } from './model.ts';
+import { practiceBonus } from './experience.ts';
 import {
   SET_DISCOUNT,
   EXTRA_IDEA,
@@ -56,7 +57,7 @@ export function subCost(run: Run, pr: Problem, st: Progress, view: PerceivedProb
   }
   const req = sub.req + view.shift - insight;
   const bonus = retryBonus(st, j, run.t);
-  const eff = effectiveSkill(run.me, { topics: view.topics }, sub) + bonus;
+  const eff = effectiveSkill(run.me, { topics: view.topics }, sub) + bonus + practiceBonus(run.me, st, sub, j, view.topics);
   return { p: solveChance(eff, req), minutes: solveMinutes(run.me, { ...sub, req }, eff), bonus };
 }
 

@@ -67,7 +67,10 @@ export function debugInfo(me: Entity, st: Progress, pr: Problem) {
 }
 export const optimizeMinutes = (me: Entity) => 10 + 18 * (1 - clamp(me.speed, 0, 100) / 100);
 export const optimizeChance = (me: Entity) => clamp(0.45 + me.speed / 200, 0, 0.95);
-export const addStress = (me: Entity, d: number) => (me.stress = clamp(me.stress + d, 0, 100));
+export function addStress(me: Entity, delta: number) {
+  const factor = delta > 0 ? 1 - (me.practice?.poise ?? 0) * 0.2 : 1;
+  return me.stress = clamp(me.stress + delta * factor, 0, 100);
+}
 
 /** Minutes to read problem i, or (i undefined) to read every unread problem at once. */
 export function readMinutes(run: Run, i?: number | null) {

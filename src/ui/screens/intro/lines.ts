@@ -27,7 +27,7 @@ export const INTRO: IntroLine[] = [
     }),
   },
   { who: 'guide', text: say('趁現在還是暑假，我來跟你介紹一下接下來你要參加的比賽，好讓你先做準備。', "While it's still summer, let me show you the contests ahead, so you can start preparing.") },
-  { who: 'guide', board: 'roadmap', text: say('這些是每年的重要比賽，記得看好日期。上場後先讀題、想解法，也要留時間寫程式喔！', 'Watch the dates of these big contests. Read the problems, think through a solution and leave time to code!') },
+  { who: 'guide', board: 'roadmap', text: say('記得看好比賽日期。上場後先讀題、想解法，也要留時間寫程式。就算沒晉級，認真打也能累積經驗喔！', 'Watch the contest dates. Read, think through solutions and leave time to code. You gain experience even when you miss the cut!') },
   {
     who: 'guide', board: 'roadmap',
     text: say(
